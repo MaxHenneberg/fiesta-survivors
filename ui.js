@@ -136,7 +136,10 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
     $("hpText").textContent=p.hp+" / "+p.maxHP;$("hpBar").style.width=hp+"%";
     $("hpProgress").setAttribute('aria-valuenow',String(Math.round(hp)));$("hpProgress").setAttribute('aria-valuemin','0');$("hpProgress").setAttribute('aria-valuemax','100');
     $("level").textContent=run.level;$("xpText").textContent=run.level>=20?'MAX':run.xp+" / "+run.need;
-    $("xpBar").style.setProperty('--experience',xp+'%');$("xpBar").setAttribute('aria-valuenow',String(Math.round(xp)));$("xpBar").setAttribute('aria-valuemin','0');$("xpBar").setAttribute('aria-valuemax','100');
+    const completed=Math.min(10,Math.floor((xp+1e-8)/10)),segment=completed===10?100:(xp-completed*10)*10;
+    $("xpBar").style.setProperty('--experience',segment+'%');$("xpBar").setAttribute('aria-valuenow',String(Math.round(xp)));$("xpBar").setAttribute('aria-valuemin','0');$("xpBar").setAttribute('aria-valuemax','100');
+    $("xpBar").setAttribute('aria-valuetext',run.level>=20?'Maximalstufe':`${run.xp} von ${run.need} Erfahrung`);
+    [...$("hudExpOrbs").children].forEach((orb,i)=>orb.hidden=i>=completed);
     $("time").textContent=clock(run.time);$("wave").textContent=run.bossSent?"ENDKAMPF":"WELLE "+run.wave;$("kills").textContent=run.kills;
     $("dashLabel").textContent=p.dash>0?p.dash.toFixed(1).replace(".",",")+" s":"Spurt";$("dash").disabled=p.dash>0;
     $("bossBar").hidden=!run.boss||run.boss.hp<=0;if(run.boss){$("bossBar").querySelector('span').textContent=run.boss.type==='mirror'?'Dunkles Spiegelbild':run.boss.type==='mara'?'Mara':'Schleimkönig';$("bossHP").style.width=clamp(run.boss.hp/run.boss.maxHP*100,0,100)+"%";}

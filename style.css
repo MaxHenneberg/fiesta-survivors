@@ -86,6 +86,16 @@ body.native-menu :is(#characterStatsOpen,.inventory-pages button):hover{backgrou
 .native-status .hud-hp-clip i{display:block;height:20px;background-image:var(--fiesta-hud-health);background-size:153px 20px;background-repeat:no-repeat}
 .native-status .hud-name{position:absolute;left:200px;top:8px;width:165px;display:block;color:white;letter-spacing:.06em;text-shadow:0 1px 2px #000}
 .native-status #hpText{position:absolute;left:185px;top:38px;width:153px;color:#fff;font:bold 11px sans-serif;text-align:center;text-shadow:0 1px 2px #000}
-.native-status #level{position:absolute;left:34px;top:96px;width:68px;color:white;font:bold 11px sans-serif;text-align:center;text-shadow:0 1px 2px #000}
+.native-status #level{position:absolute;left:3px;top:83px;width:35px;height:25px;display:flex;justify-content:center;align-items:center;color:white;font:bold 11px Verdana,Arial,sans-serif;text-shadow:0 1px 2px #000}
 .native-status #xpText{position:absolute;left:185px;top:62px;width:153px;color:white;font:bold 10px sans-serif;text-align:center;text-shadow:0 1px 2px #000}
+.native-status #hudExpOrbs i{position:absolute;width:10px;height:10px;background-size:100% 100%;background-repeat:no-repeat;pointer-events:none}
+.native-status #hudExpOrbs i:nth-child(1){left:42px;top:105px;background-image:var(--fiesta-hud-exp01)}
+.native-status #hudExpOrbs i:nth-child(2){left:55px;top:106px;background-image:var(--fiesta-hud-exp02)}
+.native-status #hudExpOrbs i:nth-child(3){left:68px;top:105px;background-image:var(--fiesta-hud-exp03)}
+.native-status #hudExpOrbs i:nth-child(4){left:80px;top:102px;background-image:var(--fiesta-hud-exp04)}
+.native-status #hudExpOrbs i:nth-child(5){left:91px;top:95px;background-image:var(--fiesta-hud-exp05)}
+.native-status #hudExpOrbs i:nth-child(6){left:100px;top:86px;background-image:var(--fiesta-hud-exp06)}
+.native-status #hudExpOrbs i:nth-child(7){left:107px;top:75px;background-image:var(--fiesta-hud-exp07)}
+.native-status #hudExpOrbs i:nth-child(8){left:112px;top:63px;background-image:var(--fiesta-hud-exp08)}
+.native-status #hudExpOrbs i:nth-child(9){left:113px;top:50px;background-image:var(--fiesta-hud-exp09)}
 @media(max-width:700px){.native-status{top:8px;left:6px;width:402px;padding:0;transform:scale(.61)}.clock-box{top:84px}}

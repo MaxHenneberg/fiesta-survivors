@@ -68,13 +68,25 @@ const media=["ressound/Field_BRIGHT02.mp3",...["SFX_Click.wav","SFX_LearnSkill.w
     assert.match(await page.locator('#hpBar').evaluate(e=>getComputedStyle(e).backgroundImage),/^url\("data:image\/png/);
     for(const percent of [0,50,100]){
       await page.evaluate(p=>{const r=window.__testRun;r.player.maxHP=100;r.player.hp=p;r.need=100;r.xp=p;r.level=5;r.phase='paused';},percent);
-      await page.waitForTimeout(180);
+      await page.waitForFunction(p=>document.querySelector('#hpProgress').getAttribute('aria-valuenow')===String(p)&&document.querySelector('#xpBar').getAttribute('aria-valuenow')===String(p),percent,{timeout:10000});
       assert.equal(await page.locator('#hpProgress').getAttribute('aria-valuenow'),String(percent));
       assert.equal(await page.locator('#xpBar').getAttribute('aria-valuenow'),String(percent));
     }
-    await page.evaluate(()=>{window.__testRun.level=20;});await page.waitForTimeout(180);
+    for(const classId of ['mage','hunter'])for(const [percent,orbs,ring] of [[0,0,0],[9,0,90],[10,1,0],[15,1,50],[20,2,0],[99,9,90],[100,9,100]]){
+      await page.evaluate(({cls,p})=>{const r=window.__testRun;r.classId=cls;r.need=100;r.xp=p;r.level=5;r.phase='paused';},{cls:classId,p:percent});
+      await page.waitForFunction(p=>document.querySelector('#xpBar').getAttribute('aria-valuenow')===String(p),percent,{timeout:10000});
+      assert.equal(await page.locator('#hudExpOrbs i:not([hidden])').count(),orbs,`${classId}/${percent} active orbs`);
+      assert.equal(await page.locator('#xpBar').evaluate(e=>Math.round(parseFloat(e.style.getPropertyValue('--experience')))),ring,`${classId}/${percent} ring`);
+      assert.equal(await page.locator('#xpBar').getAttribute('aria-valuenow'),String(percent));
+      assert.equal(await page.locator('#level').innerText(),'5');
+      if(classId==='mage'&&percent===15)await page.screenshot({path:path.join(dir,'hud-progress-15.png')});
+    }
+    await page.evaluate(()=>{window.__testRun.level=20;});await page.waitForFunction(()=>document.querySelector('#xpText').textContent==='MAX',null,{timeout:10000});
     assert.equal(await page.locator('#xpText').innerText(),'MAX');
     assert.equal(await page.locator('#xpBar').getAttribute('aria-valuenow'),'100');
+    assert.equal(await page.locator('#level').innerText(),'20');
+    assert.equal(await page.locator('#hudExpOrbs i:not([hidden])').count(),9);
+    assert.equal(await page.locator('#xpBar').evaluate(e=>e.style.getPropertyValue('--experience')),'100%');
     await page.evaluate(()=>{const r=window.__testRun;r.start(0,0,0,'mage');});await page.waitForTimeout(350);
     const magePortrait=await page.locator('#hudPortrait').evaluate(e=>e.toDataURL());
     await page.screenshot({path:path.join(dir,'native-hud-mage.png')});
@@ -117,7 +129,7 @@ const media=["ressound/Field_BRIGHT02.mp3",...["SFX_Click.wav","SFX_LearnSkill.w
     await page.reload();await page.locator("#selectMage:visible").waitFor();console.log("Reload from IndexedDB passed");
     assert((await page.evaluate(()=>window.__testProfile.staffs)).includes('roumenstaff'),'new progress must survive reload');assert.equal(await page.evaluate(()=>localStorage.getItem('fiesta-survivors.muted')),'1');
     await page.setViewportSize({width:390,height:844});await page.waitForTimeout(150);await page.screenshot({path:path.join(dir,"mage-mobile.jpg")});
-    await page.locator("#selectHunter").click();assert.equal(await page.locator("#className").innerText(),"Jäger");await page.locator("#start").click();await page.locator('[data-area="bay"]').click();await page.locator('#worldmapGo').click();await page.waitForTimeout(350);await page.screenshot({path:path.join(dir,'native-hud-hunter-mobile.png')});await page.mouse.move(100,500);await page.mouse.down();await page.mouse.move(160,475);
+    await page.locator("#selectHunter").click();assert.equal(await page.locator("#className").innerText(),"Jäger");await page.locator("#start").click();await page.locator('[data-area="bay"]').click();await page.locator('#worldmapGo').click();await page.evaluate(()=>{const r=window.__testRun;r.need=100;r.xp=15;r.level=5;});await page.waitForTimeout(350);await page.screenshot({path:path.join(dir,'hud-progress-hunter-mobile.png')});await page.mouse.move(100,500);await page.mouse.down();await page.mouse.move(160,475);
     await page.locator("#stick:visible").waitFor();await page.mouse.up();await page.locator("#pause").click();assert.equal(await page.locator("#dialogTitle").innerText(),"Pause");
     await require("./spell-browser.cjs")(page,dir);
     await require("./forge-browser.cjs")(page,dir);

@@ -25,7 +25,8 @@ def menu_art():
     icons = sprites('Menu.nif', ['InventoryNor', 'QuestNor'])
     dialog = sprites('RevivalMenu.nif', ['Theme', 'Panel01', 'Frame', 'Btn01Nor', 'Btn01Over'])
     gauge = sprites('MainGauge.nif', ['Panel01', 'Panel02', 'Panel04', 'Frame',
-                     'Fill_Exp', 'Fill_HP_01', 'Fill_HP_02', 'Fill_HP_03'])
+                     'Fill_Exp', 'Fill_HP_01', 'Fill_HP_02', 'Fill_HP_03',
+                     *(f'Exp{i:02d}' for i in range(1, 10))])
     health = Image.new('RGBA', (153, 20))
     for name in ('Fill_HP_01', 'Fill_HP_02', 'Fill_HP_03'):
         (x, y), image = gauge[name]
@@ -41,4 +42,5 @@ def menu_art():
             'hudHealthPanel': png(gauge['Panel04'][1]),
             'hudHealthBack': png(gauge['Panel02'][1]),
             'hudNameFrame': png(gauge['Frame'][1]),
-            'hudExperience': png(gauge['Fill_Exp'][1]), 'hudHealth': png(health)}
+            'hudExperience': png(gauge['Fill_Exp'][1]), 'hudHealth': png(health),
+            **{f'hudExp{i:02d}': png(gauge[f'Exp{i:02d}'][1]) for i in range(1, 10)}}
