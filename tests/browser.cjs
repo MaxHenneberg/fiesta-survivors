@@ -63,6 +63,24 @@ const media=["ressound/Field_BRIGHT02.mp3",...["SFX_Click.wav","SFX_LearnSkill.w
     assert.equal(await page.locator('#selectHunter').getAttribute('aria-pressed'),'true');
     await page.locator("#selectMage").click();assert.equal(await page.locator('#className').innerText(),'Magier');await page.locator("#start").click();await page.locator('[data-area="roumen"]').click();await page.locator('#worldmapGo').click();
     await page.locator("#hpText:visible").waitFor();await page.waitForTimeout(500);
+    // The deployed HUD must use the original MainGauge artwork and render the actual character.
+    assert.match(await page.locator('.hud-face-frame').evaluate(e=>getComputedStyle(e).backgroundImage),/^url\("data:image\/png/);
+    assert.match(await page.locator('#hpBar').evaluate(e=>getComputedStyle(e).backgroundImage),/^url\("data:image\/png/);
+    for(const percent of [0,50,100]){
+      await page.evaluate(p=>{const r=window.__testRun;r.player.maxHP=100;r.player.hp=p;r.need=100;r.xp=p;r.level=5;r.phase='paused';},percent);
+      await page.waitForTimeout(180);
+      assert.equal(await page.locator('#hpProgress').getAttribute('aria-valuenow'),String(percent));
+      assert.equal(await page.locator('#xpBar').getAttribute('aria-valuenow'),String(percent));
+    }
+    await page.evaluate(()=>{window.__testRun.level=20;});await page.waitForTimeout(180);
+    assert.equal(await page.locator('#xpText').innerText(),'MAX');
+    assert.equal(await page.locator('#xpBar').getAttribute('aria-valuenow'),'100');
+    await page.evaluate(()=>{const r=window.__testRun;r.start(0,0,0,'mage');});await page.waitForTimeout(350);
+    const magePortrait=await page.locator('#hudPortrait').evaluate(e=>e.toDataURL());
+    await page.screenshot({path:path.join(dir,'native-hud-mage.png')});
+    await page.evaluate(()=>{const r=window.__testRun;r.start(0,0,0,'hunter');});await page.waitForTimeout(350);
+    const hunterPortrait=await page.locator('#hudPortrait').evaluate(e=>e.toDataURL());
+    assert.notEqual(magePortrait,hunterPortrait,'portrait must show the selected class');
     // Exercise the actual upgrade dialog and native rank colors for both classes.
     for(const classId of ['mage','hunter']){
       await page.evaluate(cls=>{const r=window.__testRun;r.start(0,0,0,cls);r.xp=r.need;r.levelUp();},classId);
@@ -99,7 +117,7 @@ const media=["ressound/Field_BRIGHT02.mp3",...["SFX_Click.wav","SFX_LearnSkill.w
     await page.reload();await page.locator("#selectMage:visible").waitFor();console.log("Reload from IndexedDB passed");
     assert((await page.evaluate(()=>window.__testProfile.staffs)).includes('roumenstaff'),'new progress must survive reload');assert.equal(await page.evaluate(()=>localStorage.getItem('fiesta-survivors.muted')),'1');
     await page.setViewportSize({width:390,height:844});await page.waitForTimeout(150);await page.screenshot({path:path.join(dir,"mage-mobile.jpg")});
-    await page.locator("#selectHunter").click();assert.equal(await page.locator("#className").innerText(),"Jäger");await page.locator("#start").click();await page.locator('[data-area="bay"]').click();await page.locator('#worldmapGo').click();await page.mouse.move(100,500);await page.mouse.down();await page.mouse.move(160,475);
+    await page.locator("#selectHunter").click();assert.equal(await page.locator("#className").innerText(),"Jäger");await page.locator("#start").click();await page.locator('[data-area="bay"]').click();await page.locator('#worldmapGo').click();await page.waitForTimeout(350);await page.screenshot({path:path.join(dir,'native-hud-hunter-mobile.png')});await page.mouse.move(100,500);await page.mouse.down();await page.mouse.move(160,475);
     await page.locator("#stick:visible").waitFor();await page.mouse.up();await page.locator("#pause").click();assert.equal(await page.locator("#dialogTitle").innerText(),"Pause");
     await require("./spell-browser.cjs")(page,dir);
     await require("./forge-browser.cjs")(page,dir);

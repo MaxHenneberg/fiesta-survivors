@@ -74,3 +74,18 @@ body.native-menu :is(#characterStatsOpen,.inventory-pages button):hover{backgrou
 
 .choice .skill-icon{position:relative;display:grid;place-items:center;flex:0 0 40px;width:40px;height:40px;background:transparent}
 .choice .skill-icon img{display:block;width:32px;height:32px;object-fit:contain}
+.native-status{top:12px;left:12px;width:402px;height:116px;padding:0;transform:scale(.85);transform-origin:top left;background:none;border:0;box-shadow:none}
+.native-status .hud-part{position:absolute;pointer-events:none;background-repeat:no-repeat;background-size:100% 100%}
+.native-status .hud-frame{left:123px;top:0;width:279px;height:30px;background-image:var(--fiesta-hud-name-frame)}
+.native-status .hud-panel{left:124px;top:33px;width:220px;height:58px;background-image:var(--fiesta-hud-health-panel)}
+.native-status .hud-back{left:185px;top:36px;width:153px;height:20px;background-image:var(--fiesta-hud-health-back)}
+.native-status #hudPortrait{position:absolute;left:24px;top:17px;width:74px;height:74px;border-radius:50%;background:#223141}
+.native-status .hud-face-frame{left:0;top:0;width:123px;height:116px;background-image:var(--fiesta-hud-portrait-frame)}
+.native-status .hud-exp-ring{left:19px;top:13px;width:84px;height:82px;background-image:var(--fiesta-hud-experience);mask-image:conic-gradient(#000 var(--experience,0%),transparent 0);-webkit-mask-image:conic-gradient(#000 var(--experience,0%),transparent 0)}
+.native-status .hud-hp-clip{position:absolute;left:185px;top:36px;width:153px;height:20px;overflow:hidden}
+.native-status .hud-hp-clip i{display:block;height:20px;background-image:var(--fiesta-hud-health);background-size:153px 20px;background-repeat:no-repeat}
+.native-status .hud-name{position:absolute;left:200px;top:8px;width:165px;display:block;color:white;letter-spacing:.06em;text-shadow:0 1px 2px #000}
+.native-status #hpText{position:absolute;left:185px;top:38px;width:153px;color:#fff;font:bold 11px sans-serif;text-align:center;text-shadow:0 1px 2px #000}
+.native-status #level{position:absolute;left:34px;top:96px;width:68px;color:white;font:bold 11px sans-serif;text-align:center;text-shadow:0 1px 2px #000}
+.native-status #xpText{position:absolute;left:185px;top:62px;width:153px;color:white;font:bold 10px sans-serif;text-align:center;text-shadow:0 1px 2px #000}
+@media(max-width:700px){.native-status{top:8px;left:6px;width:402px;padding:0;transform:scale(.61)}.clock-box{top:84px}}

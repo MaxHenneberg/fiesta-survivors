@@ -221,6 +221,29 @@
         this.drawMesh(part,x,y,z,height,angle,0,hit,frame);
       }
     }
+    portrait(run){
+      const canvas=document.getElementById('hudPortrait');if(!canvas)return;
+      const gl=this.gl,l=this.locations,size=128;
+      if(!this.portraitBuffer){
+        const frame=this.portraitBuffer=gl.createFramebuffer(),texture=gl.createTexture(),depth=gl.createRenderbuffer();
+        gl.bindTexture(gl.TEXTURE_2D,texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,size,size,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+        gl.bindRenderbuffer(gl.RENDERBUFFER,depth);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,size,size);
+        gl.bindFramebuffer(gl.FRAMEBUFFER,frame);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texture,0);
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depth);
+        if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('Charakterporträt konnte nicht initialisiert werden.');
+      }
+      gl.bindFramebuffer(gl.FRAMEBUFFER,this.portraitBuffer);gl.viewport(0,0,size,size);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+      gl.uniform4f(l.uCamera,0,0,1.83,0);gl.uniform4f(l.uView,1.8,1.8,0,1);gl.uniform2f(l.uViewport,size,size);
+      gl.uniform1f(l.uDungeon,0);gl.uniform1f(l.uMirror,0);gl.activeTexture(gl.TEXTURE0);
+      const weaponAnchor=this.weaponAnchor;
+      this.actor(run.classId==='hunter'?'hunter':'mage',0,0,0,2.18,0,0,true);
+      this.weaponAnchor=weaponAnchor;
+      const pixels=new Uint8Array(size*size*4),image=canvas.getContext('2d').createImageData(size,size);gl.readPixels(0,0,size,size,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
+      for(let y=0;y<size;y++)image.data.set(pixels.subarray((size-1-y)*size*4,(size-y)*size*4),y*size*4);
+      canvas.getContext('2d').putImageData(image,0,0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,this.canvas.width,this.canvas.height);
+    }
     frame(run,title,dt){
       this.resize();if(!this.w||!this.h)return;
       const gl=this.gl,l=this.locations,p=run.player,c=this.cam;
@@ -302,6 +325,7 @@
         gl.uniform1f(l.uMirror,0);
       }
       if(run.pet)for(const mesh of this.petMeshes[run.pet.id]||[])this.drawMesh(mesh,run.pet.x,run.pet.y,.35+.12*Math.sin(this.step*5),.9,run.pet.angle);
+      if((this.portraitClock=(this.portraitClock||0)-dt)<=0){this.portraitClock=.25;this.portrait(run);}
       this.ctx.clearRect(0,0,this.w,this.h);
       this.spellEffects.draw(run,false,this.weaponAnchor);this.effects(run);
     }
