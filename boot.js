@@ -1,0 +1,81 @@
+(() => {
+  "use strict";
+  const $=id=>document.getElementById(id), cacheKey="roumen-mage-v18";
+  const media={forgeSlot:"ressound/Interface/SFX_SlotOne.WAV",forgesuccess:"ressound/Interface/SFX_UpGood.wav",
+    forgedouble:"ressound/Interface/SFX_UpBest.wav",forgefailure:"ressound/Interface/SFX_UpWorst.wav",music:"ressound/Field_BRIGHT02.mp3",start:"ressound/Interface/SFX_Click.wav",
+    upgrade:"ressound/Interface/SFX_LearnSkill.wav",won:"ressound/Interface/KDSUCCESS.wav",lost:"ressound/Interface/KDFAIL.wav"};
+  let db,worker,job=0;
+  const status=(s,p=null)=>{$("importStatus").textContent=s;if(p!==null){$("progress").setAttribute("aria-valuenow",Math.round(p));$("progress").firstElementChild.style.width=p+"%";}};
+  const busy=state=>{$("chooseFolder").disabled=state;$("importProgress").hidden=!state;};
+  function connect(){return new Promise((resolve,reject)=>{
+    const req=indexedDB.open("fiesta-survivors-local",1);req.onupgradeneeded=()=>req.result.createObjectStore("data");
+    req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+  });}
+  function load(){return new Promise((resolve,reject)=>{const req=db.transaction("data").objectStore("data").get(cacheKey);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
+  function save(value){return new Promise((resolve,reject)=>{const tx=db.transaction("data","readwrite");tx.objectStore("data").put(value,cacheKey);tx.oncomplete=resolve;tx.onabort=tx.onerror=()=>reject(tx.error);});}
+  function open(value){
+    $("welcome").hidden=true;document.body.dataset.mode="title";$("audio").hidden=false;
+    const urls=Object.fromEntries(Object.entries(value.media).map(([k,v])=>[k,URL.createObjectURL(v)]));
+    FiestaStart(value.pack,urls);
+  }
+  function error(e){
+    if(worker){worker.terminate();worker=null;}busy(false);
+    const msg=e.message||String(e);status(msg.includes("Traceback")?"Die Konvertierung ist fehlgeschlagen. "+msg.trim().split("\n").at(-1):msg);
+    console.error("Fiesta-Import",e);
+  }
+  async function importFrom(selected){
+    const id=++job;busy(true);status("Spielordner wird geprüft …",2);
+    try{
+      const manifest=await fetch("import-files.json");if(!manifest.ok)throw Error("Die Dateiliste ist nicht erreichbar.");
+      const sources=await manifest.json();
+      const required=new Set([...sources,...Object.values(media)].map(path=>path.toLowerCase()));
+      const byName=new Map();
+      for(const file of selected){
+        const relative=file.webkitRelativePath;
+        const path=relative.slice(relative.indexOf("/")+1).toLowerCase();
+        if(required.has(path))byName.set(path,file);
+      }
+      const files=sources.map(path=>{
+        const file=byName.get(path.toLowerCase());
+        if(!file)throw Error("Datei fehlt: "+path+". Bitte den Fiesta-Sprachordner mit reschar und resmap auswählen.");
+        return file;
+      });
+      const optional=Object.entries(media).map(([key,path])=>[key,byName.get(path.toLowerCase())]).filter(([,file])=>file);
+      if(id!==job)return;
+      worker=new Worker("import-worker.js");
+      worker.onerror=e=>error(Error(e.message));
+      worker.onmessage=async({data})=>{
+        if(id!==job)return;if(data.error){error(Error(data.error));return;}
+        if(data.text){status(data.text,data.p);return;}
+        if(data.converted){
+          worker.terminate();worker=null;const value={pack:data.converted,media:Object.fromEntries(optional)};
+          try{if(!db)db=await connect();await save(value);}catch(e){status("Lokaler Speicher ist nicht verfügbar. Der aktuelle Durchlauf ist spielbar.");console.warn(e);}
+          if(id===job){busy(false);open(value);}
+        }
+      };
+      worker.postMessage({sources,files});
+    }catch(e){if(id===job)error(e);}
+  }
+  $("cancelImport").onclick=()=>{job++;worker?.terminate();worker=null;busy(false);status("Import abgebrochen. Du kannst den Spielordner erneut wählen.");};
+  $("chooseFolder").onclick=()=>{
+    if(location.protocol==="file:"){
+      status("Öffne die Webadresse von Fiesta Survivors oder starte Start.cmd im Projektordner.");
+      return;
+    }
+    $("folderInput").click();
+  };
+  $("folderInput").onchange=()=>{
+    const selected=Array.from($("folderInput").files);
+    if(selected.length)importFrom(selected);
+    $("folderInput").value="";
+  };
+  $("reimport").onclick=async()=>{
+    if(db){const tx=db.transaction("data","readwrite");tx.objectStore("data").delete(cacheKey);tx.oncomplete=()=>location.reload();}
+    else location.reload();
+  };
+  (async()=>{if(location.protocol==="file:"){status("Für den lokalen Start bitte Start.cmd im Projektordner öffnen.");return;}
+    try{
+      db=await connect();const value=await load();if(value?.pack?.spells && value.pack.forge?.flashes && value.pack.menu && job===0)open(value);
+    }catch(e){console.warn("Lokaler Spielstand",e);}
+  })();
+})();
