@@ -42,8 +42,15 @@
   <footer id="title-foot" hidden><div class="key-guide"><span><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> Bewegen</span><span><kbd>LEER</kbd> Spurt</span></div>
     <span class="touch-guide">Ziehen zum Bewegen · Spurt per Taste</span><span class="auto-guide">Automatischer Angriff</span></footer>
   <section id="hud" hidden aria-label="Spielstatus">
-    <div class="status"><div class="stats-label"><span>MAGIER</span><strong id="hpText"></strong></div><div class="track hp"><i id="hpBar"></i></div>
-      <div class="stats-label xp-label"><span id="level"></span><span id="xpText"></span></div><div class="track xp"><i id="xpBar"></i></div></div>
+    <div class="status native-status">
+      <canvas id="hudPortrait" width="128" height="128" aria-label="Charakterporträt"></canvas>
+      <div class="hud-part hud-frame" aria-hidden="true"></div><div class="hud-part hud-panel" aria-hidden="true"></div>
+      <div class="hud-part hud-back" aria-hidden="true"></div><div class="hud-part hud-face-frame" aria-hidden="true"></div>
+      <div class="hud-part hud-exp-ring" id="xpBar" role="progressbar" aria-label="Erfahrung"></div>
+      <div class="hud-hp-clip" role="progressbar" aria-label="Lebenspunkte" id="hpProgress"><i id="hpBar"></i></div>
+      <div class="stats-label hud-name"><span>MAGIER</span></div><strong id="hpText"></strong>
+      <span id="level"></span><span id="xpText"></span>
+    </div>
     <div class="clock-box"><div id="time">0:00</div><small id="wave">WELLE 1</small></div>
     <div class="kill-count"><span aria-hidden="true">⚔</span> <b id="kills">0</b><small> BESIEGT</small></div>
     <div class="boss-bar" hidden id="bossBar"><span>Schleimkönig</span><div class="track hp"><i id="bossHP"></i></div></div>
