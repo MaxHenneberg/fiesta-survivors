@@ -1,0 +1,127 @@
+{
+  "1004": {
+    "base_chance": 0.00375,
+    "boss_only": false,
+    "category": "armor",
+    "class": "hunter",
+    "group": "armor"
+  },
+  "1005": {
+    "base_chance": 0.00375,
+    "boss_only": false,
+    "category": "armor",
+    "class": "hunter",
+    "group": "armor"
+  },
+  "1006": {
+    "base_chance": 0.00375,
+    "boss_only": false,
+    "category": "armor",
+    "class": "hunter",
+    "group": "armor"
+  },
+  "1007": {
+    "base_chance": 0.00375,
+    "boss_only": false,
+    "category": "armor",
+    "class": "hunter",
+    "group": "armor"
+  },
+  "1504": {
+    "base_chance": 0.00375,
+    "boss_only": false,
+    "category": "armor",
+    "class": "mage",
+    "group": "armor"
+  },
+  "1505": {
+    "base_chance": 0.00375,
+    "boss_only": false,
+    "category": "armor",
+    "class": "mage",
+    "group": "armor"
+  },
+  "1506": {
+    "base_chance": 0.00375,
+    "boss_only": false,
+    "category": "armor",
+    "class": "mage",
+    "group": "armor"
+  },
+  "1507": {
+    "base_chance": 0.00375,
+    "boss_only": false,
+    "category": "armor",
+    "class": "mage",
+    "group": "armor"
+  },
+  "magicstaff": {
+    "base_chance": 1,
+    "boss_only": true,
+    "category": "weapon",
+    "class": "mage"
+  },
+  "lightbow": {
+    "base_chance": 1,
+    "boss_only": true,
+    "category": "weapon",
+    "class": "hunter"
+  },
+  "Elrue": {
+    "base_chance": 0.12,
+    "boss_only": false,
+    "category": "material",
+    "group": "material",
+    "available_after": 0
+  },
+  "Lix": {
+    "base_chance": 0.0576,
+    "boss_only": false,
+    "category": "material",
+    "group": "material",
+    "available_after": 90,
+    "roll_below": 0.48
+  },
+  "Xir": {
+    "base_chance": 0.0216,
+    "boss_only": false,
+    "category": "material",
+    "group": "material",
+    "available_after": 240,
+    "roll_below": 0.18
+  },
+  "Karis": {
+    "base_chance": 0.5,
+    "boss_only": true,
+    "category": "material"
+  },
+  "honeying": {
+    "base_chance": 0.0125,
+    "boss_only": false,
+    "category": "pet",
+    "group": "pet"
+  },
+  "puppet": {
+    "base_chance": 0.0125,
+    "boss_only": false,
+    "category": "pet",
+    "group": "pet"
+  },
+  "_groups": {
+    "armor": {
+      "end_chance": 0.0125
+    },
+    "material": {
+      "end_chance": 0.32,
+      "base_chance": 0.12
+    },
+    "pet": {
+      "end_chance": 0.025
+    }
+  },
+  "experience": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "experience"
+  }
+}

@@ -3,7 +3,7 @@ const root=path.join(__dirname,".."),screens=path.join(__dirname,".screens");
 (async()=>{const browser=await chromium.launch({channel:"chrome",headless:true,args:["--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
 try{fs.mkdirSync(screens,{recursive:true});for(const viewport of [{width:1100,height:720},{width:390,height:844}]){
   const page=await browser.newPage({viewport}),errors=[];page.on("pageerror",e=>errors.push(e.message));
-  await page.setContent(fs.readFileSync(path.join(root,"index.html"),"utf8"));
+  await page.setContent(fs.readFileSync(path.join(root,"index.html"),"utf8"));await page.evaluate(config=>{window.FiestaBalance=config},require('../balancing'));
   for(const name of ["style.css","character.css"])await page.addStyleTag({path:path.join(root,name)});
   for(const name of ["armor-data.js","forge.js","character.js"])await page.addScriptTag({path:path.join(root,name)});
   const art=JSON.parse(execFileSync(process.env.PYTHON||'python',['-c',"import sys,json;sys.path.insert(0,'tools');import export_character;print(json.dumps(export_character.character_art()))"],{cwd:root,encoding:'utf8',maxBuffer:4*1024*1024}));

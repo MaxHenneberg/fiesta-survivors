@@ -26,8 +26,8 @@ jobs:
       - name: Assemble static application
         run: |
           mkdir -p dist
-          cp index.html *.css armor-data.js character.js forge-ui.js forge.js game.js pets.js render.js spell-effects.js ui.js boot.js import-worker.js import-files.json worldmap.js dist/
-          cp -R tools vendor dist/
+          cp index.html *.css balancing.js armor-data.js character.js forge-ui.js forge.js game.js pets.js render.js spell-effects.js ui.js boot.js import-worker.js import-files.json worldmap.js dist/
+          cp -R tools vendor balancing dist/
           touch dist/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:

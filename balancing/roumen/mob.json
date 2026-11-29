@@ -1,0 +1,127 @@
+{
+  "slime": {
+    "base_hp": 12,
+    "base_dmg": 7,
+    "speed": 1.72,
+    "xp": 1
+  },
+  "kebing": {
+    "base_hp": 27,
+    "base_dmg": 9,
+    "speed": 2.12,
+    "xp": 2
+  },
+  "bat": {
+    "base_hp": 15,
+    "base_dmg": 6,
+    "speed": 3.3,
+    "xp": 2
+  },
+  "mushroom": {
+    "base_hp": 55,
+    "base_dmg": 14,
+    "speed": 1.46,
+    "xp": 4
+  },
+  "kingslime": {
+    "base_hp": 620,
+    "base_dmg": 21,
+    "speed": 1.95,
+    "xp": 0
+  },
+  "wave_scaling": [
+    {
+      "duration": 45,
+      "hp_modifer": 1,
+      "hp_modifer_end": 1.0975,
+      "dmg_modifer": 1,
+      "dmg_modifer_end": 1.0975,
+      "loot_modifier": 1,
+      "loot_modifier_end": 1,
+      "speed_modifier": 1,
+      "loot_progress": 0,
+      "loot_progress_end": 0.15
+    },
+    {
+      "duration": 45,
+      "hp_modifer": 1.0975,
+      "hp_modifer_end": 1.195,
+      "dmg_modifer": 1.0975,
+      "dmg_modifer_end": 1.195,
+      "loot_modifier": 1,
+      "loot_modifier_end": 1,
+      "speed_modifier": 1.045,
+      "loot_progress": 0.15,
+      "loot_progress_end": 0.3
+    },
+    {
+      "duration": 45,
+      "hp_modifer": 1.195,
+      "hp_modifer_end": 1.2925,
+      "dmg_modifer": 1.195,
+      "dmg_modifer_end": 1.2925,
+      "loot_modifier": 1,
+      "loot_modifier_end": 1,
+      "speed_modifier": 1.09,
+      "loot_progress": 0.3,
+      "loot_progress_end": 0.45
+    },
+    {
+      "duration": 45,
+      "hp_modifer": 1.2925,
+      "hp_modifer_end": 1.39,
+      "dmg_modifer": 1.2925,
+      "dmg_modifer_end": 1.39,
+      "loot_modifier": 1,
+      "loot_modifier_end": 1,
+      "speed_modifier": 1.135,
+      "loot_progress": 0.45,
+      "loot_progress_end": 0.6
+    },
+    {
+      "duration": 120,
+      "hp_modifer": 1.39,
+      "hp_modifer_end": 1.65,
+      "dmg_modifer": 1.39,
+      "dmg_modifer_end": 1.65,
+      "loot_modifier": 1,
+      "loot_modifier_end": 1,
+      "speed_modifier": 1.18,
+      "loot_progress": 0.6,
+      "loot_progress_end": 1
+    }
+  ],
+  "spawn": {
+    "boss": "kingslime",
+    "boss_time": 300,
+    "initial_count": 5,
+    "interval_start": 1.25,
+    "interval_per_second": 0.0018,
+    "interval_min": 0.7,
+    "boss_interval_modifier": 1.75,
+    "max_enemies": 65,
+    "pool": [
+      {
+        "after": 58,
+        "below": 0.17,
+        "mob": "mushroom"
+      },
+      {
+        "after": 33,
+        "below": 0.39,
+        "mob": "bat"
+      },
+      {
+        "after": 12,
+        "below": 0.66,
+        "mob": "kebing"
+      },
+      {
+        "after": 0,
+        "below": 1,
+        "mob": "slime"
+      }
+    ]
+  },
+  "xp_multiplier": 1.5
+}

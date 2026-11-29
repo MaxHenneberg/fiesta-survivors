@@ -8,7 +8,7 @@ const media=["ressound/Field_BRIGHT02.mp3",...["SFX_Click.wav","SFX_LearnSkill.w
   let server,browser;
   try{
     fs.mkdirSync(site,{recursive:true});
-    for(const name of ["index.html","armor-data.js","style.css","welcome.css","character.css","character.js","worldmap.css","worldmap.js","pets.js","game.js","spell-effects.js","render.js","ui.js","boot.js","forge.js","forge-ui.js","forge.css","import-worker.js","import-files.json","tools","vendor","server.cjs"]){
+    for(const name of ["balancing","balancing.js","index.html","armor-data.js","style.css","welcome.css","character.css","character.js","worldmap.css","worldmap.js","pets.js","game.js","spell-effects.js","render.js","ui.js","boot.js","forge.js","forge-ui.js","forge.css","import-worker.js","import-files.json","tools","vendor","server.cjs"]){
       fs.cpSync(path.join(app,name),path.join(site,name),{recursive:true});
     }
     server=spawn(process.execPath,[path.join(site,"server.cjs")],{env:{...process.env,FIESTA_PORT:String(port)},windowsHide:true});

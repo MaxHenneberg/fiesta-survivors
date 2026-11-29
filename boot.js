@@ -13,7 +13,8 @@
   });}
   function load(){return new Promise((resolve,reject)=>{const req=db.transaction("data").objectStore("data").get(cacheKey);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});}
   function save(value){return new Promise((resolve,reject)=>{const tx=db.transaction("data","readwrite");tx.objectStore("data").put(value,cacheKey);tx.oncomplete=resolve;tx.onabort=tx.onerror=()=>reject(tx.error);});}
-  function open(value){
+  async function open(value){
+    try{await window.FiestaBalanceReady;}catch(e){error(e);return;}
     $("welcome").hidden=true;document.body.dataset.mode="title";$("audio").hidden=false;
     const urls=Object.fromEntries(Object.entries(value.media).map(([k,v])=>[k,URL.createObjectURL(v)]));
     FiestaStart(value.pack,urls);

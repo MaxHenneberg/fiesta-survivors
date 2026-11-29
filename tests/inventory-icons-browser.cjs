@@ -3,7 +3,7 @@ const root=path.resolve(__dirname,'..');
 (async()=>{const browser=await chromium.launch({channel:'chrome',headless:true});try{
   for(const viewport of [{width:1100,height:720},{width:390,height:844}]){
     const page=await browser.newPage({viewport}),errors=[];page.on('pageerror',e=>errors.push(e.message));
-    await page.setContent(fs.readFileSync(path.join(root,'index.html'),'utf8'));
+    await page.setContent(fs.readFileSync(path.join(root,'index.html'),'utf8'));await page.evaluate(config=>{window.FiestaBalance=config},require('../balancing'));
     for(const n of ['style.css','character.css'])await page.addStyleTag({path:path.join(root,n)});
     for(const n of ['armor-data.js','forge.js','character.js'])await page.addScriptTag({path:path.join(root,n)});
     await page.evaluate(()=>{

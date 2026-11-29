@@ -1,38 +1,43 @@
 /* Deterministic game simulation; coordinates use Roumen's native XY ground plane. */
 (() => {
   "use strict";
+  const balance=()=>typeof module!=="undefined"?require("./balancing.js"):window.FiestaBalance;
+  const mapOf=area=>balance().maps[area||"roumen"];
+  const mobOf=(area,type)=>mapOf(area).mob[type]||Object.values(balance().maps).map(m=>m.mob[type]).find(Boolean);
+  function waveAt(area,time){const waves=mapOf(area).mob.wave_scaling;let remaining=Math.max(0,time),index=0;while(index<waves.length-1&&remaining>=waves[index].duration){remaining-=waves[index].duration;index++;}const w=waves[index],t=Math.max(0,Math.min(1,remaining/w.duration));return {index:index+1,hp:w.hp_modifer+((w.hp_modifer_end??w.hp_modifer)-w.hp_modifer)*t,dmg:w.dmg_modifer+((w.dmg_modifer_end??w.dmg_modifer)-w.dmg_modifer)*t,loot:w.loot_modifier+((w.loot_modifier_end??w.loot_modifier)-w.loot_modifier)*t,lootProgress:(w.loot_progress??0)+((w.loot_progress_end??w.loot_progress??0)-(w.loot_progress??0))*t,speed:w.speed_modifier??1};}
   const creatures = {
-    slime: {name:"Schleim", hp:12, speed:1.72, damage:7, xp:1, size:1.05, color:"#b1e384"},
-    kebing:{name:"Kebing", hp:27, speed:2.12, damage:9, xp:2, size:1.35, color:"#81c49f"},
-    bat:{name:"Fledermaus", hp:15, speed:3.30, damage:6, xp:2, size:1.08, color:"#cb9ce1"},
-    mushroom:{name:"Pilz", hp:55, speed:1.46, damage:14, xp:4, size:1.92, color:"#f49b73"},
-    maracrew:{name:"Mara-Pirat", hp:15, speed:1.8, damage:7, xp:1, size:1.6, color:"#d3aa75"},
-    marasailor:{name:"Mara-Matrose", hp:26, speed:2.1, damage:9, xp:2, size:1.7, color:"#d3aa75"},
-    maraelite:{name:"Mara-Elite", hp:50, speed:1.6, damage:14, xp:4, size:1.9, color:"#d3aa75"},
-    mara:{name:"Mara", hp:620, speed:1.95, damage:21, xp:0, size:3.0, color:"#d3aa75"},
-    kingslime:{name:"Schleimkönig", hp:620, speed:1.95, damage:21, xp:0, size:3.70, color:"#a8e580"},
-    mirror:{name:"Dunkles Spiegelbild", hp:260, speed:2.45, damage:12, xp:0, size:2.18, color:"#ac8ad4"}
+    slime: {name:"Schleim", size:1.05, color:"#b1e384"},
+    kebing:{name:"Kebing", size:1.35, color:"#81c49f"},
+    bat:{name:"Fledermaus", size:1.08, color:"#cb9ce1"},
+    mushroom:{name:"Pilz", size:1.92, color:"#f49b73"},
+    maracrew:{name:"Mara-Pirat", size:1.6, color:"#d3aa75"},
+    marasailor:{name:"Mara-Matrose", size:1.7, color:"#d3aa75"},
+    maraelite:{name:"Mara-Elite", size:1.9, color:"#d3aa75"},
+    mara:{name:"Mara", size:3.0, color:"#d3aa75"},
+    kingslime:{name:"Schleimkönig", size:3.70, color:"#a8e580"},
+    mirror:{name:"Dunkles Spiegelbild", size:2.18, color:"#ac8ad4"}
   };
+  for(const [id,creature] of Object.entries(creatures))for(const [field,key] of [["hp","base_hp"],["damage","base_dmg"],["speed","speed"],["xp","xp"]])Object.defineProperty(creature,field,{enumerable:true,get(){for(const map of Object.values(balance().maps))if(map.mob[id])return map.mob[id][key];}});
   // Ranks and icons are keyed to the original ActiveSkillView/PassiveSkillView tables.
   // All implemented skills participate in the run's pool from the first level-up.
   const upgrades = [
-    {id:"power",name:"Magiegeschoss",text:"Erhöht den Schaden jedes Magiegeschosses.",max:8,apply:s=>s.power+=5.6},
-    {id:"fire",name:"Feuerblitz",text:"Eine Glutexplosion trifft Gegner um das Ziel.",max:8,apply:s=>s.fire++},
-    {id:"ice",name:"Eisblitz",text:"Ein Frostgeschoss schädigt und verlangsamt sein Ziel.",max:8,apply:s=>s.ice++},
-    {id:"lightning",name:"Blitzschlag",text:"Elektrische Energie springt zwischen nahen Gegnern.",max:8,apply:s=>s.lightning++},
-    {id:"aura",name:"Magieexplosion",text:"Eine wachsende Druckwelle trifft Gegner um dich.",max:20,apply:s=>s.aura++}
+    {id:"power",name:"Magiegeschoss",text:"Erhöht den Schaden jedes Magiegeschosses.",get max(){return balance().player.upgrade_max_ranks.power},apply:s=>s.power+=balance().player.skills.mage.power_increment},
+    {id:"fire",name:"Feuerblitz",text:"Eine Glutexplosion trifft Gegner um das Ziel.",get max(){return balance().player.upgrade_max_ranks.fire},apply:s=>s.fire++},
+    {id:"ice",name:"Eisblitz",text:"Ein Frostgeschoss schädigt und verlangsamt sein Ziel.",get max(){return balance().player.upgrade_max_ranks.ice},apply:s=>s.ice++},
+    {id:"lightning",name:"Blitzschlag",text:"Elektrische Energie springt zwischen nahen Gegnern.",get max(){return balance().player.upgrade_max_ranks.lightning},apply:s=>s.lightning++},
+    {id:"aura",name:"Magieexplosion",text:"Eine wachsende Druckwelle trifft Gegner um dich.",get max(){return balance().player.upgrade_max_ranks.aura},apply:s=>s.aura++}
   ];
   const hunterUpgrades = [
-    {id:"hunter_aimed",name:"Gezielter Schuss",text:"Ein präziser zusätzlicher Pfeil verursacht erhöhten Schaden.",max:19,apply:s=>s.hunter_aimed++},
-    {id:"hunter_power",name:"Kraftschuss",text:"Ein kräftiger Pfeil trifft das nächste Ziel.",max:18,apply:s=>s.hunter_power++},
-    {id:"hunter_bow",name:"Bogenbeherrschung",text:"Erhöht dauerhaft den Schaden von Bögen.",max:29,apply:s=>s.hunter_bow++},
-    {id:"hunter_poison",name:"Giftiger Schuss",text:"Ein Pfeil vergiftet das Ziel und verursacht über Zeit Schaden.",max:17,apply:s=>s.hunter_poison++},
-    {id:"hunter_dodge",name:"Ausweichen",text:"Erhöht die Chance, gegnerischen Treffern auszuweichen.",max:28,apply:s=>s.hunter_dodge=Math.min(.8,s.hunter_dodge+.04)},
-    {id:"hunter_bone",name:"Knochenschuss",text:"Ein Pfeil verursacht Blutungsschaden über Zeit.",max:17,apply:s=>s.hunter_bone++},
-    {id:"hunter_multi",name:"Mehrfachschuss",text:"Ein Pfeilhagel trifft mehrere Gegner im Zielgebiet.",max:19,apply:s=>s.hunter_multi++},
-    {id:"hunter_crossbow",name:"Armbrustbeherrschung",text:"Erhöht dauerhaft den Schaden von Armbrüsten.",max:27,apply:s=>s.hunter_crossbow++},
-    {id:"hunter_aim",name:"Ziel der Natur",text:"Pfeile erhalten eine Chance auf kritischen Schaden.",max:9,apply:s=>s.hunter_aim++},
-    {id:"hunter_protection",name:"Schutz der Natur",text:"Gegner verfolgen dich langsamer.",max:1,apply:s=>s.hunter_protection=1}
+    {id:"hunter_aimed",name:"Gezielter Schuss",text:"Ein präziser zusätzlicher Pfeil verursacht erhöhten Schaden.",get max(){return balance().player.upgrade_max_ranks.hunter_aimed},apply:s=>s.hunter_aimed++},
+    {id:"hunter_power",name:"Kraftschuss",text:"Ein kräftiger Pfeil trifft das nächste Ziel.",get max(){return balance().player.upgrade_max_ranks.hunter_power},apply:s=>s.hunter_power++},
+    {id:"hunter_bow",name:"Bogenbeherrschung",text:"Erhöht dauerhaft den Schaden von Bögen.",get max(){return balance().player.upgrade_max_ranks.hunter_bow},apply:s=>s.hunter_bow++},
+    {id:"hunter_poison",name:"Giftiger Schuss",text:"Ein Pfeil vergiftet das Ziel und verursacht über Zeit Schaden.",get max(){return balance().player.upgrade_max_ranks.hunter_poison},apply:s=>s.hunter_poison++},
+    {id:"hunter_dodge",name:"Ausweichen",text:"Erhöht die Chance, gegnerischen Treffern auszuweichen.",get max(){return balance().player.upgrade_max_ranks.hunter_dodge},apply:s=>s.hunter_dodge=Math.min(balance().player.skills.hunter.dodge_max,s.hunter_dodge+balance().player.skills.hunter.dodge_increment)},
+    {id:"hunter_bone",name:"Knochenschuss",text:"Ein Pfeil verursacht Blutungsschaden über Zeit.",get max(){return balance().player.upgrade_max_ranks.hunter_bone},apply:s=>s.hunter_bone++},
+    {id:"hunter_multi",name:"Mehrfachschuss",text:"Ein Pfeilhagel trifft mehrere Gegner im Zielgebiet.",get max(){return balance().player.upgrade_max_ranks.hunter_multi},apply:s=>s.hunter_multi++},
+    {id:"hunter_crossbow",name:"Armbrustbeherrschung",text:"Erhöht dauerhaft den Schaden von Armbrüsten.",get max(){return balance().player.upgrade_max_ranks.hunter_crossbow},apply:s=>s.hunter_crossbow++},
+    {id:"hunter_aim",name:"Ziel der Natur",text:"Pfeile erhalten eine Chance auf kritischen Schaden.",get max(){return balance().player.upgrade_max_ranks.hunter_aim},apply:s=>s.hunter_aim++},
+    {id:"hunter_protection",name:"Schutz der Natur",text:"Gegner verfolgen dich langsamer.",get max(){return balance().player.upgrade_max_ranks.hunter_protection},apply:s=>s.hunter_protection=1}
   ];
   const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
   class Harbor {
@@ -91,24 +96,25 @@
     }
     reset(){
       const point=this.nav.point(this.nav.origin);
-      Object.assign(this,{phase:"ready",time:0,kills:0,level:1,xp:0,need:3,wave:1,
-        player:{...point,angle:0,move:false,hp:80,maxHP:80,power:16,interval:.70,bolts:1,fire:0,ice:0,lightning:0,
-          aura:0,magnet:4.2,speed:4.9,inv:0,dash:0,dashMax:3.2,dashTime:0,dx:0,dy:-1},
+      Object.assign(this,{phase:"ready",time:0,kills:0,level:1,xp:0,need:balance().character[1].xp_needed,wave:1,
+        player:{...point,angle:0,move:false,hp:balance().character[1].hp,maxHP:balance().character[1].hp,power:balance().player.classes.mage.power,interval:balance().player.attack_interval,bolts:1,fire:0,ice:0,lightning:0,
+          aura:0,magnet:balance().player.magnet_radius,speed:balance().player.movement.speed,inv:0,dash:0,dashMax:balance().player.movement.dash_cooldown,dashTime:0,dx:0,dy:-1},
         enemies:[],shots:[],gems:[],materials:{Elrue:0,Lix:0,Xir:0,Karis:0},effects:[],events:[],ranks:{},choices:[],nextId:0,
-        spawnClock:0,attackClock:.2,pulseClock:2,spellClocks:{fire:0,ice:0,lightning:0},bossSent:false,boss:null,routeClock:0});
+        spawnClock:0,attackClock:balance().player.initial_attack_delay,pulseClock:balance().player.initial_aura_delay,spellClocks:{fire:0,ice:0,lightning:0},bossSent:false,boss:null,routeClock:0});
       this.nav.route(this.nav.origin);
     }
-    start(weaponBonus=0,weaponLevel=0,defense=0,classId="mage",weaponType="bow"){this.reset();this.classId=classId==="hunter"?"hunter":"mage";this.weaponType=weaponType;this.weaponLevel=weaponLevel;this.weaponBonus=weaponBonus;this.player.defense=Math.max(0,defense);this.player.power+=weaponBonus;if(this.classId==="hunter")Object.assign(this.player,{hp:100,maxHP:100,power:this.player.power+3,hunter_aimed:0,hunter_power:0,hunter_bow:0,hunter_crossbow:0,hunter_dodge:0,hunter_poison:0,hunter_bone:0,hunter_multi:0,hunter_aim:0,hunter_protection:0});if(this.classId==="mage")this.ranks.power=1;this.phase="playing";if(this.area!=="specialization")for(let n=0;n<5;n++)this.spawn(this.area==='bay'?'maracrew':'slime',5+n,10+n);}
+    start(weaponBonus=0,weaponLevel=0,defense=0,classId="mage",weaponType="bow"){this.reset();this.classId=classId==="hunter"?"hunter":"mage";this.weaponType=weaponType;this.weaponLevel=weaponLevel;this.weaponBonus=weaponBonus;this.player.defense=Math.max(0,defense);this.player.power+=weaponBonus;if(this.classId==="hunter")Object.assign(this.player,{hp:balance().character[1].hp*balance().player.classes.hunter.hp_modifier,maxHP:balance().character[1].hp*balance().player.classes.hunter.hp_modifier,power:this.player.power+balance().player.classes.hunter.power-balance().player.classes.mage.power,hunter_aimed:0,hunter_power:0,hunter_bow:0,hunter_crossbow:0,hunter_dodge:0,hunter_poison:0,hunter_bone:0,hunter_multi:0,hunter_aim:0,hunter_protection:0});if(this.classId==="mage")this.ranks.power=1;this.phase="playing";if(mapOf(this.area).mob.spawn.initial_count)for(let n=0;n<mapOf(this.area).mob.spawn.initial_count;n++)this.spawn(this.area==='bay'?'maracrew':'slime',5+n,10+n);}
+    lootModifier(){return waveAt(this.area,this.time).loot;}
     pause(){if(this.phase==="playing")this.phase="paused";else if(this.phase==="paused")this.phase="playing";}
     dash(){
       const p=this.player;
       if(this.phase!=="playing"||p.dash>0)return;
-      p.dash=p.dashMax;p.dashTime=.23;p.inv=Math.max(.34,p.inv);
+      p.dash=p.dashMax;p.dashTime=balance().player.movement.dash_duration;p.inv=Math.max(balance().player.movement.dash_invulnerability,p.inv);
       this.fx("ring",p.x,p.y,"#89e8e8",.35,1.5);this.events.push("dash");
     }
     fx(type,x,y,color,life,size=1){this.effects.push({type,x,y,color,life,max:life,size});}
     spawn(type,near=9,far=17){
-      const nav=this.nav,p=this.player,stats=creatures[type];
+      const nav=this.nav,p=this.player,stats=mobOf(this.area,type);
       let choice=-1,best=-1;
       for(let j=0;j<130;j++){
         const i=nav.walkable[Math.floor(this.random()*nav.walkable.length)],dist=nav.distance[i]*nav.step;
@@ -119,11 +125,10 @@
         if(score>best){choice=i;best=score;} if(j>12&&choice>=0)break;
       }
       if(choice<0)return null;
-      const progress=Math.min(1,this.time/300), stage=this.area==='bay'?1.1:this.area==='specialization'?1.25:1;
-      const boss=["kingslime","mara","mirror"].includes(type);
-      const strength=boss?1:stage*(1+progress*.65);
-      const e={...nav.point(choice),type,hp:Math.round(stats.hp*strength),maxHP:Math.round(stats.hp*strength),strength,angle:0,hit:0,
-        seed:this.random()*10,id:++this.nextId,charge:0,chargeClock:4.2};
+      const wave=waveAt(this.area,this.time),boss=type===mapOf(this.area).mob.spawn.boss;
+      const strength=boss?1:wave.hp,damageStrength=boss?1:wave.dmg;
+      const e={...nav.point(choice),type,hp:Math.round(stats.base_hp*strength),maxHP:Math.round(stats.base_hp*strength),strength:damageStrength,angle:0,hit:0,
+        seed:this.random()*10,id:++this.nextId,charge:0,chargeClock:balance().player.slime_initial_charge_delay};
       this.enemies.push(e);return e;
     }
     hurt(e,damage){
@@ -132,26 +137,37 @@
       if(e.hp>0)return;
       this.kills++;
       this.fx("burst",e.x,e.y,creatures[e.type].color,.40,1.2);
-      if(e.type==="kingslime"||e.type==="mara"||e.type==="mirror"){
+      if(e.type===mapOf(this.area).mob.spawn.boss){
         this.onBossReward?.(this,e);
-        if(this.random()<.5)this.materials.Karis++;
+        for(const [id,item] of Object.entries(mapOf(this.area).loot))if(item.category==="material"&&item.boss_only&&this.random()<item.base_chance)this.materials[id]=(this.materials[id]||0)+1;
         this.phase="won";this.events.push("end");return;
       }
-      this.gems.push({x:e.x,y:e.y,value:Math.ceil(creatures[e.type].xp*1.5),age:0});
+      const experience=mapOf(this.area).loot.experience;
+      if(experience&&!experience.boss_only&&(experience.base_chance>=1||this.random()<experience.base_chance*waveAt(this.area,this.time).loot))this.gems.push({x:e.x,y:e.y,value:Math.ceil(mobOf(this.area,e.type).xp*mapOf(this.area).mob.xp_multiplier),age:0});
       const lootRoll=(Math.sin(e.seed*127.1+e.id*311.7)*43758.5453)%1;
-      const progress=Math.min(1,this.time/300);
-      if(Math.abs(lootRoll)<.015+.035*progress)this.onArmorDrop?.(this,e);
+      const loot=mapOf(this.area).loot,wave=waveAt(this.area,this.time);
+      const armor=Object.values(loot).filter(x=>x.category==="armor"&&x.class===this.classId&&!x.boss_only);
+      const chance=(entry)=>(entry.base_chance+(loot._groups[entry.group].end_chance-entry.base_chance)*wave.lootProgress)*wave.loot;
+      if(armor.length&&Math.abs(lootRoll)<armor.reduce((sum,entry)=>sum+chance(entry),0))this.onArmorDrop?.(this,e);
       this.petSystem?.drop(this,e);
+      this.onWeaponDrop?.(this,e,wave.loot);
       // Material chance rises throughout the round. Xir is available in its last minute.
-      if(this.random()<.12+.20*progress){
-        const roll=this.random();
-        const name=this.time>=240&&roll<.18?"Xir":this.time>=90&&roll<.48?"Lix":"Elrue";
-        this.gems.push({x:e.x+.25,y:e.y+.18,material:name,age:0});
+      const materials=Object.entries(loot).filter(([id,v])=>v.category==="material"&&!v.boss_only&&this.time>=(v.available_after||0));
+      const materialGroup=loot._groups.material;
+      if(materials.length&&this.random()<(materialGroup.base_chance+(materialGroup.end_chance-materialGroup.base_chance)*wave.lootProgress)*wave.loot){
+        const roll=this.random(),ranked=materials.filter(([id,v])=>v.roll_below!==undefined).sort((a,b)=>a[1].roll_below-b[1].roll_below);
+        const fallback=materials.filter(([id,v])=>v.roll_below===undefined);
+        let chosen=ranked.find(([id,v])=>roll<v.base_chance/materialGroup.base_chance);
+        if(!chosen&&fallback.length===1)chosen=fallback[0];
+        else if(!chosen&&fallback.length){let n=this.random()*fallback.reduce((sum,[id,v])=>sum+v.base_chance,0);chosen=fallback[fallback.length-1];for(const item of fallback){n-=item[1].base_chance;if(n<0){chosen=item;break;}}}
+        chosen ||= ranked[ranked.length-1];
+        if(chosen)this.gems.push({x:e.x+.25,y:e.y+.18,material:chosen[0],age:0});
       }
     }
     levelUp(){
-      if(this.level>=20)return;
-      this.xp-=this.need;this.level++;this.need=Math.ceil(this.need*6/5);
+      if(this.level>=Object.keys(balance().character).length)return;
+      this.xp-=this.need;this.level++;this.need=balance().character[this.level].xp_needed;
+      const max=balance().character[this.level].hp*balance().player.classes[this.classId].hp_modifier;this.player.hp=Math.min(max,this.player.hp+max-this.player.maxHP);this.player.maxHP=max;
       this.phase="upgrade";
       const options=(this.classId==="hunter"?hunterUpgrades:upgrades).filter(u=>(this.ranks[u.id]||0)<u.max && (u.id!=="hunter_bow" || this.weaponType!=="crossbow") && (u.id!=="hunter_crossbow" || this.weaponType==="crossbow"));
       if(!options.length){this.xp=0;this.phase="playing";return;}
@@ -162,8 +178,8 @@
     choose(i){
       const u=this.choices[i];if(this.phase!=="upgrade"||!u)return;
       u.apply(this.player);this.ranks[u.id]=(this.ranks[u.id]||0)+1;this.choices=[];
-      this.phase="playing";this.player.inv=Math.max(.8,this.player.inv);
-      if((this.level<20)&&this.xp>=this.need)this.levelUp();
+      this.phase="playing";this.player.inv=Math.max(balance().player.upgrade_invulnerability,this.player.inv);
+      if((this.level<Object.keys(balance().character).length)&&this.xp>=this.need)this.levelUp();
     }
     spellEffect(kind,stage,point,extra={}){
       // The longest imported NIF lasts 2.33 s. Playback uses its authored duration.
@@ -179,7 +195,7 @@
     }
     castSpells(dt,nearby){
       const p=this.player;
-      for(const [kind,delay] of [["fire",2.8],["ice",2.1],["lightning",3.5]]){
+      for(const [kind,delay] of ["fire","ice","lightning"].map(k=>[k,balance().player.skills.mage[k].cooldown])){
         this.spellClocks[kind]-=dt;
         if(!p[kind]||this.spellClocks[kind]>0)continue;
         const first=nearby.find(n=>n.e.hp>0);if(!first)continue;
@@ -187,80 +203,81 @@
         this.animateCast(kind,target);
         if(kind==="lightning"){
           const struck=new Set();let e=target,from=p;
-          for(let i=0;i<Math.min(5,p.lightning+1)&&e;i++){
+          for(let i=0;i<Math.min(balance().player.skills.mage.lightning.max_targets,p.lightning+1)&&e;i++){
             const delay=i*.09;
             this.spellEffect(kind,"flight",from,{toX:e.x,toY:e.y,delay});
             this.spellEffect(kind,"impact",e,{delay:delay+.17});
-            this.hurt(e,8+p.lightning*4+this.weaponBonus);struck.add(e);from=e;
-            e=nearby.map(n=>n.e).filter(other=>!struck.has(other)&&other.hp>0&&Math.hypot(other.x-from.x,other.y-from.y)<3.8)
+            this.hurt(e,balance().player.skills.mage.lightning.base_damage+p.lightning*balance().player.skills.mage.lightning.rank_damage+this.weaponBonus);struck.add(e);from=e;
+            e=nearby.map(n=>n.e).filter(other=>!struck.has(other)&&other.hp>0&&Math.hypot(other.x-from.x,other.y-from.y)<balance().player.skills.mage.lightning.range)
               .sort((a,b)=>Math.hypot(a.x-from.x,a.y-from.y)-Math.hypot(b.x-from.x,b.y-from.y))[0];
           }
-        }else this.shots.push({x:p.x,y:p.y,oldX:p.x,oldY:p.y,target,life:1,start:this.time,kind,damage:9+p[kind]*5+this.weaponBonus});
+        }else this.shots.push({x:p.x,y:p.y,oldX:p.x,oldY:p.y,target,life:1,start:this.time,kind,damage:balance().player.skills.mage[kind].base_damage+p[kind]*balance().player.skills.mage[kind].rank_damage+this.weaponBonus});
       }
     }
-    hunterDamage(){const p=this.player;return p.power+(this.weaponType==="crossbow"?(p.hunter_crossbow*4):p.hunter_bow?3+4*(p.hunter_bow-1):0);}
+    hunterDamage(){const p=this.player;return p.power+(this.weaponType==="crossbow"?(p.hunter_crossbow*balance().player.skills.hunter.crossbow_rank):p.hunter_bow?balance().player.skills.hunter.bow_first+balance().player.skills.hunter.bow_rank*(p.hunter_bow-1):0);}
     castHunter(dt,nearby){
       const p=this.player;
-      for(const [kind,delay,mult] of [["hunter_aimed",2.4,1.4],["hunter_power",3.1,1.9],["hunter_poison",4.5,1],["hunter_bone",4.8,1.2],["hunter_multi",5,1.1]]){
+      for(const [kind,delay,mult] of ["aimed","power","poison","bone","multi"].map(k=>["hunter_"+k,balance().player.skills.hunter[k].cooldown,balance().player.skills.hunter[k].multiplier])){
         this.spellClocks[kind]=(this.spellClocks[kind]||0)-dt;
         if(!p[kind]||this.spellClocks[kind]>0)continue;
         const targets=nearby.filter(n=>n.e.hp>0);if(!targets.length)continue;
         this.spellClocks[kind]=delay;this.animateCast(kind,targets[0].e);
-        const selected=kind==="hunter_multi"?targets.filter(n=>Math.hypot(n.e.x-targets[0].e.x,n.e.y-targets[0].e.y)<3.5).slice(0,15):targets.slice(0,1);
-        for(const {e:target} of selected)this.shots.push({x:p.x,y:p.y,oldX:p.x,oldY:p.y,target,life:1.2,start:this.time,kind,damage:(this.hunterDamage()*mult+(p[kind]-1)*5)*(p.hunter_aim&&this.random()<Math.min(.15+.03*(p.hunter_aim-1),.5)?1.5:1)});
+        const selected=kind==="hunter_multi"?targets.filter(n=>Math.hypot(n.e.x-targets[0].e.x,n.e.y-targets[0].e.y)<balance().player.skills.hunter.multi.range).slice(0,balance().player.skills.hunter.multi.max_targets):targets.slice(0,1);
+        for(const {e:target} of selected)this.shots.push({x:p.x,y:p.y,oldX:p.x,oldY:p.y,target,life:1.2,start:this.time,kind,damage:(this.hunterDamage()*mult+(p[kind]-1)*balance().player.skills.hunter.rank_damage)*(p.hunter_aim&&this.random()<Math.min(balance().player.skills.hunter.critical_chance+balance().player.skills.hunter.critical_rank*(p.hunter_aim-1),balance().player.skills.hunter.critical_max)?balance().player.skills.hunter.critical_multiplier:1)});
       }
     }
     tick(dt,input={x:0,y:0}){
       if(this.phase!=="playing")return;
       const p=this.player;
       this.time+=dt;
-      const nextWave=Math.min(5,1+Math.floor(this.time/45));
+      const nextWave=waveAt(this.area,this.time).index;
       if(nextWave!==this.wave){this.wave=nextWave;this.events.push("wave");}
       p.inv=Math.max(0,p.inv-dt);p.dash=Math.max(0,p.dash-dt);p.dashTime=Math.max(0,p.dashTime-dt);
       const len=Math.hypot(input.x,input.y);p.move=len>.02||p.dashTime>0;
       if(len>.02 && p.dashTime===0){p.dx=input.x/len;p.dy=input.y/len;p.angle=Math.atan2(p.dx,-p.dy);}
-      if(p.move){const speed=p.dashTime>0?15:p.speed;this.nav.move(p,p.dx*speed*dt,p.dy*speed*dt);}
+      if(p.move){const speed=p.dashTime>0?balance().player.movement.dash_speed:p.speed;this.nav.move(p,p.dx*speed*dt,p.dy*speed*dt);}
       this.routeClock-=dt;
       if(this.routeClock<=0){this.nav.route(this.nav.cell(p.x,p.y));this.routeClock=.10;}
       this.spawnClock-=dt;
-      if(this.spawnClock<=0 && this.enemies.length<65){
-        this.spawnClock=Math.max(.70,1.25-this.time*.0018)*(this.bossSent?1.75:1);
-        const r=this.random(),kind=this.area==='bay'?(this.time>58&&r<.27?'maraelite':this.time>12&&r<.55?'marasailor':'maracrew'):(this.time>58&&r<.17?"mushroom":this.time>33&&r<.39?"bat":this.time>12&&r<.66?"kebing":"slime");
+      const spawn=mapOf(this.area).mob.spawn;
+      if(this.spawnClock<=0 && this.enemies.length<spawn.max_enemies){
+        this.spawnClock=Math.max(spawn.interval_min,spawn.interval_start-this.time*spawn.interval_per_second)*(this.bossSent?spawn.boss_interval_modifier:1);
+        const r=this.random(),kind=spawn.pool.find(e=>(e.after===0||this.time>e.after)&&r<e.below).mob;
         this.spawn(kind);
       }
-      if(this.time>=300&&!this.bossSent){
-        const type=this.area==='specialization'?'mirror':this.area==='bay'?'mara':'kingslime';
+      if(this.time>=spawn.boss_time&&!this.bossSent){
+        const type=spawn.boss;
         this.boss=this.spawn(type,6,12);
-        if(!this.boss){const pos=this.nav.point(this.nav.nearest(p.x,p.y)),stats=creatures[type];this.boss={...pos,type,hp:stats.hp,maxHP:stats.hp,strength:1,angle:0,hit:0,seed:0,id:++this.nextId,charge:0,chargeClock:4.2};this.enemies.push(this.boss);}
-        if(this.boss.type==='mirror'){this.boss.classId=this.classId;this.boss.shotClock=1.5;}
+        if(!this.boss){const pos=this.nav.point(this.nav.nearest(p.x,p.y)),stats=mobOf(this.area,type);this.boss={...pos,type,hp:stats.base_hp,maxHP:stats.base_hp,strength:1,angle:0,hit:0,seed:0,id:++this.nextId,charge:0,chargeClock:balance().player.slime_initial_charge_delay};this.enemies.push(this.boss);}
+        if(this.boss.type==='mirror'){this.boss.classId=this.classId;this.boss.shotClock=balance().player.mirror_initial_attack_delay;}
         this.bossSent=true;this.events.push("boss");
       }
       const nearby=[];
       for(const e of this.enemies){
         if(e.hp<=0)continue;
         if(e.hunterDots){for(const dot of e.hunterDots){dot.left-=dt;dot.clock-=dt;while(dot.clock<=0&&dot.left>0&&e.hp>0){dot.clock+=1;this.hurt(e,dot.damage);}}e.hunterDots=e.hunterDots.filter(dot=>dot.left>0);if(e.hp<=0)continue;}
-        const stats=creatures[e.type],dist=Math.hypot(e.x-p.x,e.y-p.y);
-        if(dist<10.2)nearby.push({e,dist});
+        const stats=mobOf(this.area,e.type),dist=Math.hypot(e.x-p.x,e.y-p.y);
+        if(dist<balance().player.enemy_detection_range)nearby.push({e,dist});
         e.hit=Math.max(0,e.hit-dt);
         if(e.type==="kingslime"){
           e.chargeClock-=dt;e.charge=Math.max(0,e.charge-dt);
-          if(e.chargeClock<0){e.charge=.7;e.chargeClock=4.8;this.fx("ring",e.x,e.y,"#f99e65",.65,2);}
+          if(e.chargeClock<0){e.charge=balance().player.boss_abilities.slime_charge_duration;e.chargeClock=balance().player.boss_abilities.slime_charge_interval;this.fx("ring",e.x,e.y,"#f99e65",.65,2);}
         }
         if(e.type==="mirror"){
           e.shotClock-=dt;
-          if(e.shotClock<=0&&dist<8){
+          if(e.shotClock<=0&&dist<balance().player.boss_abilities.mirror_range){
             const steps=Math.max(1,Math.ceil(dist/this.nav.step));let visible=true;
             for(let i=1;i<steps;i++){const t=i/steps;if(!this.nav.fits(e.x+(p.x-e.x)*t,e.y+(p.y-e.y)*t,.05)){visible=false;break;}}
-            if(visible){e.shotClock=2.4;this.fx("ring",p.x,p.y,"#c189ed",.35,1);if(p.inv<=0){p.hp=Math.max(0,p.hp-Math.max(1,Math.ceil(stats.damage*(e.strength||1)*(["kingslime","mara","mirror"].includes(e.type)?1:.40)*100/(100+(p.defense||0)*5))));p.inv=.88;this.events.push("hurt");if(!p.hp){this.phase="lost";this.events.push("end");return;}}}
+            if(visible){e.shotClock=balance().player.boss_abilities.mirror_attack_interval;this.fx("ring",p.x,p.y,"#c189ed",.35,1);if(p.inv<=0){p.hp=Math.max(0,p.hp-Math.max(1,Math.ceil(stats.base_dmg*(e.strength||1)*(e.type===spawn.boss?1:balance().player.enemy_damage_multiplier)*100/(100+(p.defense||0)*balance().player.defense_coefficient))));p.inv=balance().player.invulnerability;this.events.push("hurt");if(!p.hp){this.phase="lost";this.events.push("end");return;}}}
           }
         }
         const target=this.nav.toward(e,p),dx=target.x-e.x,dy=target.y-e.y,dl=Math.hypot(dx,dy)||1;
         e.slow=Math.max(0,(e.slow||0)-dt);
-        const speed=stats.speed*(1+.045*(this.wave-1))*(e.charge>0?2.4:1)*(e.slow>0?.48:1)*(p.hunter_protection?.85:1);
+        const speed=stats.speed*waveAt(this.area,this.time).speed*(e.charge>0?balance().player.boss_abilities.slime_charge_speed_modifier:1)*(e.slow>0?balance().player.boss_abilities.slow_speed_modifier:1)*(p.hunter_protection?balance().player.skills.hunter.protection_speed_modifier:1);
         if(dist>.33){this.nav.move(e,dx/dl*speed*dt,dy/dl*speed*dt,.085);e.angle=Math.atan2(dx,-dy);}
-        if(dist<(e.type==="kingslime"?1.6:.70)&&p.inv<=0){
-          if(p.hunter_dodge&&this.random()<p.hunter_dodge){p.inv=.4;continue;}
-          p.hp=Math.max(0,p.hp-Math.max(1,Math.ceil(stats.damage*(e.strength||1)*(["kingslime","mara","mirror"].includes(e.type)?1:.40)*100/(100+(p.defense||0)*5))));p.inv=.88;this.events.push("hurt");
+        if(dist<(e.type==="kingslime"?balance().player.slime_hit_radius:balance().player.enemy_hit_radius)&&p.inv<=0){
+          if(p.hunter_dodge&&this.random()<p.hunter_dodge){p.inv=balance().player.dodge_invulnerability;continue;}
+          p.hp=Math.max(0,p.hp-Math.max(1,Math.ceil(stats.base_dmg*(e.strength||1)*(e.type===spawn.boss?1:balance().player.enemy_damage_multiplier)*100/(100+(p.defense||0)*balance().player.defense_coefficient))));p.inv=balance().player.invulnerability;this.events.push("hurt");
           this.fx("ring",p.x,p.y,"#ff907e",.4,1.2);
           if(!p.hp){this.phase="lost";this.events.push("end");return;}
         }
@@ -273,27 +290,27 @@
         const basic=this.classId==="hunter"?"hunter_arrow":"bolt";this.animateCast(basic,nearby[0].e);
         for(let i=0;i<p.bolts;i++){
           const target=nearby[i%nearby.length].e;
-          this.shots.push({x:p.x,y:p.y,oldX:p.x,oldY:p.y,target,kind:basic,start:this.time,life:.95,damage:(this.classId==="hunter"?this.hunterDamage():p.power)*(p.hunter_aim&&this.random()<Math.min(.15+.03*(p.hunter_aim-1),.5)?1.5:1)});
+          this.shots.push({x:p.x,y:p.y,oldX:p.x,oldY:p.y,target,kind:basic,start:this.time,life:.95,damage:(this.classId==="hunter"?this.hunterDamage():p.power)*(p.hunter_aim&&this.random()<Math.min(balance().player.skills.hunter.critical_chance+balance().player.skills.hunter.critical_rank*(p.hunter_aim-1),balance().player.skills.hunter.critical_max)?balance().player.skills.hunter.critical_multiplier:1)});
         }
       }
       this.pulseClock-=dt;
       if(p.aura&&this.pulseClock<=0){
         this.animateCast("aura");
-        const radius=2.8+.48*p.aura;this.spellEffect("aura","impact",p,{radius});
-        for(const {e,dist} of nearby)if(dist<radius)this.hurt(e,9+7*p.aura+this.weaponBonus);
-        this.pulseClock=2.75;
+        const radius=balance().player.skills.mage.aura.radius+balance().player.skills.mage.aura.radius_rank*p.aura;this.spellEffect("aura","impact",p,{radius});
+        for(const {e,dist} of nearby)if(dist<radius)this.hurt(e,balance().player.skills.mage.aura.base_damage+balance().player.skills.mage.aura.rank_damage*p.aura+this.weaponBonus);
+        this.pulseClock=balance().player.skills.mage.aura.cooldown;
       }
       for(const s of this.shots){
         s.life-=dt;if(s.target.hp<=0){s.life=0;continue;}
-        const dx=s.target.x-s.x,dy=s.target.y-s.y,dl=Math.hypot(dx,dy),step=dt*19;
+        const dx=s.target.x-s.x,dy=s.target.y-s.y,dl=Math.hypot(dx,dy),step=dt*balance().player.boss_abilities.projectile_speed;
         s.oldX=s.x;s.oldY=s.y;
-        if(dl<step+.24){
+        if(dl<step+balance().player.projectile_collision_radius){
           this.hurt(s.target,s.damage);s.life=0;
           this.spellEffect(s.kind,"impact",s.target);
-          if((s.kind==="hunter_poison"||s.kind==="hunter_bone")&&s.target.hp>0){s.target.hunterDots ||= [];s.target.hunterDots=s.target.hunterDots.filter(dot=>dot.kind!==s.kind);s.target.hunterDots.push({kind:s.kind,left:20,clock:1,damage:s.kind==="hunter_poison"?3:4});}
-          if(s.kind==="ice")s.target.slow=1.2+p.ice*.3;
-          if(s.kind==="fire"){const radius=1.2+p.fire*.2;
-            for(const e of this.enemies)if(e!==s.target&&Math.hypot(e.x-s.target.x,e.y-s.target.y)<radius)this.hurt(e,s.damage*.7);}
+          if((s.kind==="hunter_poison"||s.kind==="hunter_bone")&&s.target.hp>0){s.target.hunterDots ||= [];s.target.hunterDots=s.target.hunterDots.filter(dot=>dot.kind!==s.kind);s.target.hunterDots.push({kind:s.kind,left:balance().player.skills.hunter.dot_duration,clock:1,damage:balance().player.skills.hunter[s.kind.slice(7)].dot_damage});}
+          if(s.kind==="ice")s.target.slow=balance().player.skills.mage.ice.slow_duration+p.ice*balance().player.skills.mage.ice.slow_duration_rank;
+          if(s.kind==="fire"){const radius=balance().player.skills.mage.fire.splash_radius+p.fire*balance().player.skills.mage.fire.splash_radius_rank;
+            for(const e of this.enemies)if(e!==s.target&&Math.hypot(e.x-s.target.x,e.y-s.target.y)<radius)this.hurt(e,s.damage*balance().player.skills.mage.fire.splash_damage);}
         }
         else{s.x+=dx/dl*step;s.y+=dy/dl*step;}
       }
@@ -301,18 +318,18 @@
       this.petSystem?.tick(this,dt);
       for(const gem of this.gems){
         gem.age+=dt;const dx=p.x-gem.x,dy=p.y-gem.y,dist=Math.hypot(dx,dy);
-        if(dist<.55){if(gem.pet){this.petSystem?.collect(this,gem);}
+        if(dist<balance().player.pickup_radius){if(gem.pet){this.petSystem?.collect(this,gem);}
           else if(gem.weapon){this.onWeaponPickup?.(gem.weapon);}
           else if(gem.armor){this.onArmor?.(gem.armor);this.events.push("armor:"+gem.armor);}
           else if(gem.material){this.materials[gem.material]++;this.events.push("stone:"+gem.material);}
           else this.xp+=gem.value;gem.taken=true;}
-        else if(dist<p.magnet){const amount=Math.min(dist,dt*(3.8+3*(p.magnet-dist)));
+        else if(dist<p.magnet){const amount=Math.min(dist,dt*(balance().player.pickup_speed_base+balance().player.pickup_speed_gain*(p.magnet-dist)));
           gem.x+=dx/dist*amount;gem.y+=dy/dist*amount;}
       }
       this.gems=this.gems.filter(g=>!g.taken);
       for(const f of this.effects)f.life-=dt;this.effects=this.effects.filter(f=>f.life>0);
-      if(this.level===20)this.xp=Math.min(this.xp,this.need);
-      if(this.phase==="playing"&&(this.level<20)&&this.xp>=this.need)this.levelUp();
+      if(this.level===Object.keys(balance().character).length)this.xp=Math.min(this.xp,this.need);
+      if(this.phase==="playing"&&(this.level<Object.keys(balance().character).length)&&this.xp>=this.need)this.levelUp();
     }
   }
   const api={Run,Harbor,creatures,upgrades,hunterUpgrades,clamp};

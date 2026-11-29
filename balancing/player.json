@@ -1,0 +1,212 @@
+{
+  "classes": {
+    "mage": {
+      "hp_modifier": 1,
+      "power": 16
+    },
+    "hunter": {
+      "hp_modifier": 1.25,
+      "power": 19
+    }
+  },
+  "movement": {
+    "speed": 4.9,
+    "dash_speed": 15,
+    "dash_cooldown": 3.2,
+    "dash_duration": 0.23,
+    "dash_invulnerability": 0.34
+  },
+  "attack_interval": 0.7,
+  "magnet_radius": 4.2,
+  "enemy_damage_multiplier": 0.4,
+  "defense_coefficient": 5,
+  "invulnerability": 0.88,
+  "weapon_power": {
+    "shortstaff": 16,
+    "longstaff": 18,
+    "magicstaff": 22,
+    "roumenstaff": 26,
+    "shortbow": 16,
+    "longbow": 18,
+    "lightbow": 22,
+    "battlebow": 22,
+    "crossbow": 26
+  },
+  "enhancement": {
+    "bonus_per_level": 0.08,
+    "double_chance": 0.08,
+    "maximum": 10,
+    "material_by_tier": [
+      "Elrue",
+      "Lix",
+      "Xir",
+      "Karis"
+    ],
+    "material_levels_per_tier": 3,
+    "initial_strength": 16,
+    "success_rate": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+    ]
+  },
+  "skills": {
+    "mage": {
+      "power_increment": 5.6,
+      "fire": {
+        "cooldown": 2.8,
+        "base_damage": 9,
+        "rank_damage": 5,
+        "splash_radius": 1.2,
+        "splash_radius_rank": 0.2,
+        "splash_damage": 0.7
+      },
+      "ice": {
+        "cooldown": 2.1,
+        "base_damage": 9,
+        "rank_damage": 5,
+        "slow_duration": 1.2,
+        "slow_duration_rank": 0.3
+      },
+      "lightning": {
+        "cooldown": 3.5,
+        "base_damage": 8,
+        "rank_damage": 4,
+        "max_targets": 5,
+        "range": 3.8
+      },
+      "aura": {
+        "cooldown": 2.75,
+        "base_damage": 9,
+        "rank_damage": 7,
+        "radius": 2.8,
+        "radius_rank": 0.48
+      }
+    },
+    "hunter": {
+      "aimed": {
+        "cooldown": 2.4,
+        "multiplier": 1.4
+      },
+      "power": {
+        "cooldown": 3.1,
+        "multiplier": 1.9
+      },
+      "poison": {
+        "cooldown": 4.5,
+        "multiplier": 1,
+        "dot_damage": 3
+      },
+      "bone": {
+        "cooldown": 4.8,
+        "multiplier": 1.2,
+        "dot_damage": 4
+      },
+      "multi": {
+        "cooldown": 5,
+        "multiplier": 1.1,
+        "range": 3.5,
+        "max_targets": 15
+      },
+      "rank_damage": 5,
+      "dot_duration": 20,
+      "critical_chance": 0.15,
+      "critical_rank": 0.03,
+      "critical_max": 0.5,
+      "critical_multiplier": 1.5,
+      "bow_first": 3,
+      "bow_rank": 4,
+      "crossbow_rank": 4,
+      "dodge_increment": 0.04,
+      "dodge_max": 0.8,
+      "protection_speed_modifier": 0.85
+    }
+  },
+  "armor_defense": {
+    "1000": 1,
+    "1001": 2,
+    "1002": 4,
+    "1003": 6,
+    "1004": 7,
+    "1005": 8,
+    "1006": 11,
+    "1007": 15,
+    "1500": 1,
+    "1501": 2,
+    "1502": 3,
+    "1503": 5,
+    "1504": 6,
+    "1505": 7,
+    "1506": 9,
+    "1507": 13,
+    "12948": 8,
+    "12949": 12,
+    "12950": 10,
+    "12951": 6,
+    "12952": 7,
+    "12953": 11,
+    "12954": 9,
+    "12955": 5,
+    "18000": 2,
+    "18001": 8,
+    "18100": 1,
+    "18101": 7,
+    "18200": 6,
+    "18300": 4,
+    "18301": 11,
+    "19000": 3,
+    "19001": 8,
+    "19100": 2,
+    "19101": 6,
+    "19200": 6,
+    "19300": 4,
+    "19301": 11
+  },
+  "legacy_armor_defense_per_level": 2,
+  "boss_abilities": {
+    "slime_charge_duration": 0.7,
+    "slime_charge_interval": 4.8,
+    "slime_charge_speed_modifier": 2.4,
+    "mirror_range": 8,
+    "mirror_attack_interval": 2.4,
+    "slow_speed_modifier": 0.48,
+    "projectile_speed": 19
+  },
+  "upgrade_max_ranks": {
+    "power": 8,
+    "fire": 8,
+    "ice": 8,
+    "lightning": 8,
+    "aura": 20,
+    "hunter_aimed": 19,
+    "hunter_power": 18,
+    "hunter_bow": 29,
+    "hunter_poison": 17,
+    "hunter_dodge": 28,
+    "hunter_bone": 17,
+    "hunter_multi": 19,
+    "hunter_crossbow": 27,
+    "hunter_aim": 9,
+    "hunter_protection": 1
+  },
+  "upgrade_invulnerability": 0.8,
+  "enemy_detection_range": 10.2,
+  "initial_attack_delay": 0.2,
+  "initial_aura_delay": 2,
+  "pickup_radius": 0.55,
+  "pickup_speed_base": 3.8,
+  "pickup_speed_gain": 3,
+  "projectile_collision_radius": 0.24,
+  "enemy_hit_radius": 0.7,
+  "slime_hit_radius": 1.6,
+  "dodge_invulnerability": 0.4,
+  "slime_initial_charge_delay": 4.2,
+  "mirror_initial_attack_delay": 1.5
+}
