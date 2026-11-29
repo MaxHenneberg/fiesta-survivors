@@ -1,0 +1,332 @@
+/* Native WebGL: sampled KF poses share the original NIF indices, UVs and materials. */
+(() => {
+  "use strict";
+  const vertex = `
+    precision highp float;
+    attribute vec3 aPos, aNext, aNormal;
+    attribute vec2 aUV;
+    uniform vec4 uObject, uCamera, uView;
+    uniform vec3 uAnim;
+    varying vec2 vUV;
+    varying vec3 vNormal,vWorld;
+    void main(){
+      vec3 p=mix(aPos,aNext,uAnim.x)*uAnim.y;
+      float co=cos(uObject.w),si=sin(uObject.w);
+      vWorld=vec3(co*p.x-si*p.y,si*p.x+co*p.y,p.z)+uObject.xyz;
+      vNormal=vec3(co*aNormal.x-si*aNormal.y,si*aNormal.x+co*aNormal.y,aNormal.z);
+      vec3 d=vWorld-uCamera.xyz;
+      float ca=cos(uCamera.w),sa=sin(uCamera.w);
+      vec2 plane=vec2(ca*d.x+sa*d.y,-sa*d.x+ca*d.y);
+      gl_Position=vec4(plane.x*uView.x,(plane.y*uView.z+d.z*uView.w)*uView.y,
+                       (plane.y*uView.w-d.z*uView.z)/160.0,1.0);
+      vUV=aUV;
+      if(uAnim.z>0.5)gl_Position=vec4(aPos.xy,0.9999,1.);
+    }`;
+  const fragment = `
+    precision highp float;
+    uniform sampler2D uTex,uTown,uShip,uWater,uFoliage,uWeaponTex;
+    uniform float uWeaponGlow,uDungeon,uMirror;
+    uniform vec4 uSurface;
+    uniform vec3 uPlayer;
+    uniform vec2 uViewport;
+    varying vec2 vUV;
+    varying vec3 vNormal,vWorld;
+    float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+    void main(){
+      if(uSurface.x>2.5){
+        vec2 screen=vec2(vUV.x,1.-vUV.y);
+        float horizon=.35,aspect=uViewport.x/uViewport.y;
+        vec2 skyUV=vec2(.5+(screen.x-.5)*min(1.,aspect*.54),clamp(.28+screen.y/horizon*.72,0.,.998));
+        vec3 sky=texture2D(uTex,skyUV).rgb;
+        vec3 water=mix(vec3(.08,.65,.88),vec3(.08,.54,.72),smoothstep(horizon,1.,screen.y));
+        vec3 waves=texture2D(uWater,vec2(screen.x*5.,screen.y*8.+uSurface.z*.008)).rgb;
+        water+=waves*.19;
+        vec3 color=mix(sky,water,smoothstep(horizon-.006,horizon+.006,screen.y));
+        vec2 shipUV=vec2((screen.x-.58)/min(.34/aspect,.32),(screen.y-.15)/.34);
+        if(all(greaterThanEqual(shipUV,vec2(0.)))&&all(lessThanEqual(shipUV,vec2(1.)))){
+          vec4 ship=texture2D(uShip,shipUV);color=mix(color,ship.rgb,ship.a);
+        }
+        float townHeight=.6;
+        vec2 townUV=vec2(1.+(screen.x-1.)/min(townHeight/aspect,.6),(screen.y-horizon)/townHeight+.4);
+        if(all(greaterThanEqual(townUV,vec2(0.)))&&all(lessThanEqual(townUV,vec2(1.)))){
+          vec4 town=texture2D(uTown,townUV);
+          color=mix(color,mix(vec3(.68,.83,.85),town.rgb,.72),town.a*(1.-smoothstep(.93,1.,townUV.y)));
+        }
+        vec2 leafUV=vec2(screen.x/min(.8/aspect,.65),screen.y/.32);
+        if(all(greaterThanEqual(leafUV,vec2(0.)))&&all(lessThanEqual(leafUV,vec2(1.)))){
+          vec4 leaf=texture2D(uFoliage,leafUV);color=mix(color,leaf.rgb,leaf.a);
+        }
+        gl_FragColor=vec4(color,1.);return;
+      }
+      if(uSurface.x>1.5){
+        float r=length(vUV-.5)*2.;
+        if(r>1.)discard;
+        gl_FragColor=vec4(.035,.063,.09,(1.-r*r)*.48);return;
+      }
+      if(uSurface.x>.5){
+        vec2 p=vWorld.xy;
+        float t=uSurface.z;
+        float wave=sin(p.y*1.25+p.x*.35+t*1.05+sin(p.x*.55-t*.45))*sin(p.x*.87+t*.31);
+        float glint=smoothstep(.72,.95,wave);
+        float thin=smoothstep(.61,.75,sin(p.y*2.3+sin(p.x*.45)+t*.7))*.027;
+        vec3 c=mix(vec3(.105,.32,.37),vec3(.18,.49,.52),.5+.5*sin(p.x*.19+p.y*.1));
+        gl_FragColor=vec4(c+thin+glint*vec3(.22,.22,.16),1.);return;
+      }
+      vec4 tex=texture2D(uTex,vUV);
+      if(tex.a<.36)discard;
+      if(uSurface.w>.5 && vWorld.z>1.45 && length((gl_FragCoord.xy-uViewport*.5)/min(uViewport.x,uViewport.y))<.11
+          && length(vWorld.xy-uPlayer.xy)<9. && vWorld.y<uPlayer.y+1.
+          && mod(floor(gl_FragCoord.x*.55)+floor(gl_FragCoord.y*.55),3.)<2.)discard;
+      float light=dot(normalize(vNormal),normalize(vec3(-.46,-.58,.85)));
+      vec3 c=tex.rgb*(.82+.23*max(0.,light));
+      if(uWeaponGlow>.5){
+        vec4 glow=texture2D(uWeaponTex,vec2(vUV.x,vUV.y+uSurface.z*.12));
+        c+=glow.rgb*glow.a*.95;
+      }
+      c*=vec3(1.04,1.025,.99);
+      c=mix(c,vec3(.91,1.,.89),uSurface.y*.69);
+      c*=mix(vec3(1.),vec3(.48,.50,.62),uDungeon);
+      c=mix(c,c*vec3(.32,.22,.52),uMirror*.8);
+      gl_FragColor=vec4(c,1.);
+    }`;
+  function binary(base64,Type){const str=atob(base64), bytes=new Uint8Array(str.length);
+    for(let i=0;i<str.length;i++)bytes[i]=str.charCodeAt(i);return new Type(bytes.buffer);}
+  class Renderer {
+    constructor(canvas, effects, assets){
+      this.canvas=canvas;this.overlay=effects;this.ctx=effects.getContext("2d");this.assets=assets;
+      const gl=this.gl=canvas.getContext("webgl",{alpha:false,antialias:true,powerPreference:"high-performance"});
+      if(!gl)throw Error("WebGL ist in diesem Browser deaktiviert.");
+      const program=this.sceneProgram=gl.createProgram();
+      for(const [type,src] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]){
+        const shader=gl.createShader(type);gl.shaderSource(shader,src);gl.compileShader(shader);
+        if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader));
+        gl.attachShader(program,shader);
+      }
+      gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+      gl.useProgram(program);
+      this.locations={};
+      for(const n of ["uObject","uCamera","uView","uAnim","uTex","uTown","uShip","uWater","uFoliage","uWeaponTex","uWeaponGlow","uDungeon","uMirror","uSurface","uPlayer","uViewport"])
+        this.locations[n]=gl.getUniformLocation(program,n);
+      for(const n of ["aPos","aNext","aNormal","aUV"]){this.locations[n]=gl.getAttribLocation(program,n);gl.enableVertexAttribArray(this.locations[n]);}
+      this.textures={};this.ready=Promise.all(Object.entries(assets.textures).map(([id,url])=>{
+        const tex=gl.createTexture();this.textures[id]=tex;
+        return new Promise((resolve,reject)=>{
+          const image=new Image();image.onload=()=>{
+            gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
+            const pot=(n)=>(n&(n-1))===0;
+            if(pot(image.width)&&pot(image.height)){
+              gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+            }else{
+              for(const axis of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,axis,gl.CLAMP_TO_EDGE);
+              gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+            }resolve();
+          };image.onerror=()=>reject(Error("Material konnte nicht geladen werden: "+id));image.src=url;
+        });
+      }));
+      this.dropIcons={};
+      this.ready=Promise.all([this.ready,...["Elrue","Lix","Xir","Karis"].map(name=>new Promise((resolve,reject)=>{
+        const icon=this.dropIcons[name]=new Image();icon.onload=resolve;icon.onerror=()=>reject(Error("Drop-Symbol konnte nicht geladen werden: "+name));
+        icon.src=assets.forge.art[name];
+      }))]);
+      this.itemDropIcons={};
+      this.ready=Promise.all([this.ready,...Object.entries({...assets.armorIcons,...assets.dropIcons}).map(([id,url])=>new Promise((resolve,reject)=>{const icon=this.itemDropIcons[id]=new Image();icon.onload=resolve;icon.onerror=()=>reject(Error('Gegenstandssymbol konnte nicht geladen werden: '+id));icon.src=url;}))]);
+      const weaponClips=Object.fromEntries(Object.entries(assets.weaponEffects||{}).map(([level,clip])=>["weapon"+level,{flight:clip}]));
+      this.spellEffects=new FiestaSpellEffects(this,{...assets.spellEffects,...weaponClips,...(assets.dropEffect?{drop:{flight:assets.dropEffect}}:{})},binary);
+      this.scene=assets.scene.map(m=>this.mesh(m));
+      this.scenes={roumen:this.scene,...Object.fromEntries(Object.entries(assets.maps||{}).map(([id,map])=>[id,map.scene.map(m=>this.mesh(m))]))};
+      this.room=assets.room.map(m=>this.mesh(m));
+      this.dropMeshes=Object.fromEntries(Object.entries(assets.drops||{}).map(([key,parts])=>[key,parts.map(m=>this.mesh(m))]));
+      this.petMeshes=Object.fromEntries(Object.entries(assets.pets||{}).map(([key,parts])=>[key,parts.map(m=>this.mesh(m))]));
+      this.actors=Object.fromEntries(Object.entries(assets.actors).map(([k,parts])=>[k,parts.map(m=>this.mesh(m))]));
+      const quad=(d)=>({p:this.buffer(new Float32Array([-d,-d,0,d,-d,0,d,d,0,-d,d,0])),
+        n:this.buffer(new Int8Array([0,0,127,0,0,127,0,0,127,0,0,127])),uv:this.buffer(new Float32Array([0,0,1,0,1,1,0,1])),
+        i:this.buffer(new Uint16Array([0,1,2,0,2,3]),gl.ELEMENT_ARRAY_BUFFER),count:6,t:Object.keys(assets.textures)[0]});
+      this.water=quad(200);this.shadow=quad(1);
+      this.backdrop=quad(1);this.backdrop.t=assets.backdrop.sky;
+      gl.uniform1i(this.locations.uTown,1);
+      gl.uniform1i(this.locations.uShip,2);gl.uniform1i(this.locations.uWater,3);gl.uniform1i(this.locations.uFoliage,4);
+      gl.uniform1i(this.locations.uWeaponTex,5);
+      this.cam={x:0,y:0,z:1,angle:0};this.step=0;this.forceCamera=true;
+      gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.clearColor(.14,.37,.40,1);
+    }
+    buffer(data,target=this.gl.ARRAY_BUFFER){const gl=this.gl,b=gl.createBuffer();gl.bindBuffer(target,b);gl.bufferData(target,data,gl.STATIC_DRAW);return b;}
+    setMap(id){if(!this.scenes[id])throw Error('Gebiet fehlt: '+id);this.scene=this.scenes[id];this.forceCamera=true;}
+    mesh(m){
+      const gl=this.gl,indices=binary(m.i,Uint16Array);
+      const mesh={p:this.buffer(binary(m.p,Float32Array)),n:this.buffer(binary(m.n,Int8Array)),
+        uv:this.buffer(binary(m.uv,Float32Array)),i:this.buffer(indices,gl.ELEMENT_ARRAY_BUFFER),count:indices.length,t:m.t,bounds:m.bounds,effectAnchors:m.effectAnchors,effectAxes:m.effectAxes,weaponId:m.weaponId,armorSlot:m.armorSlot,armorSet:m.armorSet};
+      if(m.frames)mesh.frames=m.frames.map(f=>this.buffer(Float32Array.from(binary(f,Int16Array),n=>n/4096)));
+      return mesh;
+    }
+    resize(){
+      const w=this.canvas.clientWidth,h=this.canvas.clientHeight,dpr=Math.min(window.devicePixelRatio||1,1.5);
+      if(this.w===w&&this.h===h&&this.dpr===dpr)return;
+      this.w=w;this.h=h;this.dpr=dpr;
+      for(const c of [this.canvas,this.overlay]){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr);}
+      this.gl.viewport(0,0,this.canvas.width,this.canvas.height);this.ctx.setTransform(dpr,0,0,dpr,0,0);
+    }
+    drawMesh(m,x,y,z,scale=1,angle=0,mode=0,hit=0,frame=null,occlude=false){
+      const gl=this.gl,l=this.locations, f=frame||[0,0,0];
+      const attr=(name,buf,size,type,normalized=false)=>{
+        gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.vertexAttribPointer(l[name],size,type,normalized,0,0);
+      };
+      attr("aPos",frame?m.frames[f[0]]:m.p,3,gl.FLOAT);
+      attr("aNext",frame?m.frames[f[1]]:m.p,3,gl.FLOAT);
+      attr("aNormal",m.n,3,gl.BYTE,true);attr("aUV",m.uv,2,gl.FLOAT);
+      gl.uniform4f(l.uObject,x,y,z,angle);gl.uniform3f(l.uAnim,f[2],scale,mode===3?1:0);
+      gl.uniform4f(l.uSurface,mode,hit,this.step,occlude?1:0);
+      const glow=m.effectAnchors&&this.assets.weaponTextures?.[this.weaponLevel];
+      gl.uniform1f(l.uWeaponGlow,glow?1:0);
+      if(glow){gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,this.textures[glow]);gl.activeTexture(gl.TEXTURE0);}
+      const armorName=this.armorLevel>15?"enchanter":this.armorLevel>10?"wizardly":this.armorLevel>5?"silk":"magic";
+      const hunterArmorName=this.armorLevel>10?"marksman":this.armorLevel>5?"trivial":"hardleather";
+      const slot=m.armorSet===2&&m.armorSlot;
+      const armorId=slot&&this.armorEquipment?.[slot],nativeTexture=armorId&&globalThis.FiestaArmor?.items?.[armorId]?.texture;
+      const material=nativeTexture&&this.textures[nativeTexture]?nativeTexture:m.t==="noviceshirt.dds"&&this.armorLevel?this.assets.armorTextures?.[armorName]||m.t:m.t==="hunterarmor.dds"&&this.armorLevel?this.assets.hunterArmorTextures?.[hunterArmorName]||m.t:m.t;
+      gl.bindTexture(gl.TEXTURE_2D,this.textures[material]);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.i);
+      gl.drawElements(gl.TRIANGLES,m.count,gl.UNSIGNED_SHORT,0);
+    }
+    screen(x,y,z=0){
+      const {cam:c,px,sin,cos}=this,dx=x-c.x,dy=y-c.y,ca=Math.cos(c.angle),sa=Math.sin(c.angle);
+      return [this.w*.5+(dx*ca+dy*sa)*px,this.h*.5-((-dx*sa+dy*ca)*sin+(z-c.z)*cos)*px];
+    }
+    actor(key,x,y,z,height,angle,phase,idle=false,hit=0,seated=false,cast=null,selectionFrame=null){
+      const cross=key==='hunter'&&!seated&&this.currentWeapon==='crossbow';
+      const count=idle||seated?6:10,base=seated?16:cross?(idle?44:34):idle?10:0,f=((phase%1)+1)%1*count;
+      const frame=selectionFrame||[base+Math.floor(f),base+(Math.floor(f)+1)%count,f%1];
+      if(cast){
+        const clip=key==='hunter'?(cross?this.assets.hunterAttack?.crossbow:this.assets.hunterAttack):this.assets.spells[cast.kind],elapsed=cast.elapsed;
+        if(clip&&elapsed<clip.duration){
+          const sample=elapsed/clip.duration*(clip.count-1);
+          const i=Math.floor(sample);
+          frame.splice(0,3,clip.start+i,clip.start+Math.min(i+1,clip.count-1),sample-i);
+          angle=cast.angle;
+        }
+      }
+      for(const part of this.actors[key]){
+        if(part.armorSlot){
+          const equipped=!!this.armorEquipment?.[part.armorSlot] || !!this.armorLevel;
+          if((part.armorSet===2)!==equipped)continue;
+        }
+        if(seated&&part.weaponId)continue;
+        if(part.weaponId&&part.weaponId!==(this.currentWeapon||'longbow'))continue;
+        if(seated&&part.t==="shotstaff.dds")continue;
+        if(key==="mage"&&!seated&&part.effectAnchors){
+          const a=part.effectAnchors[frame[0]],b=part.effectAnchors[frame[1]],t=frame[2];
+          const point=a.map((v,i)=>(v+(b[i]-v)*t)*height),co=Math.cos(angle),si=Math.sin(angle);
+          const axes=part.effectAxes,axis=axes&&axes[frame[0]].map((v,i)=>v+(axes[frame[1]][i]-v)*t);
+          this.weaponAnchor={x:x+co*point[0]-si*point[1],y:y+si*point[0]+co*point[1],z:z+point[2],angle,
+            axis:axis?[co*axis[0]-si*axis[1],si*axis[0]+co*axis[1],axis[2]]:null};
+        }
+        this.drawMesh(part,x,y,z,height,angle,0,hit,frame);
+      }
+    }
+    frame(run,title,dt){
+      this.resize();if(!this.w||!this.h)return;
+      const gl=this.gl,l=this.locations,p=run.player,c=this.cam;
+      const dungeon=!title&&run.area==='specialization';gl.clearColor(dungeon?.025:.14,dungeon?.02:.37,dungeon?.055:.40,1);gl.uniform1f(l.uDungeon,dungeon?1:0);gl.uniform1f(l.uMirror,0);
+      this.weaponLevel=title||run.classId==='hunter'?0:run.weaponLevel;this.currentWeapon=title?'longbow':run.weaponId||(run.classId==='hunter'?'shortbow':'shortstaff');this.armorLevel=run.armorLevel||0;this.armorEquipment=run.armorEquipment||{};
+      if(title||run.phase==="playing")this.step+=dt;
+      if(title){
+        const portrait=this.w<=700&&this.h>520;
+        this.px=portrait?Math.min(this.w/5.4,this.h/10):Math.min(this.w/10.5,this.h/6.6);
+        c.angle=portrait?-1.9:-2.5;
+        c.x=-3.2;c.y=portrait?-.4:-2.5;
+        c.z=portrait?1.2:2.4;
+      }else{
+        const smoothing=this.forceCamera?1:1-Math.exp(-dt*10);
+        c.x+=(p.x-c.x)*smoothing;c.y+=(p.y-c.y)*smoothing;c.z=1.0;c.angle=0;
+      }
+      this.forceCamera=title;
+      const elevation=title?.23:.94;this.sin=Math.sin(elevation);this.cos=Math.cos(elevation);
+      if(!title)this.px=Math.max(this.h/22,Math.min(this.w/15,this.h/18));
+      gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+      gl.uniform4f(l.uCamera,c.x,c.y,c.z,c.angle);gl.uniform4f(l.uView,this.px*2/this.w,this.px*2/this.h,this.sin,this.cos);
+      gl.uniform2f(l.uViewport,this.canvas.width,this.canvas.height);gl.uniform3f(l.uPlayer,p.x,p.y,1);
+      const radius=Math.hypot(this.w,this.h)/(this.px*1.5)+12;
+      if(title){
+        gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,this.textures[this.assets.backdrop.town]);
+        gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,this.textures[this.assets.backdrop.ship||this.assets.backdrop.town]);
+        gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,this.textures[this.assets.backdrop.water||this.assets.backdrop.sky]);
+        gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,this.textures[this.assets.backdrop.foliage||this.assets.backdrop.sky]);
+        gl.activeTexture(gl.TEXTURE0);
+        this.drawMesh(this.backdrop,0,0,0,1,0,3);
+        for(const m of this.room)this.drawMesh(m,0,0,0);
+        // The actor origins and orientation come from Avatar0/1/2 in selectBack.nif.
+        const placements=this.assets.selectionSlots;
+        this.selectionProgress ||= {};
+        for(const [id,slot] of [['mage',0],['hunter',1]]){
+          const {position:[x,y,z],angle}=placements[slot],gear=this.titleGear?.(id);
+          this.armorLevel=gear?.equippedArmor||0;this.armorEquipment=gear?.equippedArmorSlots||{};
+          const clips=this.assets.selectionClips[id][slot],chosen=this.selectedClass===id;
+          const old=this.selectionProgress[id]||0;
+          const progress=this.selectionProgress[id]=Math.max(0,Math.min(1,old+(chosen?1:-1)*dt/clips.select.duration));
+          let clip,time,loop;
+          if(progress>0&&progress<1){clip=clips.select;time=progress*clip.duration;loop=false;}
+          else {clip=progress===1?clips.selected:clips.idle;time=this.step;loop=true;}
+          const sample=loop?(time/clip.duration%1)*clip.count:Math.min(clip.count-1,time/clip.duration*(clip.count-1));
+          const frame=[clip.start+Math.floor(sample),clip.start+(loop?(Math.floor(sample)+1)%clip.count:Math.min(Math.floor(sample)+1,clip.count-1)),sample%1];
+          this.actor(id,x,y,z,2.2,angle,this.step*.38,false,0,true,null,frame);
+          const [sx,top]=this.screen(x,y,z+2.2),[,bottom]=this.screen(x,y,z);
+          const target=document.getElementById(id==='mage'?'selectMage':'selectHunter');
+          const width=this.px*1.8;
+          Object.assign(target.style,{left:(sx-width/2)+'px',top:top+'px',width:width+'px',height:Math.max(44,bottom-top)+'px'});
+        }
+        this.ctx.clearRect(0,0,this.w,this.h);
+        return;
+      }
+      if(!dungeon)this.drawMesh(this.water,0,0,-8.0,1,0,1);
+      for(const m of this.scene){
+        const [x0,y0,x1,y1]=m.bounds;
+        if(x1<c.x-radius||y1<c.y-radius||x0>c.x+radius||y0>c.y+radius)continue;
+        this.drawMesh(m,0,0,0,1,0,0,0,null,!title);
+      }
+      for(const g of run.gems){
+        if(g.pet){for(const mesh of this.petMeshes[g.pet]||[])this.drawMesh(mesh,g.x,g.y,.3+.08*Math.sin(g.age*4),.7,g.age);continue;}
+        if(g.material||g.armor||g.weapon)continue;
+        const height=g.value>2?1.1:.85;
+        for(const mesh of this.dropMeshes.experience||[])this.drawMesh(mesh,g.x,g.y,.38+.09*Math.sin(g.age*5),height,g.age*1.2);
+      }
+      this.spellEffects.draw(run,true);
+      const actors=title?[]:run.enemies.map(e=>({...e,z:e.type==="bat"?.68:0,h:FiestaGame.creatures[e.type].size}));
+      if(!title)actors.push({type:run.classId==='hunter'?'hunter':'mage',x:p.x,y:p.y,z:0,h:2.18,angle:p.angle,hit:0,seed:0});
+      gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+      for(const a of actors)this.drawMesh(this.shadow,a.x,a.y,.16,a.h*.40,0,2);
+      gl.disable(gl.BLEND);gl.depthMask(true);
+      this.weaponAnchor=null;
+      for(const a of actors){
+        const player=a.type==="mage"||a.type==="hunter";
+        const cast=player&&p.cast?{...p.cast,elapsed:run.time-p.cast.start}:null;
+        gl.uniform1f(l.uMirror,a.type==='mirror'?1:0);
+        this.actor(a.type==='mirror'?(a.classId==='hunter'?'hunter':'mage'):a.type,a.x,a.y,a.z+.09,a.h,a.angle,this.step*(player?(p.move?1.75:.5):1.5)+a.seed,player&&!p.move,a.hit>0?.75:0,false,cast);
+        gl.uniform1f(l.uMirror,0);
+      }
+      if(run.pet)for(const mesh of this.petMeshes[run.pet.id]||[])this.drawMesh(mesh,run.pet.x,run.pet.y,.35+.12*Math.sin(this.step*5),.9,run.pet.angle);
+      this.ctx.clearRect(0,0,this.w,this.h);
+      this.spellEffects.draw(run,false,this.weaponAnchor);this.effects(run);
+    }
+    effects(run){
+      const c=this.ctx,scale=this.px,p=run.player;
+      const ring=(x,y,z,r,color,width=1.5)=>{const a=this.screen(x,y,z);
+        c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.ellipse(a[0],a[1],r*scale,r*scale*this.sin,0,0,Math.PI*2);c.stroke();};
+      ring(p.x,p.y,.08,.54,p.inv>0?"#fff2a5":"rgba(137,255,224,.82)");
+      for(const g of run.gems){
+        if(g.weapon||g.armor){const [x,y]=this.screen(g.x,g.y,.4+.09*Math.sin(g.age*5)),s=Math.max(20,scale*.7),icon=this.itemDropIcons[g.weapon||g.armor];
+          if(icon)c.drawImage(icon,x-s/2,y-s/2,s,s);else {c.save();c.fillStyle='#25304a';c.strokeStyle='#e6ca84';c.lineWidth=2;c.fillRect(x-s/2,y-s/2,s,s);c.strokeRect(x-s/2,y-s/2,s,s);c.fillStyle='#fff';c.font=`bold ${Math.round(s*.7)}px sans-serif`;c.textAlign='center';c.textBaseline='middle';c.fillText('?',x,y);c.restore();}continue;}
+        if(!g.material)continue;
+        const [x,y]=this.screen(g.x,g.y,.32+.09*Math.sin(g.age*5)),size=Math.max(20,scale*.7),icon=this.dropIcons[g.material];
+        if(icon)c.drawImage(icon,x-size/2,y-size/2,size,size);
+      }
+      for(const shot of run.shots){if(!shot.kind?.startsWith('hunter_'))continue;const [x,y]=this.screen(shot.x,shot.y,.95),[tx,ty]=this.screen(shot.target.x,shot.target.y,.95),angle=Math.atan2(ty-y,tx-x);c.save();c.translate(x,y);c.rotate(angle);c.strokeStyle='#fff1c1';c.lineWidth=2;c.beginPath();c.moveTo(-11,0);c.lineTo(8,0);c.lineTo(4,-3);c.moveTo(8,0);c.lineTo(4,3);c.stroke();c.restore();}
+      c.save();c.globalCompositeOperation="lighter";
+      for(const f of run.effects){if(f.type==="spell")continue;const age=1-f.life/f.max;c.globalAlpha=Math.max(0,1-age);
+        if(f.type==="ring"){ring(f.x,f.y,.12,Math.max(.05,f.size*age),f.color,2.2);continue;}
+        const [x,y]=this.screen(f.x,f.y,.68);c.strokeStyle=f.color;c.lineWidth=f.type==="spark"?2.4:1.9;
+        for(let i=0;i<6;i++){const a=i*Math.PI/3+.4,r=(.17+age*.65)*f.size*scale;
+          c.beginPath();c.moveTo(x+Math.cos(a)*r*.45,y+Math.sin(a)*r*.45);c.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r);c.stroke();}
+      }c.restore();
+      if(run.boss&&run.boss.hp>0)ring(run.boss.x,run.boss.y,.18,1.4,"#f2a86f",2);
+    }
+  }
+  window.FiestaRenderer=Renderer;
+})();

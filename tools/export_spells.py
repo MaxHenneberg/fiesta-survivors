@@ -1,0 +1,178 @@
+"""Sample the native effect scene graphs for playback beside the KF actor clips."""
+import math
+from functools import lru_cache
+
+import numpy as np
+import export_fiesta as game
+
+N = game.N
+FPS = 18
+FILES = {
+    "bolt": ("MagicMissileReady_CS", "MagicMissileShot", "MagicMissileDem"),
+    "fire": ("FireBoltSw1_CS", "FireBoltSho1", "FireBoltLEA1"),
+    "ice": ("IceBoltSw1_CS", "IceBoltSho1", "IceBoltLEA1"),
+    "lightning": ("ChainLightningReady_CS", "ChainLighteningSho", "ChainLighteningDem"),
+    "aura": ("MagicBurstReady", None, "MagicBurstDem"),
+}
+
+
+def controller(node, kind):
+    return next((c for c in node.get_controllers() if isinstance(c, kind)), None) if node else None
+
+
+def channel(interp, t, default, stepped=False):
+    data = getattr(interp, "data", None)
+    if not data:
+        return getattr(interp, "float_value", getattr(interp, "bool_value", default))
+    keys = data.data.keys
+    if stepped:
+        return next((k.value for k in reversed(list(keys)) if k.time <= t), keys[0].value) if len(keys) else default
+    return game.sample_key(keys, t, default)
+
+
+def native_effect(name, directory="reseffect"):
+    data = game.read(game.CLIENT / directory / (name + ".nif"))
+    root = data.roots[0]
+    parents = {c:n for n in data.blocks if isinstance(n,N.NiNode) for c in n.children if c}
+    nodes = [n for n in root.tree() if isinstance(n, N.NiAVObject)]
+    # Only live scene nodes; particle prototype shapes may also occur in the NIF block list.
+    def in_scene(n):
+        while n in parents:
+            n = parents[n]
+        return n == root
+    nodes = list(dict.fromkeys(n for n in nodes if in_scene(n)))
+    duration = max((b.stop_time for b in data.blocks if isinstance(b,N.NiTimeController) and 0<b.stop_time<10),default=1.)
+    times = np.linspace(0,duration,math.ceil(duration*FPS)+1)
+    base = {n:game.matrix(n) for n in nodes}
+    transforms = {n:controller(n,N.NiTransformController) for n in nodes}
+    visible = {n:controller(n,N.NiVisController) for n in nodes}
+
+    @lru_cache(None)
+    def world(n,frame):
+        t = times[frame]
+        m = base[n].copy()
+        ctl = transforms[n]
+        ip = ctl.interpolator if ctl else None
+        if isinstance(ip,N.NiTransformInterpolator) and ip.data:
+            keys = ip.data
+            if keys.translations.num_keys:
+                m[3,:3] = game.sample_key(keys.translations.keys,t,m[3,:3])
+            sc = game.sample_key(keys.scales.keys,t,n.scale)
+            if len(keys.quaternion_keys):
+                q = game.sample_key(keys.quaternion_keys,t,[1,0,0,0])
+                m[:3,:3] = game.quat(*q)*sc
+            elif keys.rotation_type==4:
+                x,y,z = [game.sample_key(a.keys,t,0)/2 for a in keys.xyz_rotations]
+                m[:3,:3] = game.quat(math.cos(x),math.sin(x),0,0) @ game.quat(math.cos(y),0,math.sin(y),0) @ game.quat(math.cos(z),0,0,math.sin(z))*sc
+            elif n.scale:
+                m[:3,:3] *= sc/n.scale
+        elif isinstance(ip,N.NiPathInterpolator):
+            progress = game.sample_key(ip.float_data.data.keys,t,0.)
+            m[3,:3] = game.sample_key(ip.pos_data.data.keys,progress,m[3,:3])
+        return m @ world(parents[n],frame) if n in parents else m
+
+    @lru_cache(None)
+    def shown(n,frame):
+        ctl = visible[n]
+        val = channel(ctl.interpolator,times[frame],True,True) if ctl else not n.flags&1
+        return val and (n not in parents or shown(parents[n],frame))
+
+    def blend(n):
+        prop = next((p for p in n.properties if isinstance(p,N.NiAlphaProperty)),None)
+        return [(prop.flags>>1)&15,(prop.flags>>5)&15] if prop else [6,7]
+
+    layers=[]
+    particles=[]
+    rng=np.random.default_rng(41)
+    for node in nodes:
+        src=game.source(node) if isinstance(node,(N.NiParticleSystem,N.NiTriBasedGeom)) else None
+        if not src:
+            continue
+        tex=game.texture(src)
+        if isinstance(node,N.NiParticleSystem):
+            mods={type(m).__name__:m for m in node.modifiers}
+            emitter=next((m for k,m in mods.items() if k.endswith("Emitter")),None)
+            ctl=controller(node,N.NiPSysEmitterCtlr)
+            if not emitter or not ctl:
+                continue
+            is_mesh=isinstance(emitter,N.NiPSysMeshEmitter)
+            origin=emitter.emitter_meshes[0] if is_mesh else emitter.emitter_object
+            if origin not in base:
+                origin=node
+            cloud=np.array([v.as_tuple() for v in origin.data.vertices]) if is_mesh and hasattr(origin,"data") else None
+            spread=np.array([getattr(emitter,k,0) for k in ("width","height","depth")])
+            cm=mods.get("NiPSysColorModifier")
+            if cm:
+                color_keys=[(k.time,[k.value.r,k.value.g,k.value.b,k.value.a]) for k in cm.data.data.keys]
+            else:
+                c=emitter.initial_color
+                color_keys=[(0,[c.r,c.g,c.b,c.a])]
+            positions=np.array([k[0] for k in color_keys]);colors=np.array([k[1] for k in color_keys])
+            grow=mods.get("NiPSysGrowFadeModifier")
+            alive=[];carry=0.;frames=[];step=duration/(len(times)-1)
+            for f,t in enumerate(times):
+                alive=[p for p in alive if t-p[0]<p[1]]
+                if channel(ctl.visibility_interpolator,t,True,True) and shown(node,f):
+                    carry+=max(0,channel(ctl.interpolator,t,0))*step
+                    count=int(carry);carry-=count
+                    transform=world(origin,f)
+                    for j in range(min(count,max(0,node.data.num_vertices-len(alive)))):
+                        birth=t-rng.random()*step
+                        life=max(.02,emitter.life_span+rng.uniform(-1,1)*emitter.life_span_variation)
+                        size=max(.01,emitter.initial_radius+rng.uniform(-1,1)*emitter.radius_variation)
+                        pt=cloud[rng.integers(len(cloud))] if cloud is not None else rng.uniform(-.5,.5,3)*spread
+                        position=(np.append(pt,1)@transform)[:3]
+                        theta=emitter.declination+rng.uniform(-1,1)*emitter.declination_variation
+                        phi=emitter.planar_angle+rng.uniform(-1,1)*emitter.planar_angle_variation
+                        speed=emitter.speed+rng.uniform(-1,1)*emitter.speed_variation
+                        velocity=(np.array([math.sin(theta)*math.cos(phi),math.sin(theta)*math.sin(phi),math.cos(theta)])@transform[:3,:3])*speed
+                        alive.append((birth,life,size,position,velocity))
+                points=[]
+                for birth,life,size,pos,vel in alive:
+                    age=t-birth
+                    rgba=[np.interp(age/life,positions,curve) for curve in colors.T]
+                    if grow:
+                        size*=min(1,age/max(.0001,grow.grow_time),(life-age)/max(.0001,grow.fade_time))
+                    if size>0 and rgba[3]>.002:
+                        points.extend([*(pos+vel*age),size,*rgba,age])
+                frames.append(game.pack(points,"<f4"))
+            if any(frames):
+                particles.append(dict(t=tex,blend=blend(node),frames=frames))
+            continue
+        if not game.valid_geom(node):
+            continue
+        material=next((p for p in node.properties if isinstance(p,N.NiMaterialProperty)),None)
+        alpha=controller(material,N.NiAlphaController)
+        tp=next((p for p in node.properties if isinstance(p,N.NiTexturingProperty)),None)
+        flip=controller(tp,N.NiFlipController)
+        art=[game.texture(s) for s in flip.sources] if flip else [tex]
+        verts,_,uv,idx=game.raw_geometry(node)
+        tint=[material.diffuse_color.r,material.diffuse_color.g,material.diffuse_color.b] if material else [1,1,1]
+        frames=[];matrices=[]
+        for f,t in enumerate(times):
+            a=material.alpha if material else 1.
+            if alpha:a=channel(alpha.interpolator,t,a)
+            frames.append([round(float(a),3) if shown(node,f) else 0,int(np.clip(round(channel(flip.interpolator,t,0)),0,len(art)-1)) if flip else 0])
+            matrices.append(world(node,f))
+        if not any(k[0]>.002 for k in frames):continue
+        bill=node
+        while bill in parents and not isinstance(bill,N.NiBillboardNode):bill=parents[bill]
+        billboard=isinstance(bill,N.NiBillboardNode) and len(verts)==4
+        if billboard:
+            # The billboard's local plane can be XY, XZ or YZ. Keep its native dimensions.
+            dims=np.sort(np.ptp(verts[:,:3],axis=0))[-2:][::-1]
+            center=verts[:,:3].mean(axis=0)
+            for f,m in enumerate(matrices):
+                m=m.copy();m[3,:3]=(np.append(center,1)@m)[:3];matrices[f]=m
+            verts[:,:2]=(uv-[.5,.5])*dims*[1,-1]
+        matrices=np.array(matrices,dtype="<f4")
+        if np.all(matrices==matrices[0]):matrices=matrices[:1]
+        layers.append(dict(p=game.pack(verts[:,:3],"<f4"),uv=game.pack(uv,"<f4"),i=game.pack(idx,"<u2"),
+                           textures=art,blend=blend(node),tint=tint,billboard=billboard,frames=frames,m=game.pack(matrices,"<f4")))
+    world.cache_clear();shown.cache_clear()
+    return dict(source=name,duration=duration,count=len(times),layers=layers,particles=particles)
+
+
+def spell_effects():
+    return {kind:{stage:native_effect(name) for stage,name in zip(("cast","flight","impact"),names) if name}
+            for kind,names in FILES.items()}

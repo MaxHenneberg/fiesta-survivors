@@ -1,0 +1,39 @@
+const assert = require("node:assert/strict");
+const path = require("node:path");
+
+module.exports = async function verifyForge(page, screenshots) {
+  for (const [weapon, roll, expected, width] of [[0,.5,1,1100],[6,.99,7,390],[6,.01,8,390]]) {
+    const material = weapon===0?"Elrue":"Xir";
+    await page.evaluate(({weapon,material})=>{
+      localStorage.setItem("fiesta-survivors.gear.v2",JSON.stringify({version:1,weapon,runs:1,materials:{[material]:2}}));
+    },{weapon,material});
+    await page.setViewportSize({width,height:800});
+    await page.reload();await page.locator("#forgeOpen:visible").click();
+    assert.match(await page.locator("#forgeStats").innerText(),/100 % Chance/);
+    const board=page.locator("#forgeBoard");
+    assert((await board.boundingBox()).width<=width);
+    await page.locator("#forgeWeaponSlot").hover();
+    assert(await page.locator("#weaponTooltip").isVisible());
+    assert.match(await page.locator("#tooltipDamage").innerText(),new RegExp(String(16+Math.round(16*weapon*.08))));
+    assert.match(await page.locator("#tooltipBonus").innerText(),/Zauberstärke/);
+    await page.locator(".forgeSlot").nth(2).click();
+    assert.equal(await page.locator(".forgeSlot").nth(2).getAttribute("aria-pressed"),"true");
+    await page.evaluate(value=>{
+      const original=Math.random;let remaining=1;
+      Math.random=()=>{if(--remaining===0)Math.random=original;return value;};
+    },roll);
+    await page.locator("#enhance").click();
+    assert(await page.locator("#enhance").isDisabled());
+    await page.waitForFunction(()=>["success","double"].includes(document.querySelector("#forgeBoard").dataset.phase));
+    await page.waitForTimeout(300);
+    await page.screenshot({path:path.join(screenshots,"forge-"+weapon+"-"+expected+".png")});
+    await page.waitForFunction(()=>document.querySelector("#forgeBoard").dataset.phase==="complete");
+    assert.equal(await page.locator("#forgeWeapon").innerText(),"Kurzstab +"+expected);
+    const profile=await page.evaluate(()=>JSON.parse(localStorage.getItem("fiesta-survivors.gear.v2")));
+    assert.equal(profile.materials[material],1);
+    assert.equal(profile.weapon,expected);
+    await page.keyboard.press("Escape");
+    assert(await page.locator("#forge").isHidden());
+    assert(await page.locator("#forgeOpen").evaluate(b=>b===document.activeElement));
+  }
+};

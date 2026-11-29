@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#142a2b"><title>Fiesta Survivors – Roumen</title>
+  <link rel="icon" href="data:,"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="welcome.css"><link rel="stylesheet" href="forge.css"><link rel="stylesheet" href="character.css"><link rel="stylesheet" href="worldmap.css">
+</head>
+<body data-mode="welcome">
+  <canvas id="world" aria-label="3D-Spielwelt von Roumen"></canvas><canvas id="effects" aria-hidden="true"></canvas>
+  <div id="vignette"></div>
+  <header>
+    <div class="brand"><i class="sigil" aria-hidden="true">✦</i><span>FIESTA<small>SURVIVORS</small></span></div>
+    <div class="actions"><button class="icon-button" id="audio" hidden aria-label="Ton ausschalten" title="Ton ausschalten"><span aria-hidden="true">♫</span></button>
+    <button class="icon-button" id="pause" aria-label="Spiel pausieren" title="Pause (Esc)" hidden>Ⅱ</button></div>
+  </header>
+  <main id="welcome">
+    <div class="sky-art" aria-hidden="true"><i class="moon"></i><i class="cape far"></i><i class="cape near"></i><i class="sea"></i><i class="lighthouse"><i></i></i><i class="shore"></i></div>
+    <div class="intro">
+      <div class="eyebrow"><span class="line"></span> FIESTA SURVIVORS <span class="diamond">◆</span> ARENA I</div>
+      <h1>Nacht über<br><em>Roumen</em></h1>
+      <p>Verteidige als Magier den Hafen von Roumen. Wähle beim ersten Besuch deinen installierten Fiesta-Spielordner mit <strong>reschar</strong> und <strong>resmap</strong>.</p>
+      <div id="importActions"><button class="primary" id="chooseFolder">Spielordner auswählen <span aria-hidden="true">→</span></button>
+        <input type="file" webkitdirectory multiple id="folderInput" hidden></div>
+      <div id="importStatus" aria-live="polite">Der Browser verarbeitet und speichert die Spieldaten auf diesem Gerät.</div>
+      <div id="importProgress" hidden><div role="progressbar" aria-label="Lokaler Import" aria-valuemin="0" aria-valuemax="100" id="progress"><i></i></div><button id="cancelImport" class="text-button">Abbrechen</button></div>
+    </div>
+  </main>
+  <main id="title" hidden>
+    <button id="selectMage" class="figure-choice" aria-label="Magier auswählen" aria-pressed="false"><span>Magier</span></button>
+    <button id="selectHunter" class="figure-choice" aria-label="Jäger auswählen" aria-pressed="false"><span>Jäger</span></button>
+    <div class="select-card"><div class="eyebrow"><span class="line"></span> CHARAKTERAUSWAHL</div>
+      <h1 id="className">Charakter wählen</h1><div class="kit">Klicke auf Magier oder Jäger.</div>
+      <p id="classDescription">Klicke auf einen Charakter, um ihn auszuwählen.</p>
+
+
+      <button class="primary" id="start" disabled>Gebiet wählen <span aria-hidden="true">→</span></button>
+      <button class="secondary" id="forgeOpen" hidden>Kurzstab verstärken</button>
+      <button class="secondary" id="characterOpen">Charakter &amp; Ausrüstung</button>
+      <div id="record"></div><button class="text-button" id="reimport">Spieldaten neu einlesen</button>
+    </div>
+  </main>
+  <footer id="title-foot" hidden><div class="key-guide"><span><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> Bewegen</span><span><kbd>LEER</kbd> Spurt</span></div>
+    <span class="touch-guide">Ziehen zum Bewegen · Spurt per Taste</span><span class="auto-guide">Automatischer Angriff</span></footer>
+  <section id="hud" hidden aria-label="Spielstatus">
+    <div class="status"><div class="stats-label"><span>MAGIER</span><strong id="hpText"></strong></div><div class="track hp"><i id="hpBar"></i></div>
+      <div class="stats-label xp-label"><span id="level"></span><span id="xpText"></span></div><div class="track xp"><i id="xpBar"></i></div></div>
+    <div class="clock-box"><div id="time">0:00</div><small id="wave">WELLE 1</small></div>
+    <div class="kill-count"><span aria-hidden="true">⚔</span> <b id="kills">0</b><small> BESIEGT</small></div>
+    <div class="boss-bar" hidden id="bossBar"><span>Schleimkönig</span><div class="track hp"><i id="bossHP"></i></div></div>
+  </section>
+  <div id="toast" aria-live="polite"></div>
+  <div id="bottom" hidden><div class="mini"><canvas id="map" width="126" height="126" aria-label="Karte des Hafenmarkts"></canvas><span>ROUMEN</span></div>
+    <button id="dash" class="dash"><b aria-hidden="true">➶</b><span id="dashLabel">Spurt</span><kbd>LEER</kbd></button></div>
+  <div id="stick" hidden><i></i></div>
+  <section id="overlay" hidden><div role="dialog" aria-modal="true" aria-labelledby="dialogTitle" class="dialog">
+    <div class="eyebrow"><span class="line"></span><span id="dialogEyebrow"></span><span class="line"></span></div>
+    <h2 id="dialogTitle"></h2><p id="dialogBody"></p><div id="options"></div></div></section>
+  <section id="forge" hidden>
+    <div id="forgeBoard" role="dialog" aria-modal="true" aria-labelledby="forgeTitle">
+      <canvas id="forgeCanvas" width="253" height="400" aria-hidden="true"></canvas>
+      <button id="forgeWeaponSlot" type="button" aria-label="Kurzstab: Waffendetails anzeigen" aria-describedby="weaponTooltip"></button>
+      <div id="weaponTooltip" role="tooltip"><strong id="tooltipWeapon"></strong><div class="tooltip-rule"></div><span>Waffe · Stab</span><span id="tooltipDamage"></span><span id="tooltipBonus"></span></div>
+      <h2 id="forgeTitle">Verstärkung</h2>
+      <div id="forgeSummary"><strong id="forgeWeapon"></strong><span id="forgeStats"></span></div>
+      <div id="forgeResult" role="status" aria-live="polite"></div>
+      <div id="forgeCost"></div>
+      <button id="forgeCross" aria-label="Verstärkung schließen"></button>
+      <button id="enhance">Beginnen</button><button id="forgeClose">Zurück</button>
+    </div>
+  </section>
+  <section id="character" hidden><div class="character-panel" role="dialog" aria-modal="true" aria-labelledby="characterTitle"><h2 id="characterTitle">Inventar</h2><button id="characterClose" aria-label="Inventar schließen"></button><button id="characterStatsOpen">Charakterstatus</button><div id="characterEquipment" aria-label="Angelegte Ausrüstung"></div><div id="characterInventory" aria-label="Inventar"></div><div id="characterTooltip" role="tooltip" hidden></div><p id="characterHelp">Grau: noch nicht gefunden · Anklicken: anlegen</p><p id="characterEmpty">Besiege Gegner, um Ausrüstung und Begleiter zu finden.</p></div><div class="status-panel" role="dialog" aria-modal="true" aria-labelledby="statusTitle" hidden><h2 id="statusTitle">Charakterstatus</h2><button id="statusClose" aria-label="Zurück zum Inventar"></button><div class="status-data"><div><span>Charakter</span><b id="statusClass">Magier</b></div><div><span>Stufe</span><b id="statusLevel"></b></div><div><span>Lebenspunkte</span><b id="statusHP"></b></div><div><span id="statusDamageLabel">Magiegeschoss-Schaden</span><b id="statusMagic"></b></div><div><span>Verteidigung</span><b id="statusDefense"></b></div><div><span>Rüstung</span><b id="statusArmor"></b></div><div><span>Begleiter</span><b id="statusPet"></b></div></div></div></section>
+  <script src="armor-data.js"></script><script src="forge.js"></script><script src="forge-ui.js"></script><script src="game.js"></script><script src="pets.js"></script><script src="character.js"></script><script src="worldmap.js"></script><script src="spell-effects.js"></script><script src="render.js"></script><script src="ui.js"></script><script src="boot.js"></script>
+</body></html>

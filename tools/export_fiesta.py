@@ -9,7 +9,7 @@ import math
 import re
 import sys
 import time
-from collections import defaultdict
+from collections import defaultdict, deque
 from pathlib import Path
 
 import numpy as np
@@ -29,9 +29,13 @@ ACTORS = {
     "kebing": ("Kebing", "Kebing_run_Bip01_run.kf", None),
     "bat": ("Bat", "Bat_Run_Bip01_Run.kf", None),
     "mushroom": ("Mushroom", "Mushroom_run_Bip01_Run.kf", None),
-    "crab": ("KingCrab", "KingCrab_crackBip01_run.kf", None),
+    "kingslime": ("KingSlime", "KingSlime_Base_Run.kf", None),
+    "maracrew": ("MaraCrew", "MaraCrew_run_Bip01_Run.kf", None),
+    "maraelite": ("MaraElite", "MaraElite_Bip01_Run.kf", None),
+    "marasailor": ("MaraSailor", "MaraSailor_run_Bip01_Run.kf", None),
+    "mara": ("Mara", "Mara_run_Bip01_Run.kf", None),
 }
-textures, sources = {}, set()
+textures, sources, selection_animations = {}, set(), {}
 SPELLS = {"bolt":"MagicMissile", "fire":"FireBolt", "ice":"IceBolt",
           "lightning":"ChainLightning", "aura":"MagicBurst"}
 
@@ -61,8 +65,8 @@ def save_texture(name, im):
     return name
 
 
-def local_dds(path):
-    name = path.name.lower()
+def local_dds(path, namespace=None):
+    name = ((namespace + '/') if namespace else '') + path.name.lower()
     if name not in textures:
         sources.add(path.relative_to(CLIENT).as_posix())
         with Image.open(path) as im:
@@ -207,6 +211,55 @@ def poses(data, sequence, count, loop=True):
         yield world
 
 
+def selection_clips(data, prefix, clips):
+    """Sample the actual slot-specific idle, selection and selected sequences."""
+    result=[]
+    for slot in range(3):
+        animations={}
+        for key, suffix, count, loop in [('idle','Pose',12,True),('select','ActivePose',24,False),('selected','ActiveEndPose',8,True)]:
+            seq=read(CLIENT/f'resmenu/charselect/CharSelectAni/{prefix}-m_Bip01_Avatar_{slot}_{suffix}.kf').roots[0]
+            animations[key]=dict(start=len(clips),count=count,duration=seq.stop_time-seq.start_time)
+            clips.extend(poses(data,seq,count,loop=loop))
+        result.append(animations)
+    return result
+
+
+def armor_geometry(data, clips, folder, expected):
+    """Skin the client's MSetNo=2 armor using the character's own animated bones."""
+    path = CLIENT / 'reschar' / folder / 'set002.nif'
+    armor = read(path)
+    bones = {node.name: node for node in data.blocks if getattr(node, 'name', None)}
+    result = []
+    for g in armor.blocks:
+        src = source(g) if valid_geom(g) and not g.flags & 1 else None
+        if not src:
+            continue
+        filename = src.file_name.decode('latin1').lower()
+        slot = expected.get(filename)
+        if not slot:
+            raise ValueError('Unexpected set002 mesh: ' + filename)
+        v, normal, uv, idx = raw_geometry(g)
+        skin = g.skin_instance
+        if not skin:
+            raise ValueError('Armor mesh has no skin: ' + filename)
+        frames = []
+        for pose in clips:
+            pos = np.zeros((len(v), 3))
+            for bone, offset in zip(skin.bones, skin.data.bone_list):
+                ids = np.array([w.index for w in offset.vertex_weights], dtype=int)
+                weights = np.array([w.weight for w in offset.vertex_weights])[:, None]
+                transform = np.array(offset.get_transform().as_list()) @ pose[bones[bone.name]]
+                pos[ids] += (v[ids] @ transform)[:, :3] * weights
+            frames.append(pos)
+        matches = [p for p in path.parent.iterdir() if p.name.lower() == filename]
+        if not matches:
+            raise FileNotFoundError(filename)
+        result.append((np.array(frames), normal, uv, idx, local_dds(matches[0]), slot))
+    if {part[-1] for part in result} != {'body','legs','feet'}:
+        raise ValueError('set002 missing armor slots for ' + folder)
+    return result
+
+
 def actors():
     result = {}
     spells = {}
@@ -226,7 +279,9 @@ def actors():
                 seq = read(path / f"Mag-m_Bip01_S_{name}.kf").roots[0]
                 spells[kind] = dict(start=len(clips), count=12, duration=seq.stop_time-seq.start_time)
                 clips.extend(poses(d,seq,12,loop=False))
+            selection_animations[key]=selection_clips(d,'Mag',clips)
         chunks = []
+        armor_parts = {}
         for g in gs:
             v, normal, uv, idx = raw_geometry(g)
             frames = []
@@ -243,18 +298,25 @@ def actors():
                     pos = (v @ pose[g])[:, :3]
                 frames.append(pos)
             if key=="mage":
-                material={"body.dds":"NoviceShirt.DDS","leg.dds":"NovicePants.DDS","shoes.dds":"NoviceBoots.dds"}[source(g).file_name.decode().lower()]
-                tex=local_dds(path/material)
+                slot={"body.dds":"body","leg.dds":"legs","shoes.dds":"feet"}[source(g).file_name.decode().lower()]
+                armor_parts[len(chunks)] = (slot, 0)
+                fallback = CLIENT/'reschar'/'Fighter-m'/'Leg.dds' if slot=='legs' else path/('Body.DDS' if slot=='body' else 'Bushoes.dds')
+                tex=local_dds(fallback, 'mage-base')
             else:
                 tex=texture(source(g))
             chunks.append((np.array(frames), normal @ clips[0][g][:3, :3], uv, idx, tex))
+        if key=="mage":
+            for frames, normal, uv, idx, tex, slot in armor_geometry(d, clips, folder, {
+                'noviceshirt.dds':'body', 'novicepants.dds':'legs', 'noviceboots.dds':'feet'}):
+                armor_parts[len(chunks)] = (slot, 2)
+                chunks.append((frames, normal, uv, idx, tex))
         staff_parts={}
         if key=="mage":
             head=next(b for b in d.blocks if getattr(b,"name",None)==b"Bip01 Head")
             hand=next(b for b in d.blocks if getattr(b,"name",None)==b"RightHand")
             head_bind=np.array(head.get_transform(d.roots[0]).as_list())
             for fname,texname in [("Face001.nif","mage-m-face000.dds"),("Hair000_Top_L.nif","elf-f-hair000.dds"),
-                                   ("Hair000_Front_L.nif","elf-f-hair000.dds"),("Hair000_Bottom_L.nif","elf-f-hair000.dds"),("ShortStaff.nif",None),("Longstaff.nif",None),("MagicStaff.nif",None)]:
+                                   ("Hair000_Front_L.nif","elf-f-hair000.dds"),("Hair000_Bottom_L.nif","elf-f-hair000.dds"),("ShortStaff.nif",None),("Longstaff.nif",None),("MagicStaff.nif",None),("Roumenstaff.nif",None)]:
                 item=read((path if texname else CLIENT/"resitem")/fname)
                 g=max((b for b in item.blocks if valid_geom(b)),key=lambda b:b.data.num_vertices)
                 v,n,uv,idx=raw_geometry(g)
@@ -290,6 +352,8 @@ def actors():
             frames = (frames-anchor)/height
             part = mesh(frames[0], normals, uv, idx, tex)
             part["frames"] = [pack(np.rint(np.clip(f, -7.99, 7.99)*4096), "<i2") for f in frames]
+            if chunk_index in armor_parts:
+                part['armorSlot'], part['armorSet'] = armor_parts[chunk_index]
             if chunk_index in staff_parts:
                 weapon_id,staff_top,staff_bottom=staff_parts[chunk_index]
                 part["weaponId"]=weapon_id
@@ -384,6 +448,11 @@ def selection():
     root=d.roots[0]
     anchor=next(b for b in d.blocks if getattr(b,"name",None)==b"Avatar0")
     to_seat=np.linalg.inv(np.array(anchor.get_transform(root).as_list()))
+    slots=[]
+    for i in range(3):
+        marker=next(b for b in d.blocks if getattr(b,'name',None)==f'Avatar{i}'.encode())
+        transform=np.array(marker.get_transform(root).as_list())@to_seat
+        slots.append(dict(position=(transform[3,:3]/22).tolist(),angle=math.atan2(transform[0,1],transform[0,0])))
     parts=[]
     for g in root.tree():
         if not valid_geom(g) or not source(g) or g.flags&1:
@@ -400,19 +469,19 @@ def selection():
         if min(p[:,0])>9 or max(p[:,0])< -10 or min(p[:,1])>13 or max(p[:,1])< -8:
             continue
         parts.append(mesh(p,n@matrix[:3,:3]@to_seat[:3,:3],uv,idx,texture(tex)))
-    return parts, dict(sky=sky, town=town, ship=ship, water=water, foliage=foliage)
+    return parts, dict(sky=sky, town=town, ship=ship, water=water, foliage=foliage), slots
 
 
 def bay_arena():
-    # A level section of the original RouCos03 shoreline, bounded as an arena.
+    # The western small island on the original map (north is positive Y).
     field=CLIENT/'resmap/field/RouCos03'
-    origin=np.array([12000.,12000.,-645.])
+    origin=np.array([8500.,14800.,-645.])
     heightfile=field/'BigCoast.HTD'
     sources.add(heightfile.relative_to(CLIENT).as_posix())
     heights=np.frombuffer(heightfile.read_bytes(),dtype='<f4',offset=4,count=513*513).reshape(513,513)
     # The simulation uses a single ground plane. Preserve the native shoreline
-    # layout and flatten only the selected 2 km arena for reliable movement.
-    x0=y0=11000; cells=40
+    # layout and flatten the selected island arena for reliable movement.
+    x0,y0=6000,12300; cells=100
     xx,yy=np.meshgrid(np.arange(cells+1),np.arange(cells+1))
     vertices=np.stack(((x0+xx*50-origin[0])/UNIT,(y0+yy*50-origin[1])/UNIT,np.zeros_like(xx)),axis=-1).reshape(-1,3)
     uv=np.stack((xx/2,yy/2),axis=-1).reshape(-1,2)
@@ -422,7 +491,7 @@ def bay_arena():
         for x in range(cells):
             i=y*(cells+1)+x;tris.extend(((i,i+1,i+cells+1),(i+1,i+cells+2,i+cells+1)))
     ground=mesh(vertices,normals,uv,tris,local_dds(CLIENT/'resmap/fieldTexture/send_01.dds'))
-    ground['bounds']=[-20,-20,20,20]
+    ground['bounds']=[-50,-50,50,50]
     shmd=field/'RouCos03.shmd';sources.add(shmd.relative_to(CLIENT).as_posix())
     lines=shmd.read_text(encoding='latin1').splitlines();placements=defaultdict(list)
     for i,line in enumerate(lines):
@@ -430,7 +499,7 @@ def bay_arena():
         if not match:continue
         for row in lines[i+1:i+1+int(match[2])]:
             x,y,z,qx,qy,qz,qw,scale=map(float,row.split())
-            if not (10700<x<13300 and 10700<y<13300):continue
+            if not (x0-300<x<x0+5300 and y0-300<y<y0+5300):continue
             m=np.eye(4);m[:3,:3]=quat(qw,qx,qy,qz)*scale
             # Place objects on the flattened ground while retaining their offset
             # relative to the original terrain at their point of placement.
@@ -457,9 +526,36 @@ def bay_arena():
         item=mesh(v,n,uv,idx,tex);lo,hi=np.min(v,axis=0),np.max(v,axis=0);item['bounds']=[*lo[:2],*hi[:2]];scene.append(item)
     shbd=field/'RouCos03.shbd';sources.add(shbd.relative_to(CLIENT).as_posix())
     bits=np.unpackbits(np.frombuffer(shbd.read_bytes()[8:],dtype='u1'),bitorder='little').reshape(4096,4096)
-    rows=cols=80;sub=bits[int(y0/6.25):int(y0/6.25)+4*rows,int(x0/6.25):int(x0/6.25)+4*cols]
+    rows=cols=cells*2;sub=bits[int(y0/6.25):int(y0/6.25)+4*rows,int(x0/6.25):int(x0/6.25)+4*cols]
     grid=(sub.reshape(rows,4,cols,4).mean(axis=(1,3))>.24).astype('u1');grid[[0,-1],:]=1;grid[:,[0,-1]]=1
-    nav=dict(w=cols,h=rows,x=-20,y=-20,step=.5,spawn={'x':0,'y':0},bits=pack(np.packbits(grid.ravel(),bitorder='little'),'u1'))
+    # Flood the blocked area from the crop edge to distinguish sea from
+    # obstacles enclosed by the island. Retain native collision for movement.
+    sea=np.zeros_like(grid);pending=deque()
+    for y in range(rows):
+        for x in (0,cols-1):
+            if grid[y,x] and not sea[y,x]:sea[y,x]=1;pending.append((y,x))
+    for x in range(cols):
+        for y in (0,rows-1):
+            if grid[y,x] and not sea[y,x]:sea[y,x]=1;pending.append((y,x))
+    while pending:
+        y,x=pending.popleft()
+        for dy,dx in ((1,0),(-1,0),(0,1),(0,-1)):
+            yy,xx=y+dy,x+dx
+            if 0<=yy<rows and 0<=xx<cols and grid[yy,xx] and not sea[yy,xx]:
+                sea[yy,xx]=1;pending.append((yy,xx))
+    land_tris=[]
+    for y in range(cells):
+        for x in range(cells):
+            if sea[y*2:y*2+2,x*2:x*2+2].all():continue
+            i=y*(cells+1)+x;land_tris.extend(((i,i+1,i+cells+1),(i+1,i+cells+2,i+cells+1)))
+    ground_normals=np.tile([0,0,1],(len(vertices),1))
+    gx,gy=np.meshgrid(np.arange(cells+1),np.arange(cells+1))
+    ground_uv=np.stack((gx/2,gy/2),axis=-1).reshape(-1,2)
+    ground=mesh(vertices,ground_normals,ground_uv,land_tris,ground['t']);ground['bounds']=[-50,-50,50,50]
+    water_vertices=np.array([[-1000,-1000,-.12],[1000,-1000,-.12],[-1000,1000,-.12],[1000,1000,-.12]])
+    water=mesh(water_vertices,np.tile([0,0,1],(4,1)),[[0,0],[200,0],[0,200],[200,200]],[[0,1,2],[1,3,2]],local_dds(CLIENT/'resmap/fieldTexture/TevaL_Water.dds'))
+    water['bounds']=[-1000,-1000,1000,1000];scene[0:1]=[water,ground]
+    nav=dict(w=cols,h=rows,x=-50,y=-50,step=.5,spawn={'x':22,'y':14},bits=pack(np.packbits(grid.ravel(),bitorder='little'),'u1'))
     return scene,nav
 
 
@@ -524,7 +620,7 @@ def convert():
     from export_worldmap import worldmap_art
     from export_hunter import hunter
     from export_shadow import shadow_arena
-    from export_armor import armor_art, drop_icons
+    from export_armor import armor_art, drop_icons, skill_art
     from export_spells import native_effect
     from export_forge import forge_art
     from export_spells import spell_effects
@@ -535,7 +631,7 @@ def convert():
     bayScene, bayNav = bay_arena()
     shadow=shadow_arena()
     print("Charakterauswahl",flush=True)
-    room, backdrop=selection()
+    room, backdrop, selectionSlots=selection()
     drops=drop_models()
     pets=pet_models()
     armorTextures = {name: local_dds(CLIENT / 'reschar/Mage-m' / file) for name, file in
@@ -550,10 +646,11 @@ def convert():
     character=character_art()
     armorIcons=armor_art()
     dropIcons=drop_icons()
+    skillIcons=skill_art()
     dropEffect=native_effect('GrdItemEffect_Loop01','resitem/GroundItem')
     worldmap=worldmap_art()
     menu=menu_art()
-    return dict(actors=characters, spells=spells,hunterAttack=hunterAttack, spellEffects=effects, weaponEffects=weaponEffects,weaponTextures=weaponTextures, forge=forge, character=character, worldmap=worldmap, menu=menu,scene=scene, maps={'bay':{'scene':bayScene,'nav':bayNav},'specialization':shadow},room=room,backdrop=backdrop,drops=drops,pets=pets,armorTextures=armorTextures,hunterArmorTextures=hunterArmorTextures,armorIcons=armorIcons,dropIcons=dropIcons,dropEffect=dropEffect,textures=textures, nav=nav, sources=sorted(sources))
+    return dict(actors=characters, spells=spells,hunterAttack=hunterAttack, selectionClips=selection_animations, selectionSlots=selectionSlots, spellEffects=effects, weaponEffects=weaponEffects,weaponTextures=weaponTextures, forge=forge, character=character, worldmap=worldmap, menu=menu,scene=scene, maps={'bay':{'scene':bayScene,'nav':bayNav},'specialization':shadow},room=room,backdrop=backdrop,drops=drops,pets=pets,armorTextures=armorTextures,hunterArmorTextures=hunterArmorTextures,armorIcons=armorIcons,dropIcons=dropIcons,skillIcons=skillIcons,dropEffect=dropEffect,textures=textures, nav=nav, sources=sorted(sources))
 
 
 def main():

@@ -1,0 +1,25 @@
+#character[hidden]{display:none}
+#character{position:fixed;inset:0;z-index:9;background:#07191d88;display:grid;place-items:center;padding:8px;overflow:auto}
+.character-panel{position:relative;width:min(340px,100%,calc((100dvh - 16px)*.483));min-width:min(260px,100%);aspect-ratio:340/704;background-color:#131538;background-size:100% 100%;background-repeat:no-repeat;container-type:inline-size;color:white;font:3.7cqw Arial,sans-serif;text-shadow:1px 1px #000}
+#characterTitle{position:absolute;left:21%;top:1.1%;width:55%;margin:0;text-align:center;font:bold 4.2cqw Arial,sans-serif;color:#ffed51}
+#characterClose{position:absolute;left:88.2%;top:2%;width:7.65%;height:3.7%;border:0;padding:0;background:transparent center/100% 100% no-repeat;cursor:pointer}
+.inventory-item{position:absolute;transform:translate(-50%,-50%);width:10%;aspect-ratio:1;border:0;padding:0;background:transparent;cursor:pointer;color:#fff;font:bold 5cqw Arial,sans-serif;text-shadow:1px 1px #000}
+.inventory-item img{width:100%;height:100%;object-fit:contain;image-rendering:auto}.inventory-item:hover,.inventory-item:focus-visible{outline:2px solid #ffffad;outline-offset:-2px}.inventory-item[aria-pressed=true]{box-shadow:inset 0 0 0 2px #f4d36a}
+#characterTooltip{position:absolute;z-index:2;width:200px;padding:5px;background:#050706ed;border:1px solid #f4d675;box-shadow:0 0 0 1px #493b1c;color:white;font:13px/1.28 Arial,sans-serif;pointer-events:none;text-shadow:1px 1px #000}
+#characterTooltip[hidden]{display:none}#characterTooltip span{display:block}#characterTooltip .tip-name{color:#00ff22;margin-bottom:10px}
+#characterHelp{position:absolute;left:5%;right:5%;top:54%;margin:0;text-align:center;font:3.2cqw Arial,sans-serif;color:#eee}
+#characterEmpty{position:absolute;left:8%;right:24%;top:69%;margin:0;text-align:center;font:3.3cqw Arial,sans-serif;color:#cdd6ed}
+.inventory-pages{position:absolute;left:7%;right:25%;bottom:1.6%;display:flex;align-items:center;justify-content:center;gap:8px;color:#fff;font:3.3cqw Arial,sans-serif}.inventory-pages[hidden]{display:none}.inventory-pages button{border:1px solid #d7e0ef;background:#142344;color:#fff;min-width:28px;cursor:pointer}.inventory-pages button:disabled{opacity:.45;cursor:default}.inventory-pages button:focus-visible{outline:2px solid #fff18a}
+#characterStatsOpen{position:absolute;left:43%;top:59.2%;padding:3px 6px;border:1px solid #9bb0c7;background:#142344;color:#fff;font:3.3cqw Arial,sans-serif;cursor:pointer}
+#characterStatsOpen:hover,#characterStatsOpen:focus-visible{border-color:#fff18a;outline:2px solid #fff18a}
+.status-panel{position:relative;width:min(523px,100%,calc((100dvh - 16px)*1.0356));aspect-ratio:523/505;background:#171717 center/100% 100% no-repeat;container-type:inline-size;color:#fff;font:2.8cqw Arial,sans-serif;text-shadow:1px 1px #000}
+.status-panel[hidden],.character-panel[hidden]{display:none}
+#statusTitle{position:absolute;top:1.5%;left:17%;width:65%;margin:0;text-align:center;font:bold 3.5cqw Arial,sans-serif;color:#ffed51}
+#statusClose{position:absolute;left:92%;top:2%;width:5%;aspect-ratio:1;border:0;background:transparent center/contain no-repeat;cursor:pointer}
+#statusClose:focus-visible{outline:2px solid #fff18a}
+.status-data{position:absolute;left:8%;right:8%;top:0;bottom:0;font:3.2cqw Arial,sans-serif}
+.status-data div{position:absolute;left:0;right:0;display:flex;justify-content:space-between;gap:1em}
+.status-data div:nth-child(1){top:18%}.status-data div:nth-child(2){top:25%}.status-data div:nth-child(3){top:42%}.status-data div:nth-child(4){top:48%}.status-data div:nth-child(5){top:54%}.status-data div:nth-child(6){top:60%}.status-data div:nth-child(7){top:72%}
+.status-data span{color:#d5dafa}.status-data b{text-align:right;color:#fff}
+.inventory-item.is-undiscovered img{filter:grayscale(1) brightness(.58);opacity:.63}.inventory-item.is-undiscovered{cursor:help}
+.inventory-item .inventory-upgrade{position:absolute;right:0;bottom:0;padding:0 1px;color:#ffe66e;background:#111c;font:bold 3cqw/1 Arial,sans-serif;text-shadow:1px 1px #000;pointer-events:none}

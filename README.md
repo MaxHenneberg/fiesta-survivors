@@ -1,0 +1,32 @@
+# Fiesta Survivors – Nacht über Roumen
+
+Die Webadresse von Fiesta Survivors mit aktiviertem WebGL öffnen. Zum lokalen Start unter Windows im Projektordner `Start.cmd` ausführen (benötigt Node.js). Beim ersten Besuch auf **Spielordner auswählen** klicken und den Sprachordner wählen, in dem `reschar` und `resmap` liegen, etwa `C:\Program Files (x86)\Glyph\Games\FiestaOnline\DE`. Eine Rückfrage zur Ordnerauswahl im Browser bestätigen.
+
+Mit WASD oder den Pfeiltasten bewegen, mit der Leertaste spurten, mit Esc pausieren. Auf Touchscreens zum Bewegen über die Spielfläche ziehen und für den Spurt auf die Schaltfläche tippen. Rubi greift selbstständig an. Seelensplitter schalten neue Fähigkeiten frei. Nach fünf Minuten erscheint der Boss des gewählten Gebiets.
+
+## Fortschritt und Beute
+
+Beide Klassen beginnen mit ihrer Stufe-1-Waffe und ohne angelegte Rüstung. Pro Stufenaufstieg steigt der EXP-Bedarf um 20 %, auf die nächste ganze Einheit aufgerundet; Stufe 20 ist das Maximum. Gegner werden bis zur fünften Minute stärker und lassen häufiger Rüstung und Verstärkungsmaterial fallen. Elrue kann von Anfang an erscheinen, Lix ab 1:30 und Xir in der letzten Minute. Karis kann nur ein Boss hinterlassen.
+
+In Roumen lassen Monster das Novizen- beziehungsweise gewöhnliche Rüstungsset fallen; der Schleimkönig gibt Langstab beziehungsweise Langbogen. In der Bucht der Gier gibt es Magier- beziehungsweise lederverstärkte Rüstung und nach dem Sieg über Mara Magierstab beziehungsweise leichten Bogen. Das Schattenverlies enthält keine Rüstungsdrops; das Spiegelbild gibt Roumenstab beziehungsweise Stahlarmbrust. Jedes Rüstungsteil eines Sets kann nur einmal gleichzeitig im Besitz oder als liegende Beute vorhanden sein. Die ursprünglichen Gegenstandsstufen sind keine Ausrüstungsvoraussetzung.
+
+## Originaldaten
+
+Ein Web Worker liest die in `import-files.json` aufgeführten Dateien aus der lokalen Auswahl und konvertiert Modelle, Texturen, Bewegungsposen, die fünf Magierzauber mit ihren nativen Effekten aus `reseffect` und die Roumen-Karte im Browser. Die Audiodateien kommen, sofern vorhanden, ebenfalls aus der Auswahl. Der Browser speichert das Ergebnis in IndexedDB. Beim nächsten Besuch unter derselben Webadresse startet die Charakterauswahl aus dem Cache. Über **Spieldaten neu einlesen** lässt sich der Ordner erneut auswählen.
+
+Der Webserver liefert ausschließlich die statische Anwendung samt `import-files.json`, `import-worker.js`, `vendor/` und den Python-Modulen in `tools/` aus. Er kann auf einem anderen Rechner laufen. Die Installation bleibt auf dem Gerät des Spielers, und die ausgewählten Dateien werden nicht hochgeladen. Die Originaldateien gehören zu Fiesta Online.
+
+Für den Start auf einem Server im lokalen Netz im Projektordner in PowerShell ausführen:
+
+```powershell
+$env:FIESTA_HOST = "0.0.0.0"
+node server.cjs
+```
+
+Auf dem Spielgerät `http://<Server-IP>:43772/` öffnen. Standardmäßig lauscht der Server auf `127.0.0.1`. Mit `FIESTA_PORT` lässt sich der Port ändern.
+
+## Entwicklung
+
+Mit Node.js führt `node --test tests/game.test.js` die Integrationstests der Simulation und die Geometrieprüfung aus. Für die Browserprüfung zusätzlich Playwright und Chrome installieren, dann `node tests/browser.cjs` ausführen. Optional verweist `PLAYWRIGHT_MODULE` auf eine vorhandene Playwright-Installation.
+
+Für die Simulationstests lässt sich das lokale Modellpaket `assets/roumen.js` aus der benachbarten Installation neu erstellen. Dazu im Projektordner `python tools/export_fiesta.py` mit `numpy`, `Pillow` und `PyFFI==2.2.3` ausführen. Für den Browsertest kann `FIESTA_CLIENT_DIR` auf einen anderen Installationsordner zeigen.

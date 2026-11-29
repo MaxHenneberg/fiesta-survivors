@@ -1,0 +1,160 @@
+window.mountForge = function mountForge(data, profile, storeGear, sound, getClass=()=>"mage", bowIcon=null, itemIcons={}) {
+  const $ = id => document.getElementById(id);
+  const dialog = $("forge"), board = $("forgeBoard"), canvas = $("forgeCanvas");
+  const ctx = canvas.getContext("2d"), api = window.FiestaForge;
+  const images = {}, tints = new Map(), stoneSlots = [];
+  let slot = 0, animation = 0, busy = false;
+  for (const [key, uri] of Object.entries({...data.art,...data.sprites})) {
+    images[key] = new Image();
+    images[key].src = uri;
+  }
+  if(bowIcon){images.bow=new Image();images.bow.src=bowIcon;}
+  const gear=()=>api.classGear(profile,getClass());
+  const weaponName=()=>getClass()==="hunter"?api.bows[gear().bow].name:api.staffs[profile.staff].name;
+  board.style.backgroundImage = 'url("' + data.art.panel + '")';
+  const [weaponX,weaponY]=data.slots[8],weaponSlot=$("forgeWeaponSlot");
+  weaponSlot.style.left=(100*(weaponX-17)/253)+"%";
+  weaponSlot.style.top=(100*(weaponY-17)/400)+"%";
+  weaponSlot.addEventListener("click",()=>weaponSlot.classList.toggle("show-tooltip"));
+  for (const [id, sprite] of [["enhance","Ok"],["forgeClose","Cancel"],["forgeCross","Cls"]]) {
+    for (const suffix of ["Nor","Over","Click"]) {
+      $(id).style.setProperty("--"+suffix,'url("'+data.art[sprite+suffix]+'")');
+    }
+  }
+  function showSprite(name,x,y,w=32,h=w) {
+    if (images[name]?.complete && images[name].naturalWidth) ctx.drawImage(images[name],x-w/2,y-h/2,w,h);
+  }
+  function drawBoard(active=-1, stamp=false) {
+    ctx.clearRect(0,0,253,400);
+    const iconId=getClass()==="hunter"?gear().bow:profile.staff,src=itemIcons[iconId];
+    if(src&&(!images[iconId]||images[iconId].src!==src)){images[iconId]=new Image();images[iconId].src=src;images[iconId].onload=invalidation;}
+    showSprite(images[iconId]?iconId:getClass()==="hunter"&&images.bow?"bow":"weapon",...data.slots[8]);
+    const material = api.stone(gear().weapon);
+    if (busy || (gear().weapon<10 && profile.materials[material])) {
+      showSprite(busy ? board.dataset.material : material,...data.slots[slot],30);
+    }
+    if (active>=0) showSprite(stamp?"SlotBomb":"SlotOn",...data.slots[active],34);
+  }
+  function refresh(n=gear().weapon) {
+    const material=api.stone(n), quantity=profile.materials[material];
+    const hunter=getClass()==="hunter",base=hunter?api.bows[gear().bow].power:api.staffs[profile.staff].power;
+    $("forgeWeapon").textContent=weaponName()+" +"+n;
+    weaponSlot.setAttribute('aria-label',weaponName()+': Waffendetails anzeigen');
+    $("forgeStats").textContent=(base+api.bonus(n))+" Grundschaden"+(n<10?" · "+Math.round(api.success[n]*100)+" % Chance":"");
+    $("tooltipWeapon").textContent=weaponName()+(n?" +"+n:"");
+    $("tooltipDamage").previousElementSibling.textContent=hunter?(gear().bow==='crossbow'?"Waffe · Armbrust":"Waffe · Bogen"):"Waffe · Stab";
+    $("tooltipDamage").textContent=(hunter?"Schuss-Schaden: ":"Magiegeschoss-Schaden: ")+(base+api.bonus(n));
+    $("tooltipBonus").textContent="Verstärkung: +"+api.bonus(n)+(hunter?" Angriff":" Zauberstärke");
+    $("forgeCost").textContent=n>=10?"Höchste Stufe erreicht":material+" × 1 · Vorrat "+quantity;
+    $("enhance").disabled=busy || n>=10 || !quantity;
+    stoneSlots.forEach((b,i)=>{
+      b.disabled=busy || n>=10 || !quantity;
+      b.setAttribute("aria-pressed",String(i===slot));
+      b.setAttribute("aria-label",material+" auf Feld "+(i+1)+" legen");
+    });
+    drawBoard();
+  }
+  for(let i=0;i<8;i++) {
+    const b=document.createElement("button"), [x,y]=data.slots[i];
+    b.className="forgeSlot"; b.type="button";
+    b.style.left=(100*(x-17)/253)+"%"; b.style.top=(100*(y-17)/400)+"%";
+    b.onclick=()=>{if(!busy){slot=i;refresh();sound("forgeSlot");}};
+    board.append(b);stoneSlots.push(b);
+  }
+  const invalidation = () => { if (!dialog.hidden && !busy) drawBoard(); };
+  Object.values(images).forEach(image=>image.addEventListener("load",invalidation,{once:true}));
+  function close() {
+    cancelAnimationFrame(animation);busy=false;weaponSlot.classList.remove("show-tooltip");board.dataset.phase="idle";dialog.hidden=true;
+    $("forgeOpen").focus();
+  }
+  $("forgeOpen").onclick=()=>{
+    slot=0;board.dataset.phase="idle";$("forgeResult").textContent="";
+    dialog.hidden=false;refresh();($("enhance").disabled?$("forgeClose"):$("enhance")).focus();
+  };
+  $("forgeClose").onclick=close;$("forgeCross").onclick=close;
+  dialog.onkeydown=e=>{
+    if(e.key==="Escape"){e.stopPropagation();close();return;}
+    if(e.key!=="Tab")return;
+    const nodes=[...board.querySelectorAll("button:enabled")];
+    const edge=e.shiftKey?nodes[0]:nodes[nodes.length-1];
+    if(document.activeElement===edge){e.preventDefault();(e.shiftKey?nodes[nodes.length-1]:nodes[0]).focus();}
+  };
+  function particles(tracks) {
+    const result=[];
+    for(const track of tracks){
+      for(let i=0;i<track.gate.length-1;i++) {
+        if(!track.gate[i][1])continue;
+        for(let born=track.gate[i][0];born<track.gate[i+1][0];born+=1/Math.max(1,track.rate)){
+          const pos=track.path[Math.min(track.path.length-1,Math.round(born*30))];
+          const offset=track.spread[Math.floor(Math.random()*track.spread.length)];
+          const angle=Math.random()*2*Math.PI, speed=Math.random()*track.speed*.48;
+          result.push({track,born,x:pos[0]+offset[0],y:pos[1]+offset[1],
+            dx:Math.cos(angle)*speed,dy:Math.sin(angle)*speed,
+            life:Math.max(.04,track.life+(Math.random()-.5)*track.lifeVariation),
+            radius:Math.max(1,track.radius+(Math.random()-.5)*track.radiusVariation)});
+        }
+      }
+    }
+    return result;
+  }
+  function drawParticles(list,t,effect) {
+    ctx.save();ctx.globalCompositeOperation="lighter";
+    for(const p of list){
+      const age=t-p.born;if(age<0||age>=p.life)continue;
+      const track=p.track, phase=age/p.life, keys=track.colors;
+      let j=0;while(j<keys.length-2 && keys[j+1][0]<phase)j++;
+      const a=keys[j], b=keys[Math.min(j+1,keys.length-1)];
+      const mix=Math.min(1,Math.max(0,(phase-a[0])/(b[0]-a[0]||1)));
+      const rgb=[1,2,3].map(k=>Math.round((a[k]+(b[k]-a[k])*mix)*15)*17);
+      const key=track.sprite+rgb.join(",");
+      if(!tints.has(key)){
+        const source=images[track.sprite];if(!source.complete||!source.naturalWidth)continue;
+        const tile=document.createElement("canvas");tile.width=tile.height=48;
+        const g=tile.getContext("2d");g.drawImage(source,0,0,48,48);
+        g.globalCompositeOperation="multiply";g.fillStyle="rgb("+rgb.join(",")+")";g.fillRect(0,0,48,48);
+        g.globalCompositeOperation="destination-in";g.drawImage(source,0,0,48,48);tints.set(key,tile);
+      }
+      const size=Math.max(.01,p.radius*.96*Math.min(1,age/(track.grow||.0001),(p.life-age)/(track.fade||.0001)));
+      ctx.globalAlpha=Math.min(1,Math.max(0,a[4]+(b[4]-a[4])*mix));
+      ctx.drawImage(tints.get(key),128+(p.x+p.dx*age)*.48-size/2,218-(p.y+p.dy*age)*.48-size/2,size,size);
+    }
+    for(const layer of data.flashes[effect]){
+      const k=layer.keys.findIndex(key=>key[0]>t);
+      if(k<1)continue;
+      const a=layer.keys[k-1], b=layer.keys[k];
+      ctx.globalAlpha=a[1]+(b[1]-a[1])*(t-a[0])/(b[0]-a[0]);
+      const image=images[layer.sprite];
+      if(image.complete && image.naturalWidth)ctx.drawImage(image,128+layer.x*.48,218+layer.y*.48,layer.w*.48,layer.h*.48);
+    }
+    ctx.restore();
+  }
+  $("enhance").onclick=()=>{
+    if(busy)return;
+    const result=api.enhance(profile,Math.random,getClass());if(!result)return;
+    storeGear();busy=true;board.dataset.material=result.material;board.dataset.phase="rolling";
+    const effect=result.after>result.before+1?"double":result.after>result.before?"success":"failure";
+    const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const list=reduced?[]:particles(data.effects[effect]);
+    const roll=reduced?0:1.7, end=roll+Math.max(.15,...list.map(p=>p.born+p.life));
+    let lastSlot=-1, revealed=false;
+    const start=performance.now();
+    $("forgeResult").textContent="Verstärkung läuft …";refresh();$("forgeClose").focus();
+    function animate(now){
+      const time=(now-start)/1000;
+      if(time<roll){
+        const travel=1-Math.pow(1-time/roll,1.6);
+        const where=(slot+Math.floor(travel*24))%8;
+        if(where!==lastSlot){lastSlot=where;sound("forgeSlot");}drawBoard(where);
+      }else{
+        if(!revealed){
+          revealed=true;refresh();board.dataset.phase=effect;sound("forge"+effect);
+          $("forgeResult").textContent=(effect==="failure"?"Fehlschlag":"Erfolg")+" · Kurzstab +"+result.before+" → +"+result.after;
+        }
+        drawBoard(slot,time-roll<.2);if(!reduced)drawParticles(list,time-roll,effect);
+      }
+      if(time<end){animation=requestAnimationFrame(animate);return;}
+      busy=false;refresh();board.dataset.phase="complete";
+    }
+    animation=requestAnimationFrame(animate);
+  };
+};

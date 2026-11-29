@@ -1,0 +1,16 @@
+.build-tools/
+__pycache__/
+.art-review.jpg
+tests/.screens/
+assets/
+node_modules/
+dist/
+# Fiesta Online resources are read from the player's local installation.
+*.nif
+*.kf
+*.dds
+*.shn
+*.shmd
+*.shbd
+*.wav
+*.mp3

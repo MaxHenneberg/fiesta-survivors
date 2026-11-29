@@ -56,7 +56,21 @@ body.native-menu #characterOpen::before,body.native-menu #start::before{
 body.native-menu #characterOpen::before{background-image:var(--fiesta-inventory)}
 body.native-menu #start::before{background-image:var(--fiesta-quest)}
 body.native-menu .select-card{max-height:calc(100dvh - 30px);overflow:auto}
+/* Keep the character-selection controls below the scene, as in the client. */
+body.native-menu[data-mode=title] .select-card{left:40%;width:min(320px,90vw);padding:7px 9px 5px;bottom:2%;}
+body.native-menu[data-mode=title] .select-card .eyebrow{display:none}
+body.native-menu[data-mode=title] .select-card h1{font-size:18px;margin:0 0 3px}
+body.native-menu[data-mode=title] .select-card p{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+body.native-menu[data-mode=title] .select-card :is(.primary,.secondary){min-height:28px;padding:3px 8px;margin:2px;font-size:12px;vertical-align:middle}
+body.native-menu[data-mode=title] .select-card .primary:disabled{display:none}
+body.native-menu[data-mode=title] .select-card :is(#characterOpen,#start)::before{width:22px;height:25px;margin-right:4px}
+body.native-menu[data-mode=title] .select-card .text-button{display:inline-block;padding:2px 4px}
+body.native-menu[data-mode=title] .select-card #record:empty{display:none}
+@media(max-width:700px){body.native-menu[data-mode=title] .select-card{left:50%;bottom:2%}}
 body.native-menu :is(#characterStatsOpen,.inventory-pages button){
   background:var(--fiesta-button) center/100% 100% no-repeat;color:#fff;text-shadow:1px 1px #000;
 }
 body.native-menu :is(#characterStatsOpen,.inventory-pages button):hover{background-image:var(--fiesta-button-hover)}
+
+.choice .skill-icon{position:relative;display:grid;place-items:center;flex:0 0 40px;width:40px;height:40px;background:transparent}
+.choice .skill-icon img{display:block;width:32px;height:32px;object-fit:contain}

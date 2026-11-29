@@ -1,0 +1,189 @@
+/* Draw the imported NIF geometry, flip textures and sampled emitter particles in world space. */
+(() => {
+  "use strict";
+  const vertex = `
+    precision highp float;
+    attribute vec3 aPosition;
+    attribute vec2 aUV;
+    attribute vec4 aColor;
+    attribute float aRadius,aAge;
+    uniform mat4 uNode;
+    uniform mat3 uBasis;
+    uniform vec4 uObject,uView;
+    uniform vec2 uOrigin,uPitch;
+    uniform vec3 uStyle;
+    uniform float uTrail;
+    varying vec2 vUV;
+    varying vec4 vColor;
+    void main(){
+      vec3 local=(uNode*vec4(aPosition,1.)).xyz;
+      if(uStyle.x>2.5){
+        // The rune mesh is modelled in XY. Its CS parent rotates it up in front of the chest.
+        local=vec3(aPosition.xy*vec2(length(uNode[0].xyz),length(uNode[1].xyz)),0.);
+      }else if(uStyle.x>1.5)local=uNode[3].xyz;
+      local.y-=uTrail*aAge;
+      local=uBasis*local;
+      vec2 plane=vec2(dot(local.xy,vec2(uObject.x,-uObject.y)),dot(local.xy,uObject.yx))*uObject.z;
+      vec2 offset=vec2(plane.x,plane.y*uPitch.x+local.z*uObject.z*uPitch.y);
+      if(uStyle.x>1.5&&uStyle.x<2.5)offset+=aPosition.xy*length(uNode[0].xyz)*uObject.z;
+      gl_Position=vec4(uOrigin+offset*uView.xy,0.,1.);
+      gl_PointSize=max(1.,aRadius*2.*uObject.z*uView.z);
+      vUV=aUV;vColor=vec4(aColor.rgb,aColor.a*uObject.w);
+    }`;
+  const fragment = `
+    precision highp float;
+    uniform sampler2D uTex;
+    uniform vec3 uStyle;
+    varying vec2 vUV; varying vec4 vColor;
+    void main(){
+      vec4 t=texture2D(uTex,uStyle.x>.5&&uStyle.x<1.5?gl_PointCoord:vUV);
+      vec4 c=t*vColor;
+      if(c.a<.002)discard;
+      if(uStyle.y>.5)c.rgb*=vColor.a;
+      gl_FragColor=c;
+    }`;
+  const identity=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
+  const identityBasis=new Float32Array([1,0,0,0,1,0,0,0,1]);
+  function staffBasis(axis){
+    const length=Math.hypot(...axis);if(length<.0001)return identityBasis;
+    const z=axis.map(v=>v/length),ref=Math.abs(z[2])<.9?[0,0,1]:[0,1,0];
+    let x=[ref[1]*z[2]-ref[2]*z[1],ref[2]*z[0]-ref[0]*z[2],ref[0]*z[1]-ref[1]*z[0]];
+    const size=Math.hypot(...x);x=x.map(v=>v/size);
+    const y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];
+    return new Float32Array([...x,...y,...z]);
+  }
+
+  class SpellEffects {
+    constructor(renderer,data,decode){
+      this.r=renderer;
+      const gl=this.gl=renderer.gl;
+      const program=this.program=gl.createProgram();
+      for(const [type,source] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]){
+        const shader=gl.createShader(type);gl.shaderSource(shader,source);gl.compileShader(shader);
+        if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader));
+        gl.attachShader(program,shader);
+      }
+      gl.linkProgram(program);
+      if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+      this.loc={};
+      for(const key of ["uNode","uBasis","uObject","uOrigin","uPitch","uView","uStyle","uTrail"])
+        this.loc[key]=gl.getUniformLocation(program,key);
+      for(const key of ["aPosition","aUV","aColor","aRadius","aAge"])
+        this.loc[key]=gl.getAttribLocation(program,key);
+      this.factors=[gl.ONE,gl.ZERO,gl.SRC_COLOR,gl.ONE_MINUS_SRC_COLOR,gl.DST_COLOR,gl.ONE_MINUS_DST_COLOR,
+        gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.DST_ALPHA,gl.ONE_MINUS_DST_ALPHA,gl.SRC_ALPHA_SATURATE];
+      this.clips={};
+      for(const [kind,stages] of Object.entries(data)){
+        this.clips[kind]={};
+        for(const [stage,clip] of Object.entries(stages)){
+          const layers=clip.layers.map(layer=>{
+            const indices=decode(layer.i,Uint16Array);
+            const groundRune=stage==="cast"&&layer.textures[0]==="magicjin.dds";
+            return {...layer,groundRune,p:renderer.buffer(decode(layer.p,Float32Array)),uv:renderer.buffer(decode(layer.uv,Float32Array)),
+              i:renderer.buffer(indices,gl.ELEMENT_ARRAY_BUFFER),count:indices.length,m:decode(layer.m,Float32Array)};
+          });
+          const particles=clip.particles.map(emitter=>{
+            const frames=emitter.frames.map(frame=>decode(frame,Float32Array));
+            const array=new Float32Array(frames.reduce((size,frame)=>size+frame.length,0));
+            let offset=0;
+            const ranges=frames.map(frame=>{
+              array.set(frame,offset);const range=[offset/9,frame.length/9];offset+=frame.length;return range;
+            });
+            return {t:emitter.t,blend:emitter.blend,buffer:renderer.buffer(array),ranges};
+          });
+          this.clips[kind][stage]={count:clip.count,duration:clip.duration,layers,particles};
+        }
+      }
+    }
+    attribute(key,buf,size,stride=0,offset=0){
+      const gl=this.gl,i=this.loc[key];
+      gl.enableVertexAttribArray(i);gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.vertexAttribPointer(i,size,gl.FLOAT,false,stride,offset);
+    }
+    style(mode,blend,texture){
+      const gl=this.gl;
+      gl.blendFunc(this.factors[blend[0]],this.factors[blend[1]]);
+      gl.uniform3f(this.loc.uStyle,mode,blend[0]===0?1:0,0);
+      gl.bindTexture(gl.TEXTURE_2D,this.r.textures[texture]);
+    }
+    clip(kind,stage,x,y,z,angle,age,scale=.043,trail=0,ground=false,basis=identityBasis){
+      const clip=this.clips[kind]?.[stage];if(!clip)return;
+      if(age<0 || (stage!=="flight"&&age>=clip.duration))return;
+      const time=stage==="flight"?age%clip.duration:age;
+      const frame=Math.min(clip.count-1,Math.round(time/clip.duration*(clip.count-1)));
+      const gl=this.gl,l=this.loc,r=this.r,[sx,sy]=r.screen(x,y,z);
+      gl.uniformMatrix3fv(l.uBasis,false,basis);
+      gl.uniform2f(l.uOrigin,2*sx/r.w-1,1-2*sy/r.h);
+      gl.uniform1f(l.uTrail,0);
+      for(const key of ["aColor","aAge","aRadius"])gl.disableVertexAttribArray(l[key]);
+      gl.vertexAttrib1f(l.aRadius,1);gl.vertexAttrib1f(l.aAge,0);
+      const co=Math.cos(angle),si=Math.sin(angle);
+      for(const part of clip.layers){
+        if(part.groundRune!==ground)continue;
+        const [alpha,texture]=part.frames[frame];if(alpha<=.002)continue;
+        this.style(ground?3:part.billboard?2:0,part.blend,part.textures[texture]);
+        gl.uniform4f(l.uObject,co,si,scale,alpha);
+        const off=part.m.length===16?0:frame*16;
+        gl.uniformMatrix4fv(l.uNode,false,part.m.subarray(off,off+16));
+        gl.vertexAttrib4f(l.aColor,...part.tint,1);
+        this.attribute("aPosition",part.p,3);this.attribute("aUV",part.uv,2);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,part.i);
+        gl.drawElements(gl.TRIANGLES,part.count,gl.UNSIGNED_SHORT,0);
+      }
+      if(ground)return;
+      gl.uniformMatrix4fv(l.uNode,false,identity);
+      gl.uniform4f(l.uObject,co,si,scale,1);gl.uniform1f(l.uTrail,trail);
+      gl.disableVertexAttribArray(l.aUV);gl.vertexAttrib2f(l.aUV,0,0);
+      for(const em of clip.particles){
+        const [start,count]=em.ranges[frame];if(!count)continue;
+        this.style(1,em.blend,em.t);
+        this.attribute("aPosition",em.buffer,3,36);this.attribute("aRadius",em.buffer,1,36,12);
+        this.attribute("aColor",em.buffer,4,36,16);this.attribute("aAge",em.buffer,1,36,32);
+        gl.drawArrays(gl.POINTS,start,count);
+      }
+    }
+    draw(run,ground=false,weapon=null){
+      const gl=this.gl,r=this.r,l=this.loc;
+      gl.useProgram(this.program);gl.enable(gl.BLEND);gl.disable(gl.DEPTH_TEST);gl.depthMask(false);
+      gl.uniform2f(l.uPitch,r.sin,r.cos);gl.uniform4f(l.uView,2*r.px/r.w,2*r.px/r.h,r.px*r.dpr,0);
+      for(const f of run.effects){
+        if(f.type!=="spell")continue;
+        const age=run.time-f.start-(f.delay||0);if(age<0)continue;
+        if(ground){
+          if(f.stage==="cast")this.clip(f.kind,"cast",run.player.x,run.player.y,.09,run.player.angle,age,.043,0,true);
+          continue;
+        }
+        // Keep the character readable: cast cues use only their native ground rune.
+        if(f.stage==="cast")continue;
+        if(f.stage==="flight"){
+          const progress=age/.17;if(progress>=1)continue;
+          const dx=f.toX-f.x,dy=f.toY-f.y;
+          this.clip(f.kind,"flight",f.x+dx*progress,f.y+dy*progress,.9,Math.atan2(-dx,dy),age,.055,80);
+        }else{
+          const cast=f.stage==="cast",p=cast?run.player:f;
+          const scale=f.radius?f.radius/135:.043;
+          this.clip(f.kind,f.stage,p.x,p.y,cast||f.kind==="aura"?0:.6,cast?run.player.angle:0,age,scale);
+        }
+      }
+      if(!ground)for(const s of run.shots){
+        const dx=s.target.x-s.x,dy=s.target.y-s.y;
+        this.clip(s.kind,"flight",s.x,s.y,.95,Math.atan2(-dx,dy),run.time-s.start,.043,100);
+      }
+      if(!ground&&weapon&&this.clips["weapon"+run.weaponLevel]){
+        const basis=weapon.axis?staffBasis(weapon.axis):identityBasis;
+        this.clip("weapon"+run.weaponLevel,"flight",weapon.x,weapon.y,weapon.z,basis===identityBasis?weapon.angle:0,r.step,.035,0,false,basis);
+      }
+      if(!ground&&this.clips.drop)for(const g of run.gems){
+        // Native ground-item particles are scaled to the survivors camera;
+        // the offset starts the loop after its initial emitter warm-up.
+        const [sx,sy]=r.screen(g.x,g.y,.10),margin=r.px*4;
+        if(sx < -margin || sy < -margin || sx > r.w+margin || sy > r.h+margin)continue;
+        this.clip('drop','flight',g.x,g.y,.10,0,(g.age||0)+1,.022);
+      }
+      for(const key of ["aPosition","aColor","aAge","aUV","aRadius"])gl.disableVertexAttribArray(l[key]);
+      gl.useProgram(r.sceneProgram);
+      for(const key of ["aPos","aNext","aNormal","aUV"])gl.enableVertexAttribArray(r.locations[key]);
+      gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);
+    }
+  }
+  window.FiestaSpellEffects=SpellEffects;
+})();
