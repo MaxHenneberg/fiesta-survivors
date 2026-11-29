@@ -1,0 +1,64 @@
+name: Deploy pull request preview
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, reopened, synchronize]
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Pull request number
+        required: true
+      head_sha:
+        description: Pull request head commit
+        required: true
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# The production deployment uses the same group. Check out main only after
+# entering it, so a preview never replaces production with an older build.
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}pr/${{ github.event.pull_request.number || inputs.pr_number }}/
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: production
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || inputs.head_sha }}
+          path: preview
+      - uses: actions/configure-pages@v5
+      - name: Assemble production and isolated preview
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
+        run: |
+          [[ "$PR_NUMBER" =~ ^[0-9]+$ ]]
+          make_site() {
+            local source="$1" destination="$2"
+            mkdir -p "$destination"
+            cd "$source"
+            cp index.html ./*.css armor-data.js character.js forge-ui.js forge.js game.js pets.js render.js spell-effects.js ui.js boot.js import-worker.js import-files.json worldmap.js "$destination/"
+            cp -R tools vendor "$destination/"
+            touch "$destination/.nojekyll"
+            cd "$GITHUB_WORKSPACE"
+          }
+          make_site "$GITHUB_WORKSPACE/production" "$GITHUB_WORKSPACE/dist"
+          make_site "$GITHUB_WORKSPACE/preview" "$GITHUB_WORKSPACE/dist/pr/$PR_NUMBER"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - id: deployment
+        uses: actions/deploy-pages@v4
