@@ -56,31 +56,44 @@
     ],
     mara: [
       {id:"maraSlash", name:"Klingenfächer", hint:"Hinter Mara laufen", wait:2.7, windup:1.35, shape:"cone", radius:7, spread:1, damage:1.35},
-      {id:"maraMirror", name:"Vervielfältigung", hint:"Kopien ausweichen", wait:4.2, windup:1.35, copies:true}
+      {id:"maraMirror", name:"Vervielfältigung", hint:"Laufe durch das passende Spiegelbild", wait:3.2, windup:1.35}
     ],
     zombieking: [
-      {id:"zombieDrain", name:"Geistentzug", hint:"Den Zielkreis verlassen", wait:2.9, windup:1.35, shape:"circle", range:10, radius:2.6, damage:1.15, drain:.025},
-      {id:"zombieWave", name:"Dunkle Druckwelle", hint:"Aus dem Fächer laufen", wait:2.4, windup:1.55, shape:"cone", radius:9, spread:.85, damage:1.35}
+      {id:"zombieDrain", name:"Geistentzug", hint:"Brich die Sichtlinie oder nimm Abstand", wait:2.9, windup:1.65},
+      {id:"zombieLights", name:"Grablichter", hint:"Berühre die Lichter vor dem König", wait:2.4, windup:1.25}
     ],
     goblinking: [
-      {id:"goblinQuake", name:"Königsbeben", hint:"Aus dem Ring laufen", wait:2.9, windup:1.6, shape:"circle", radius:8.2, inner:2.5, damage:1.35},
-      {id:"goblinRage", name:"Königszorn", hint:"Abstand halten", wait:2.2, windup:1.2, rage:3.4}
+      {id:"goblinQuake", name:"Königsbeben", hint:"In die Mitte oder aus dem Ring laufen", wait:2.9, windup:1.6, shape:"circle", radius:8.2, inner:2.5, damage:1.35},
+      {id:"goblinBanner", name:"Kriegsstandarte", hint:"Stoße die Standarte vor dem Beben um", wait:2.2, windup:1.2}
     ],
     torturerking: [
-      {id:"torturerBlow", name:"Henkerschlag", hint:"Seitlich ausweichen", wait:2.5, windup:1.45, shape:"line", length:9, width:1.15, damage:1.65},
-      {id:"torturerSweep", name:"Rundumschlag", hint:"Abstand nehmen", wait:1.9, windup:1.5, shape:"circle", radius:4.9, damage:1.25}
+      {id:"torturerChain", name:"Kette und Fallgitter", hint:"Weiche der Kette aus und nutze die Durchgänge", wait:2.5, windup:1.45, shape:"line", length:10, width:.68},
+      {id:"torturerBlow", name:"Henkerschlag", hint:"Lenke den Schlag auf den Gitterbolzen", wait:2, windup:1.55, shape:"line", length:12, width:1.15, damage:1.65}
     ],
-    mirror: {
-      mage:[
-        {id:"fire", name:"Feuerblitz", hint:"Den Zielkreis verlassen", wait:2.2, windup:1.3, shape:"circle", range:10, radius:2.5, damage:1.15},
-        {id:"aura", name:"Magieexplosion", hint:"Abstand nehmen", wait:2.4, windup:1.35, shape:"circle", radius:5, damage:1.35}
-      ],
-      hunter:[
-        {id:"hunter_power", name:"Kraftschuss", hint:"Seitlich ausweichen", wait:2.2, windup:1.45, shape:"line", length:12, width:.9, damage:1.35},
-        {id:"hunter_multi", name:"Mehrfachschuss", hint:"Aus dem Fächer laufen", wait:2.4, windup:1.35, shape:"cone", radius:10, spread:.78, damage:1.15}
-      ]
+    mirror: [{id:"mirrorEcho",name:"Gegenangriff",hint:"Wechsle deine Position",wait:2.2}]
+  };
+  const mirrorAttacks={
+    mage:{
+      fire:{id:"fire",name:"Feuerblitz-Echo",hint:"Den Zielkreis verlassen",windup:1.3,shape:"circle",range:11,radius:2.5,damage:1.15},
+      ice:{id:"ice",name:"Eisblitz-Echo",hint:"Die Schussbahn verlassen",windup:1.3,shape:"line",length:11,width:1.05,damage:1.15},
+      lightning:{id:"lightning",name:"Blitzschlag-Echo",hint:"Den Zielkreis verlassen",windup:1.3,shape:"circle",range:11,radius:2.65,damage:1.15},
+      aura:{id:"aura",name:"Magieexplosions-Echo",hint:"Den Zielkreis verlassen",windup:1.35,shape:"circle",range:11,radius:3.35,damage:1.35}
+    },
+    hunter:{
+      hunter_aimed:{id:"hunter_aimed",name:"Gezielter Schuss · Echo",hint:"Seitlich ausweichen",windup:1.3,shape:"line",length:12,width:.8,damage:1.15},
+      hunter_power:{id:"hunter_power",name:"Kraftschuss-Echo",hint:"Seitlich ausweichen",windup:1.45,shape:"line",length:12,width:.9,damage:1.35},
+      hunter_poison:{id:"hunter_poison",name:"Giftiger Schuss · Echo",hint:"Seitlich ausweichen",windup:1.35,shape:"line",length:12,width:.9,damage:1.15},
+      hunter_bone:{id:"hunter_bone",name:"Knochenschuss-Echo",hint:"Seitlich ausweichen",windup:1.35,shape:"line",length:12,width:1,damage:1.2},
+      hunter_multi:{id:"hunter_multi",name:"Mehrfachschuss-Echo",hint:"Aus dem Fächer laufen",windup:1.35,shape:"cone",radius:10,spread:.78,damage:1.15}
     }
   };
+  const mirrorColors=[
+    {color:"#ff737c",symbol:"◆",name:"Rot"},
+    {color:"#7ed2ff",symbol:"●",name:"Blau"},
+    {color:"#ffe783",symbol:"▲",name:"Gold"},
+    {color:"#a1ed8e",symbol:"■",name:"Grün"}
+  ];
+  const separation=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
   function inBossShape(shape, {x,y}){
     const dx=x-shape.x,dy=y-shape.y,range=Math.hypot(dx,dy);
     if(shape.type==="circle")return range<=shape.radius&&range>=(shape.inner||0);
@@ -138,11 +151,11 @@
         this.queue[tail++]=k;this.distance[k]=this.distance[i]+1;
       }}
     }
-    move(a,dx,dy,r=.16){
+    move(a,dx,dy,r=.16,allows=()=>true){
       const parts=Math.max(1,Math.ceil(Math.hypot(dx,dy)/.16));
       for(let n=0;n<parts;n++){
-        if(this.fits(a.x+dx/parts,a.y,r))a.x+=dx/parts;
-        if(this.fits(a.x,a.y+dy/parts,r))a.y+=dy/parts;
+        if(this.fits(a.x+dx/parts,a.y,r)&&allows(a.x+dx/parts,a.y))a.x+=dx/parts;
+        if(this.fits(a.x,a.y+dy/parts,r)&&allows(a.x,a.y+dy/parts))a.y+=dy/parts;
       }
     }
     toward(e,player){
@@ -170,7 +183,7 @@
         player:{...point,angle:0,move:false,hp:balance().character[1].hp,maxHP:balance().character[1].hp,power:balance().player.classes.mage.power,interval:balance().player.attack_interval,bolts:1,fire:0,ice:0,lightning:0,
           aura:0,magnet:balance().player.magnet_radius,speed:balance().player.movement.speed,inv:0,dash:0,dashMax:balance().player.movement.dash_cooldown,dashTime:0,dx:0,dy:-1},
         enemies:[],shots:[],enemyShots:[],gems:[],materials:{Elrue:0,Lix:0,Xir:0,Karis:0},effects:[],events:[],ranks:{},choices:[],nextId:0,
-        damageMeter:{startedAt:0,totals:{}},spawnClock:0,hunterCastUntil:0,attackClock:balance().player.initial_attack_delay,pulseClock:balance().player.initial_aura_delay,spellClocks:{fire:0,ice:0,lightning:0},bossRewards:[],bossOnly:false,bossSent:false,boss:null,routeClock:0});
+        damageMeter:{startedAt:0,totals:{}},spawnClock:0,hunterCastUntil:0,attackClock:balance().player.initial_attack_delay,pulseClock:balance().player.initial_aura_delay,spellClocks:{fire:0,ice:0,lightning:0},bossRewards:[],bossOnly:false,bossSent:false,boss:null,lastEcho:null,routeClock:0});
       this.dungeon=null;
       if(this.area==='specialization'&&this.nav.rooms){
         this.dungeon={room:0,elapsed:0,cleared:[],crossing:false,darkness:0,poisonDamage:0};
@@ -310,10 +323,10 @@
         seed:this.random()*10,id:++this.nextId};
       this.enemies.push(e);return e;
     }
-    damagePlayer(damage){
+    damagePlayer(damage,unavoidable=false){
       const p=this.player,config=balance().player;
-      if(p.inv>0)return false;
-      if(p.hunter_dodge&&this.random()<p.hunter_dodge){p.inv=config.dodge_invulnerability;return false;}
+      if(!unavoidable&&p.inv>0)return false;
+      if(!unavoidable&&p.hunter_dodge&&this.random()<p.hunter_dodge){p.inv=config.dodge_invulnerability;return false;}
       p.hp=Math.max(0,p.hp-Math.max(1,Math.ceil(damage*100/(100+(p.defense||0)*config.defense_coefficient))));
       p.inv=config.invulnerability;
       this.events.push("hurt");
@@ -334,14 +347,19 @@
       this.boss=this.spawn(type,6,12)||this.spawn(type,0,0,[this.player.x,this.player.y]);
       const boss=this.boss;
       if(type==="mirror")boss.classId=this.classId;
-      boss.skills=type==="mirror"?bossSkills.mirror[this.classId]:bossSkills[type];
+      boss.skills=bossSkills[type];
       boss.skillIndex=0;
       if(boss.skills)boss.nextCast=this.time+boss.skills[0].wait;
       this.bossSent=true;
       this.events.push("boss");
     }
     announceBossSkill(boss,skill){
-      const vx=this.player.x-boss.x,vy=this.player.y-boss.y,dist=Math.hypot(vx,vy);
+      if(skill.id==="mirrorEcho"){
+        const fallback=this.classId==="hunter"?"hunter_power":"fire";
+        skill={...skill,...mirrorAttacks[this.classId][this.lastEcho?.id||fallback]};
+      }
+      const target=boss.type==="mirror"&&this.lastEcho?this.lastEcho:this.player;
+      const vx=target.x-boss.x,vy=target.y-boss.y,dist=Math.hypot(vx,vy);
       const dx=dist?vx/dist:Math.sin(boss.angle),dy=dist?vy/dist:-Math.cos(boss.angle);
       boss.angle=Math.atan2(dx,-dy);
       const cast={skill,start:this.time,impact:this.time+skill.windup,end:this.time+skill.windup+.48};
@@ -357,31 +375,252 @@
           cast.shape.length=this.clearDistance(boss,dx,dy,skill.length);
         }
       }
+      if(skill.id==="zombieDrain")cast.cover=this.findDrainCover(boss);
+      if(skill.id==="torturerChain"&&!boss.gates?.length)this.raiseGates(boss);
       boss.cast=cast;
     }
-    updateBoss(boss,stats){
+    lineOfSight(from,to){
+      const distance=separation(from,to);
+      return !distance||this.clearDistance(from,(to.x-from.x)/distance,(to.y-from.y)/distance,distance)>=distance;
+    }
+    shapeHits(shape,target){
+      return shape&&inBossShape(shape,target)&&this.lineOfSight(shape,target);
+    }
+    gateAllows(gates,x,y){
+      return !gates?.some(gate=>{
+        const dx=Math.abs(x-gate.x),dy=Math.abs(y-gate.y);
+        return gate.horizontal?dy<.38&&dx<gate.half+.16:dx<.38&&dy<gate.half+.16;
+      });
+    }
+    movePlayer(dx,dy){
+      const boss=this.boss,puzzle=boss?.maraPuzzle,gates=boss?.gates;
+      const grave=boss?.drain?.cover||(!boss?.cast?.resolved&&boss?.cast?.cover);
+      if(!puzzle&&!gates?.length&&!grave){
+        this.nav.move(this.player,dx,dy);
+        return;
+      }
+      this.nav.move(this.player,dx,dy,.16,(x,y)=>{
+        if(puzzle){
+          const px=x-puzzle.center.x,py=y-puzzle.center.y;
+          if(!puzzle.directions.some(({dx,dy,length,width})=>{
+            const along=px*dx+py*dy,across=px*dy-py*dx;
+            return along>=-width&&along<=length&&Math.abs(across)<=width;
+          }))return false;
+        }
+        return this.gateAllows(gates,x,y)&&(!grave||Math.hypot(x-grave.x,y-grave.y)>grave.radius+.14);
+      });
+    }
+    nearbyCenters(point){
+      const points=[{x:point.x,y:point.y}];
+      for(const radius of [2,4,6,9])for(let i=0;i<8;i++){
+        const angle=i*Math.PI/4;
+        const x=point.x+Math.cos(angle)*radius,y=point.y+Math.sin(angle)*radius;
+        if(this.nav.fits(x,y,.6))points.push({x,y});
+      }
+      return points;
+    }
+    startMaraPuzzle(boss){
+      for(const scale of [1,.75]){
+        const distance=3.35*scale,width=1.3*scale;
+        for(const center of this.nearbyCenters(this.player)){
+          if(separation(this.player,center)>4.1||!this.nav.fits(center.x,center.y,width)||!this.lineOfSight(this.player,center))continue;
+          for(let offset=0;offset<Math.PI/2;offset+=Math.PI/8){
+            const directions=mirrorColors.map((_,i)=>{
+              const angle=offset+i*Math.PI/2;
+              return {dx:Math.cos(angle),dy:Math.sin(angle),length:distance+.46,width};
+            });
+            if(!directions.every(({dx,dy,length})=>[-.65,0,.65].every(side=>{
+              const edge={x:center.x+dy*width*side,y:center.y-dx*width*side};
+              return this.nav.fits(edge.x,edge.y,.23)&&this.clearDistance(edge,dx,dy,length)>=length;
+            })))continue;
+            const order=[...mirrorColors];
+            for(let i=order.length-1;i>0;i--){
+              const j=Math.min(i,Math.floor(this.random()*(i+1)));
+              [order[i],order[j]]=[order[j],order[i]];
+            }
+            const copies=directions.map(({dx,dy},i)=>({
+              ...order[i],x:center.x+dx*distance,y:center.y+dy*distance,angle:Math.atan2(-dx,dy)
+            }));
+            boss.maraPuzzle={center,directions,copies,correct:Math.min(3,Math.floor(this.random()*4)),until:this.time+6};
+            this.player.dashTime=0;
+            Object.assign(this.player,center);
+            return;
+          }
+        }
+      }
+      // A cramped approach can postpone a round. Leave movement open and retry
+      // once Mara and the player have reached a patch with four usable routes.
+      boss.retryPuzzle=true;
+    }
+    findDrainCover(boss){
+      const p=this.player;
+      for(const cover of this.nearbyCenters(p)){
+        const length=separation(cover,boss);
+        if(separation(cover,p)<1.9||length<1.6||length>7.6||!this.lineOfSight(p,cover))continue;
+        const dx=(cover.x-boss.x)/length,dy=(cover.y-boss.y)/length;
+        if(!this.nav.fits(cover.x+dx*1.35,cover.y+dy*1.35,.6))continue;
+        if(!this.nav.fits(cover.x-dy*.95,cover.y+dx*.95,.28)&&!this.nav.fits(cover.x+dy*.95,cover.y-dx*.95,.28))continue;
+        return {...cover,radius:.62};
+      }
+      return null;
+    }
+    blockedByGrave(from,to,grave){
+      if(!grave)return false;
+      const dx=to.x-from.x,dy=to.y-from.y,squared=dx*dx+dy*dy;
+      if(!squared)return false;
+      const progress=((grave.x-from.x)*dx+(grave.y-from.y)*dy)/squared;
+      return progress>0&&progress<1&&Math.hypot(grave.x-from.x-dx*progress,grave.y-from.y-dy*progress)<grave.radius;
+    }
+    raiseGates(boss){
+      for(const center of this.nearbyCenters(this.player))for(const horizontal of [false,true]){
+        const gates=[-2.8,2.8].map(side=>({
+          x:center.x+(horizontal?0:side),y:center.y+(horizontal?side:0),half:3.3,horizontal
+        }));
+        if(!gates.every(gate=>[-4.45,-1.7,0,1.7,4.45].every(offset=>
+          this.nav.fits(gate.x+(horizontal?offset:0),gate.y+(horizontal?0:offset),.48)
+        )))continue;
+        if(![boss,this.player].every(actor=>this.gateAllows(gates,actor.x,actor.y)))continue;
+        boss.gates=gates;
+        return;
+      }
+    }
+    resolveBossSkill(boss,cast,stats){
+      const {skill,shape}=cast,p=this.player;
+      switch(skill.id){
+        case "slimeWave":
+        case "goblinQuake":
+          this.spellEffect(skill.id,"impact",shape,{radius:shape.radius,ground:true});
+          if(skill.id==="goblinQuake"&&boss.banner){
+            const echo={...shape,x:boss.banner.x,y:boss.banner.y};
+            boss.echoImpact={shape:echo,at:this.time+1.25,damage:stats.base_dmg};
+          }
+          break;
+        case "maraSlash":
+          this.spellEffect(skill.id,"impact",boss,{angle:boss.angle,ground:true});
+          break;
+        case "maraMirror":
+          this.startMaraPuzzle(boss);
+          break;
+        case "zombieDrain":
+          boss.drain={cover:cast.cover,until:this.time+3.1,next:this.time+.3,power:boss.drainPower||0};
+          boss.drainPower=0;
+          break;
+        case "zombieLights": {
+          const points=[];
+          for(let i=0;i<12&&points.length<2;i++){
+            const angle=boss.angle+i*Math.PI/6,dx=Math.cos(angle),dy=Math.sin(angle);
+            const length=this.clearDistance(boss,dx,dy,5.2);
+            const light={x:boss.x+dx*length,y:boss.y+dy*length};
+            if(length<2.1||separation(light,p)<1.2||points.some(point=>separation(point,light)<2.7))continue;
+            points.push(light);
+          }
+          boss.lights=points;
+          break;
+        }
+        case "goblinBanner": {
+          const points=this.nearbyCenters(p).filter(point=>separation(point,p)>=2&&separation(point,boss)>=2&&this.lineOfSight(p,point));
+          points.sort((a,b)=>Math.abs(separation(a,boss)-4.5)-Math.abs(separation(b,boss)-4.5));
+          boss.banner=points[0]||null;
+          break;
+        }
+        case "torturerChain":
+          this.spellEffect(skill.id,"impact",boss,{angle:boss.angle,ground:true});
+          if(this.shapeHits(shape,p))boss.pullUntil=this.time+.35;
+          break;
+        case "torturerBlow": {
+          this.spellEffect(skill.id,"impact",boss,{angle:boss.angle,ground:true});
+          const gate=boss.gates?.find(candidate=>this.shapeHits(shape,candidate));
+          if(gate){
+            boss.gates=boss.gates.filter(candidate=>candidate!==gate);
+            boss.stunnedUntil=this.time+2.3;
+            this.fx("burst",gate.x,gate.y,"#ffc673",.75,2);
+          }
+          break;
+        }
+        default:
+          if(boss.type==="mirror"){
+            const point=shape.type==="circle"?shape:{x:shape.x+shape.dx*2,y:shape.y+shape.dy*2};
+            this.spellEffect(skill.id,"impact",point,{radius:shape.radius,angle:boss.angle});
+          }
+      }
+    }
+    updateBossObjects(boss,stats,dt){
+      const p=this.player,puzzle=boss.maraPuzzle;
+      if(puzzle){
+        const picked=puzzle.copies.findIndex(copy=>separation(copy,p)<.78);
+        if(picked>=0||this.time>=puzzle.until){
+          boss.maraPuzzle=null;
+          const correct=picked===puzzle.correct;
+          boss.cast=null;
+          boss.skillIndex=0;
+          boss.nextCast=this.time+(correct?3.5:2.5);
+          if(correct){
+            boss.stunnedUntil=this.time+2.2;
+            this.fx("burst",puzzle.center.x,puzzle.center.y,puzzle.copies[puzzle.correct].color,.75,2.4);
+          }else this.damagePlayer(stats.base_dmg*.65,true);
+        }
+      }
+      if(boss.drain){
+        const drain=boss.drain;
+        if(this.time>=drain.until||separation(boss,p)>8.8||this.blockedByGrave(boss,p,drain.cover)||!this.lineOfSight(boss,p)){
+          boss.drain=null;
+        }else if(this.time>=drain.next){
+          drain.next+=1;
+          if(this.damagePlayer(stats.base_dmg*(.33+.10*drain.power))){
+            boss.hp=Math.min(boss.maxHP,boss.hp+Math.ceil(boss.maxHP*(.013+.007*drain.power)));
+          }
+        }
+      }
+      if(boss.lights?.length){
+        boss.lights=boss.lights.filter(light=>{
+          if(separation(light,p)<.75){
+            this.fx("burst",light.x,light.y,"#a3ffbd",.5,1.1);return false;
+          }
+          const length=separation(light,boss);
+          if(length<.62){
+            boss.drainPower=Math.min(2,(boss.drainPower||0)+1);return false;
+          }
+          const step=Math.min(length,dt*1.65);
+          light.x+=(boss.x-light.x)/length*step;
+          light.y+=(boss.y-light.y)/length*step;
+          return true;
+        });
+      }
+      if(boss.banner&&separation(boss.banner,p)<.82){
+        this.fx("burst",boss.banner.x,boss.banner.y,"#f1bb6f",.55,1.5);
+        boss.banner=null;
+        boss.echoImpact=null;
+      }
+      if(boss.echoImpact&&this.time>=boss.echoImpact.at){
+        const {shape,damage}=boss.echoImpact;
+        this.spellEffect("goblinQuake","impact",shape,{radius:shape.radius,ground:true});
+        if(this.shapeHits(shape,p))this.damagePlayer(damage);
+        boss.echoImpact=null;
+        boss.banner=null;
+      }
+      if(boss.pullUntil>this.time){
+        const distance=separation(boss,p);
+        if(distance>.85){
+          const step=Math.min(dt*5.5,distance-.85);
+          this.movePlayer((boss.x-p.x)/distance*step,(boss.y-p.y)/distance*step);
+        }
+      }
+    }
+    updateBoss(boss,stats,dt){
       if(!boss.skills)return false;
+      this.updateBossObjects(boss,stats,dt);
+      if(this.phase!=="playing"||boss.maraPuzzle||boss.stunnedUntil>this.time)return true;
       const cast=boss.cast;
+      if(boss.drain&&(!cast||this.time>=cast.end))return true;
       if(cast){
         if(!cast.resolved&&this.time>=cast.impact){
           cast.resolved=true;
           const {skill,shape}=cast,p=this.player;
-          if(shape&&!skill.leap&&inBossShape(shape,p)){
-            const x=p.x-shape.x,y=p.y-shape.y,dist=Math.hypot(x,y);
-            const visible=!dist||this.clearDistance(shape,x/dist,y/dist,dist)>=dist;
-            if(visible&&this.damagePlayer(stats.base_dmg*skill.damage)&&skill.drain){
-              boss.hp=Math.min(boss.maxHP,boss.hp+Math.ceil(boss.maxHP*skill.drain));
-            }
+          if(shape&&!skill.leap&&skill.id!=="torturerChain"&&this.shapeHits(shape,p)){
+            this.damagePlayer(stats.base_dmg*skill.damage);
           }
-          if(skill.copies){
-            for(const sign of [-1,1]){
-              const x=boss.x+Math.cos(boss.angle)*2.1*sign,y=boss.y+Math.sin(boss.angle)*2.1*sign;
-              if(!this.nav.fits(x,y)||Math.hypot(x-p.x,y-p.y)<1.8)continue;
-              const copy=this.spawn("mara",0,0,[x,y]);
-              if(copy){copy.copyUntil=this.time+9;copy.hp=copy.maxHP=45;copy.strength=.6;}
-            }
-          }
-          if(skill.rage)boss.rageUntil=this.time+skill.rage;
+          this.resolveBossSkill(boss,cast,stats);
+          if(this.phase!=="playing"||boss.maraPuzzle)return true;
         }
         if(cast.resolved&&cast.skill.leap){
           const {shape,skill}=cast,t=clamp((this.time-cast.impact)/(cast.end-cast.impact),0,1);
@@ -398,7 +637,8 @@
         }
         if(this.time<cast.end)return true;
         boss.cast=null;
-        boss.skillIndex=(boss.skillIndex+1)%boss.skills.length;
+        boss.skillIndex=boss.retryPuzzle?1:(boss.skillIndex+1)%boss.skills.length;
+        boss.retryPuzzle=false;
         boss.nextCast=cast.end+boss.skills[boss.skillIndex].wait;
       }
       if(this.time>=boss.nextCast){
@@ -410,6 +650,8 @@
     bossTimer(){
       const boss=this.boss;
       if(!boss?.skills||boss.hp<=0||this.phase==="won"||this.phase==="lost")return null;
+      if(boss.maraPuzzle)return {skill:bossSkills.mara[1],phase:"choice",remaining:Math.max(0,boss.maraPuzzle.until-this.time),total:6};
+      if(boss.drain)return {skill:bossSkills.zombieking[0],phase:"channel",remaining:Math.max(0,boss.drain.until-this.time),total:3.1};
       const cast=boss.cast;
       if(cast)return {skill:cast.skill, phase:cast.resolved?"impact":"warning",
         remaining:Math.max(0,cast.impact-this.time), total:cast.skill.windup};
@@ -425,7 +667,7 @@
     }
     resetDamageMeter(){this.damageMeter={startedAt:this.time,totals:{}};}
     hit(e,baseDamage,arrow=false,source=null){
-      if(e.hp<=0||baseDamage<=0)return;
+      if(e.hp<=0||baseDamage<=0||e.maraPuzzle)return;
       const critical=this.random()<this.criticalChance(arrow);
       const damage=Math.max(1,Math.round(baseDamage*(critical?balance().player.critical.multiplier:1)));
       if(source)this.damageMeter.totals[source]=(this.damageMeter.totals[source]||0)+damage;
@@ -439,17 +681,15 @@
       this.hurt(e,damage);
     }
     hurt(e,damage){
-      if(e.hp<=0)return;
+      if(e.hp<=0||e.maraPuzzle)return;
       e.hp-=damage;e.hit=.14;
       if(e.hp>0)return;
       this.enemyShots=this.enemyShots.filter(shot=>shot.owner!==e);
       this.fx("burst",e.x,e.y,creatures[e.type].color,.40,1.2);
-      if(e.copyUntil)return;
       this.kills++;
       const boss=e.type===mapOf(this.area).mob.spawn.boss;
       if(!this.bossOnly)this.dropLoot(e,boss);
       if(boss){
-        if(e.type==="mara")for(const enemy of this.enemies)if(enemy.copyUntil)enemy.hp=0;
         this.phase="won";this.events.push("end");
       }
     }
@@ -506,6 +746,7 @@
     }
     animateCast(kind,target,delay=0){
       const p=this.player, previous=p.cast;
+      if(mirrorAttacks[this.classId]?.[kind])this.lastEcho={id:kind,x:p.x,y:p.y};
       if(kind==="hunter_arrow" && previous && this.time<previous.start+previous.duration)return;
       this.spellEffect(kind,"cast",p,{delay});
       // A simultaneous basic shot must leave the rarer elemental gesture visible.
@@ -583,7 +824,7 @@
       p.inv=Math.max(0,p.inv-dt);p.dash=Math.max(0,p.dash-dt);p.dashTime=Math.max(0,p.dashTime-dt);
       const len=Math.hypot(input.x,input.y);p.move=len>.02||p.dashTime>0;
       if(len>.02 && p.dashTime===0){p.dx=input.x/len;p.dy=input.y/len;p.angle=Math.atan2(p.dx,-p.dy);}
-      if(p.move){const speed=p.dashTime>0?balance().player.movement.dash_speed:p.speed;this.nav.move(p,p.dx*speed*dt,p.dy*speed*dt);}
+      if(p.move){const speed=p.dashTime>0?balance().player.movement.dash_speed:p.speed;this.movePlayer(p.dx*speed*dt,p.dy*speed*dt);}
       if(this.dungeon){this.updateDungeon(dt);if(this.phase!=="playing")return;}
       this.routeClock-=dt;
       if(this.routeClock<=0){this.nav.route(this.nav.cell(p.x,p.y));this.routeClock=.10;}
@@ -608,15 +849,14 @@
       }
       const nearby=[];
       for(const e of this.enemies){
-        if(e.copyUntil&&this.time>=e.copyUntil)e.hp=0;
         if(e.hp<=0)continue;
         if(e.hunterDots){for(const dot of e.hunterDots){dot.left-=dt;dot.clock-=dt;while(dot.clock<=0&&dot.left>0&&e.hp>0){dot.clock+=1;this.hit(e,dot.damage,false,dot.kind);}}e.hunterDots=e.hunterDots.filter(dot=>dot.left>0);if(e.hp<=0)continue;}
         const stats=mobOf(this.area,e.type),dist=Math.hypot(e.x-p.x,e.y-p.y);
-        if(dist<balance().player.enemy_detection_range)nearby.push({e,dist});
+        if(!e.maraPuzzle&&dist<balance().player.enemy_detection_range)nearby.push({e,dist});
         e.hit=Math.max(0,e.hit-dt);
         if(e===this.boss){
           e.moving=false;
-          const casting=this.updateBoss(e,stats);
+          const casting=this.updateBoss(e,stats,dt);
           if(this.phase!=="playing")return;
           if(casting)continue;
         }
@@ -629,12 +869,24 @@
             if(visible){const dx=(p.x-e.x)/dist,dy=(p.y-e.y)/dist;e.shotClock=rangedAttack.interval;e.attackStart=this.time;e.angle=Math.atan2(dx,-dy);this.enemyShots.push({owner:e,kind:rangedAttack.kind,x:e.x,y:e.y,dx,dy,speed:rangedAttack.speed,life:4,start:this.time,damage:stats.base_dmg*(e.strength||1)*balance().player.enemy_damage_multiplier});}
           }
         }
-        const target=this.nav.toward(e,p),dx=target.x-e.x,dy=target.y-e.y,dl=Math.hypot(dx,dy)||1;
+        let target=this.nav.toward(e,p);
+        const gates=this.boss?.gates;
+        if(gates?.length){
+          const gate=gates.find(g=>{
+            const cross=g.horizontal?"y":"x",axis=g.horizontal?"x":"y";
+            return (e[cross]-g[cross])*(p[cross]-g[cross])<0&&Math.abs(e[axis]-g[axis])<g.half+.25&&Math.abs(e[cross]-g[cross])<1.9;
+          });
+          if(gate){
+            const axis=gate.horizontal?"x":"y";
+            target={x:e.x,y:e.y,[axis]:gate[axis]+Math.sign(e[axis]-gate[axis]||1)*(gate.half+.7)};
+          }
+        }
+        const dx=target.x-e.x,dy=target.y-e.y,dl=Math.hypot(dx,dy)||1;
         e.slow=Math.max(0,(e.slow||0)-dt);
-        const speed=stats.speed*waveAt(this.area,this.combatTime()).speed*(e.rageUntil>this.time?2.45:1)*(e.slow>0?balance().player.boss_abilities.slow_speed_modifier:1)*(p.hunter_protectionUntil>this.time?balance().player.skills.hunter.protection_speed_modifier:1);
+        const speed=stats.speed*waveAt(this.area,this.combatTime()).speed*(e.slow>0?balance().player.boss_abilities.slow_speed_modifier:1)*(p.hunter_protectionUntil>this.time?balance().player.skills.hunter.protection_speed_modifier:1);
         if(dist>(rangedAttack?6:.33)&&(!rangedAttack||this.time-(e.attackStart??-Infinity)>=rangedAttack.cast)){
           const {x,y}=e;
-          this.nav.move(e,dx/dl*speed*dt,dy/dl*speed*dt,.085);
+          this.nav.move(e,dx/dl*speed*dt,dy/dl*speed*dt,.085,gates?.length?(x,y)=>this.gateAllows(gates,x,y):undefined);
           if(e===this.boss)e.moving=x!==e.x||y!==e.y;
           e.angle=Math.atan2(dx,-dy);
         }

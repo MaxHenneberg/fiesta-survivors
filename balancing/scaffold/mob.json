@@ -118,7 +118,7 @@
   "torturerking": {
     "name": "Folterkönig",
     "portrait": "Torturer",
-    "base_hp": 1800,
+    "base_hp": 4400,
     "base_dmg": 37,
     "speed": 1.7,
     "xp": 0

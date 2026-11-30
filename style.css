@@ -33,10 +33,10 @@ body:not([data-mode=title]) .brand{display:none}body:not([data-mode=title]) head
 #bossSprite,#bossMirror{position:absolute;left:45.19%;top:56.9%;width:9.38%;height:32.76%;border-radius:50%;object-fit:contain}
 #bossMirror{background:#282133}
 @media(max-width:1000px){:root{--boss-top:120px}}
-#bossTimer{--timer-color:#d6bd82;position:absolute;top:calc(var(--boss-top) + var(--boss-width) * 116 / 405 + 4px);left:50%;transform:translateX(-50%);width:min(270px,75vw);height:45px;padding:5px 10px 6px;display:grid;grid-template-columns:1fr auto;grid-template-rows:17px 14px;column-gap:8px;isolation:isolate;overflow:hidden;background:#142323f2;border:1px solid var(--timer-color);box-shadow:0 2px 8px #000a;border-radius:4px;color:#fff4d8}
-#bossTimer[data-phase=warning],#bossTimer[data-phase=impact]{--timer-color:#ffad7d;background:#3c1915f7}
-.boss-timer-track{position:absolute;inset:auto 0 0;height:3px;background:var(--timer-color);transform:scaleX(var(--boss-timer-progress,1));transform-origin:left}
-#bossTimer[data-phase=impact] .boss-timer-track{transform:none}
+#bossTimer{--timer-color:#d6bd82;position:absolute;top:calc(var(--boss-top) + var(--boss-width) * 116 / 405 + 4px);left:50%;transform:translateX(-50%);width:min(270px,75vw);height:45px;padding:5px 10px 6px;display:grid;grid-template-columns:1fr auto;grid-template-rows:17px 14px;column-gap:8px;isolation:isolate;overflow:hidden;background:var(--fiesta-boss-cast-panel, linear-gradient(#223a38,#142323)) center/100% 100% no-repeat;color:#fff4d8;text-shadow:0 1px 3px #000,0 1px 3px #000}
+#bossTimer:is([data-phase=warning],[data-phase=choice],[data-phase=channel],[data-phase=impact]){--timer-color:#ffad7d}
+.boss-timer-track{z-index:-1;position:absolute;inset:auto 6% 3px;height:7px;background:var(--fiesta-boss-cast-fill, linear-gradient(var(--timer-color),var(--timer-color))) left center/100% 100% no-repeat;clip-path:inset(0 calc((1 - var(--boss-timer-progress,1)) * 100%) 0 0)}
+#bossTimer[data-phase=impact] .boss-timer-track{clip-path:none}
 #bossAbilityName{font-size:13px;line-height:17px}
 #bossAbilityTime{font-size:13px;line-height:17px;font-weight:700;font-variant-numeric:tabular-nums}
 #bossAbilityHint{grid-column:1/-1;color:#ffe4c5;font-size:11px;line-height:14px}

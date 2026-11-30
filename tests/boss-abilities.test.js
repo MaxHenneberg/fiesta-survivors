@@ -21,11 +21,11 @@ function advanceTo(run,time,input){
 const encounters=[
   ['roumen','mage','kingslime','slimeLeap','slimeWave'],
   ['bay','mage','mara','maraSlash','maraMirror'],
-  ['moon','mage','zombieking','zombieDrain','zombieWave'],
-  ['goblin','mage','goblinking','goblinQuake','goblinRage'],
-  ['scaffold','mage','torturerking','torturerBlow','torturerSweep'],
-  ['specialization','mage','mirror','fire','aura'],
-  ['specialization','hunter','mirror','hunter_power','hunter_multi']
+  ['moon','mage','zombieking','zombieDrain','zombieLights'],
+  ['goblin','mage','goblinking','goblinQuake','goblinBanner'],
+  ['scaffold','mage','torturerking','torturerChain','torturerBlow'],
+  ['specialization','mage','mirror','mirrorEcho','mirrorEcho'],
+  ['specialization','hunter','mirror','mirrorEcho','mirrorEcho']
 ];
 
 for(const [area,cls,type,first,second] of encounters){
@@ -52,8 +52,9 @@ for(const [area,cls,type,first,second] of encounters){
     assert.equal(run.bossTimer().remaining,remaining);
     run.pause();
     advanceTo(run,cast.impact+.35);
-    assert.equal(run.bossTimer().phase,'impact');
-    assert(player.hp<10000,'standing in the indicated region takes damage');
+    assert.equal(run.bossTimer().phase,type==='zombieking'?'channel':'impact');
+    if(first!=='torturerChain')assert(player.hp<10000,'standing on the hit area or keeping the tether takes damage');
+    if(type==='zombieking')Object.assign(player,{x:20,y:12});
     advanceTo(run,cast.end+.01);
     assert.equal(run.bossTimer().phase,'next');
     assert.equal(run.bossTimer().skill.id,second);
@@ -89,24 +90,146 @@ test('moving out of the locked leap lane succeeds and the leap hits only as the 
   assert(boss.x>7.5);
 });
 
-test('Mara only summons during her advertised ability; copies are temporary and grant no victory or loot',()=>{
-  const run=setup('bay');
+function windup(run,id){
+  const boss=run.boss;
+  boss.skillIndex=boss.skills.findIndex(skill=>skill.id===id);
+  boss.nextCast=run.time;
+  boss.cast=null;
+  run.tick(.002);
+  assert.equal(boss.cast.skill.id,id);
+  return boss.cast;
+}
+
+for(const outcome of ['correct','wrong','timeout']){
+  test('Mara offers four reachable routes with an isolated '+outcome+' choice',()=>{
+    const run=setup('bay');
+    run.tick(.02);
+    const boss=run.boss;
+    const cast=windup(run,'maraMirror');
+    advanceTo(run,cast.impact+.002);
+    const puzzle=boss.maraPuzzle;
+    assert.equal(run.enemies.length,1);
+    assert.equal(puzzle.copies.length,4);
+    assert.equal(new Set(puzzle.copies.map(copy=>copy.color)).size,4);
+    assert.equal(new Set(puzzle.copies.map(copy=>copy.symbol)).size,4);
+    assert.equal(run.bossTimer().phase,'choice');
+    assert(!puzzle.copies.some(copy=>run.bossTimer().skill.hint.includes(copy.name)));
+    const hp=run.player.hp,bossHp=boss.hp;
+    run.hurt(boss,boss.hp);
+    assert.equal(boss.hp,bossHp);
+    const {dx,dy}=puzzle.directions[0];
+    run.movePlayer((dx-dy)*3,(dy+dx)*3);
+    const px=run.player.x-puzzle.center.x,py=run.player.y-puzzle.center.y;
+    assert(Math.min(Math.abs(px*dx+py*dy),Math.abs(px*dy-py*dx))<=puzzle.directions[0].width+.01,
+      'diagonal motion slides along the boundary without entering a blocked corner');
+    Object.assign(run.player,puzzle.center,{inv:99});
+    if(outcome==='timeout')advanceTo(run,puzzle.until+.01);
+    else {
+      const index=outcome==='correct'?puzzle.correct:(puzzle.correct+1)%4;
+      const copy=puzzle.copies[index];
+      advanceTo(run,run.time+1,{x:copy.x-puzzle.center.x,y:copy.y-puzzle.center.y});
+    }
+    assert.equal(boss.maraPuzzle,null);
+    assert.equal(run.kills,0);
+    assert.equal(run.gems.length,0);
+    if(outcome==='correct')assert.equal(run.player.hp,hp);
+    else assert(run.player.hp<hp,'choice penalty bypasses temporary invulnerability');
+    assert.equal(boss.stunnedUntil>run.time,outcome==='correct');
+  });
+}
+
+test('the mirror remembers the ability and position at the player cast',()=>{
+  const run=setup('specialization');
   run.tick(.02);
   const boss=run.boss;
   Object.assign(boss,{x:0,y:0});
-  Object.assign(run.player,{x:6,y:0,hp:10000,maxHP:10000});
-  advanceTo(run,boss.nextCast+.001,{x:1,y:0});
-  advanceTo(run,boss.cast.end+.01,{x:1,y:0});
-  advanceTo(run,boss.nextCast+.001);
-  assert.equal(boss.cast.skill.id,'maraMirror');
-  assert.equal(run.enemies.length,1);
-  advanceTo(run,boss.cast.impact+.001);
-  const copies=run.enemies.filter(enemy=>enemy.copyUntil);
-  assert.equal(copies.length,2);
-  run.hurt(copies[0],copies[0].hp);
-  assert.equal(run.kills,0);
-  assert.equal(run.phase,'playing');
-  assert.equal(run.gems.length,0);
-  advanceTo(run,copies[1].copyUntil+.01);
-  assert.equal(copies[1].hp,0);
+  Object.assign(run.player,{x:4,y:0});
+  run.animateCast('lightning',boss);
+  Object.assign(run.player,{x:4,y:6});
+  run.time=boss.nextCast-.001;
+  run.tick(.002);
+  assert.equal(boss.cast.skill.id,'lightning');
+  assert.equal(boss.cast.shape.x,4);
+  assert.equal(boss.cast.shape.y,0);
+  run.animateCast('fire',boss);
+  assert.equal(boss.cast.skill.id,'lightning');
+  advanceTo(run,boss.cast.impact+.02);
+  assert.equal(run.player.hp,run.player.maxHP);
+});
+
+test('zombie lights are interceptable and strengthen the next interruptible drain',()=>{
+  const run=setup('moon');
+  run.tick(.02);
+  const boss=run.boss;
+  Object.assign(boss,{x:0,y:0});
+  Object.assign(run.player,{x:4,y:0,hp:10000,maxHP:10000});
+  let cast=windup(run,'zombieLights');
+  advanceTo(run,cast.impact+.002);
+  assert.equal(boss.lights.length,2);
+  Object.assign(run.player,boss.lights[0]);
+  run.tick(.01);
+  assert.equal(boss.lights.length,1);
+  Object.assign(boss.lights[0],{x:boss.x+.3,y:boss.y});
+  run.tick(.01);
+  assert.equal(boss.drainPower,1);
+  Object.assign(run.player,{x:boss.x+4,y:boss.y,inv:0});
+  boss.hp-=100;
+  const hp=boss.hp,pHp=run.player.hp;
+  cast=windup(run,'zombieDrain');
+  advanceTo(run,cast.impact+.35);
+  assert(boss.hp>hp&&run.player.hp<pHp);
+  assert.equal(boss.drain.power,1);
+  Object.assign(run.player,{x:boss.x+12,y:boss.y});
+  run.tick(.01);
+  assert.equal(boss.drain,null);
+});
+
+test('only an unbroken standarte echoes the native Goblin quake',()=>{
+  const run=setup('goblin');
+  run.tick(.02);
+  const boss=run.boss;
+  Object.assign(boss,{x:0,y:0});
+  Object.assign(run.player,{x:4,y:0,hp:9999,maxHP:9999});
+  for(const destroy of [true,false]){
+    let cast=windup(run,'goblinBanner');
+    advanceTo(run,cast.impact+.002);
+    assert(boss.banner);
+    const banner=boss.banner;
+    if(destroy){Object.assign(run.player,banner);run.tick(.01);}
+    assert.equal(Boolean(boss.banner),!destroy);
+    Object.assign(run.player,{x:boss.x+6,y:boss.y});
+    cast=windup(run,'goblinQuake');
+    advanceTo(run,cast.impact+.002);
+    assert.equal(Boolean(boss.echoImpact),!destroy);
+    if(boss.echoImpact){
+      assert.equal(boss.echoImpact.shape.x,banner.x);
+      advanceTo(run,boss.echoImpact.at+.002);
+      assert.equal(boss.banner,null);
+      assert.equal(boss.echoImpact,null);
+    }
+  }
+});
+
+test('the Folterkönig gates block walking and luring his blow into a bolt breaks a gate',()=>{
+  const run=setup('scaffold');
+  run.tick(.02);
+  const boss=run.boss;
+  Object.assign(boss,{x:0,y:0});
+  Object.assign(run.player,{x:4,y:0,hp:10000,maxHP:10000});
+  let cast=windup(run,'torturerChain');
+  assert.equal(boss.gates.length,2);
+  const gate=boss.gates[0];
+  Object.assign(run.player,{x:gate.x-1,y:gate.y});
+  run.movePlayer(2,0);
+  assert(run.player.x<gate.x);
+  Object.assign(run.player,{x:gate.x-1,y:gate.y+gate.half+.5});
+  run.movePlayer(2,0);
+  assert(run.player.x>gate.x);
+  Object.assign(boss,{x:gate.x-3,y:gate.y});
+  Object.assign(run.player,{x:gate.x+2,y:gate.y});
+  cast=windup(run,'torturerBlow');
+  Object.assign(run.player,{y:gate.y+3});
+  advanceTo(run,cast.impact+.002);
+  assert.equal(boss.gates.length,1);
+  assert(boss.stunnedUntil>run.time);
 });

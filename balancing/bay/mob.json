@@ -26,7 +26,7 @@
   "mara": {
     "name": "Mara",
     "portrait": "Mara",
-    "base_hp": 1900,
+    "base_hp": 2400,
     "base_dmg": 45,
     "speed": 1.8,
     "xp": 0

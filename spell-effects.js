@@ -180,7 +180,7 @@
         }else{
           const cast=f.stage==="cast",p=cast?run.player:f;
           const scale=f.radius?f.radius/135:.043;
-          this.clip(f.kind,f.stage,p.x,p.y,cast||f.kind==="aura"||f.kind==="hunter_multi"?0:.6,cast?run.player.angle:0,age,scale);
+          this.clip(f.kind,f.stage,p.x,p.y,f.ground||f.kind==="aura"||f.kind==="hunter_multi"?.1:.6,f.angle??0,age,scale);
         }
       }
       if(ground&&run.dungeon && this.clips.fog){
@@ -215,6 +215,12 @@
         const dx=s.target.x-x,dy=s.target.y-y;
         const angle=hunter?Math.atan2(dx,-dy)-r.cam.angle:Math.atan2(-dx,dy);
         this.clip(s.kind,"flight",x,y,z,angle,age,.043,hunter?-100:100);
+      }
+      if(!ground&&run.boss?.drain){
+        const {boss,player}=run;
+        const age=run.time-(boss.drain.until-3.1),angle=Math.atan2(player.x-boss.x,boss.y-player.y);
+        this.clip("zombieDrain","flight",boss.x,boss.y,.7,angle,age,.026);
+        this.clip("zombieDrainTarget","flight",player.x,player.y,.7,angle,age,.022);
       }
       if(!ground)for(const shot of run.enemyShots||[]){
         // Native effects use the same 50-units-per-game-unit scale as terrain.

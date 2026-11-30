@@ -8,6 +8,13 @@ import export_fiesta as game
 N = game.N
 FPS = 18
 FILES = {
+    "slimeWave": (None, None, "SD_KingSlimeSkill04_W_g"),
+    "maraSlash": (None, None, "Mara_Attackskill_Complate_g"),
+    "zombieDrain": (None, "DrainMind", None),
+    "zombieDrainTarget": (None, "DrainMindTarget", None),
+    "goblinQuake": (None, None, "GobleKing_AtkSkill1"),
+    "torturerChain": (None, None, "S_FetterChain_hit"),
+    "torturerBlow": (None, None, "Robo_Attackskill"),
     "enemy_goblinmage": (None, "GoblinMage_Attack1Sho", None),
     "enemy_karatempler": (None, "KaraTempler_Attack1Sho", None),
     "hunter_arrow": (None, "Arrow", None),

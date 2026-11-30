@@ -5,6 +5,7 @@ const media=["ressound/Field_BRIGHT02.mp3","ressound/PK_Horror01.mp3","ressound/
 async function verifyBossCasts(page,dir,type,cls,layout=false){
   const timer=page.locator('#bossTimer');
   await timer.waitFor({state:'visible'});
+  assert.match(await timer.evaluate(node=>getComputedStyle(node).backgroundImage),/^url\("data:image\/png/);
   await page.evaluate(()=>{
     const r=window.__testRun;
     r.enemies=[r.boss];r.shots=[];r.enemyShots=[];r.player.inv=99;
@@ -31,6 +32,10 @@ async function verifyBossCasts(page,dir,type,cls,layout=false){
   }
   try{
     for(let n=0;n<2;n++){
+      if(n&&type==='mirror')await page.evaluate(cls=>{
+        const r=window.__testRun;
+        r.animateCast(cls==='mage'?'lightning':'hunter_multi',r.boss);
+      },cls);
       await stepTo('next');
       await page.waitForFunction(()=>document.querySelector('#bossTimer').dataset.phase==='warning'&&window.__testBossFrames.length);
       const ability=await timer.getAttribute('data-ability');
@@ -51,8 +56,21 @@ async function verifyBossCasts(page,dir,type,cls,layout=false){
         await page.setViewportSize(original);
       }
       await stepTo('impact');
-      await page.waitForFunction(()=>document.querySelector('#bossAbilityTime').textContent==='Jetzt');
-      await stepTo('end');
+      await page.waitForFunction(()=>['impact','choice','channel'].includes(document.querySelector('#bossTimer').dataset.phase));
+      await page.evaluate(()=>{
+        const r=window.__testRun,b=r.boss,puzzle=b.maraPuzzle;
+        if(puzzle){
+          if(puzzle.copies.length!==4)throw Error('Mara needs four world objects');
+          const clue=puzzle.copies[puzzle.correct];
+          const timer=document.getElementById('bossTimer');
+          if(timer.textContent.includes(clue.name)||timer.textContent.includes(clue.symbol))throw Error('Mara clue leaked into HUD');
+          Object.assign(r.player,clue);
+          Object.getPrototypeOf(r).tick.call(r,.02);
+          if(b.maraPuzzle)throw Error('Correct Mara reflection did not clear the arena');
+        }
+        if(b.drain)r.player.x=b.x+12;
+      });
+      if(await page.evaluate(()=>Boolean(window.__testRun.boss.cast)))await stepTo('end');
       await page.waitForFunction(()=>document.querySelector('#bossTimer').dataset.phase==='next');
       await page.evaluate(()=>{window.__testBossFrames=[];});
     }

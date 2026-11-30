@@ -51,11 +51,11 @@ ACTORS = {
     "mara": ("Mara", "Mara_run_Bip01_Run.kf", "Mara_idle_Bip01_Stand.kf"),
 }
 BOSS_ATTACKS = {
-    "kingslime": {"slimeLeap": "KingSlime_Base_AttackSkill1.kf", "slimeWave": "KingSlime_Base_SD_KingSlimeSkill03_W.kf"},
+    "kingslime": {"slimeLeap": "KingSlime_Base_AttackSkill1.kf", "slimeWave": "KingSlime_Base_SD_KingSlimeSkill04_W.kf"},
     "mara": {"maraSlash": "Mara_Bip01_AttackSkill1.kf", "maraMirror": "Mara_Bip01_Attack2.kf"},
-    "zombie": {"zombieDrain": "Zombie_Attack_Bip01_AttackSkill.kf", "zombieWave": "Zombie_Bip01_A_skill01_wide.kf"},
-    "goblinking": {"goblinQuake": "GobleKing_Bip01_AttackSkill1.kf", "goblinRage": "GobleKing_Bip01_BuffSkill1.kf"},
-    "torturer": {"torturerBlow": "Torturer_Bip01_AttackSkill.kf", "torturerSweep": "Torturer_Bip01_Attack.kf"},
+    "zombie": {"zombieDrain": "Zombie_Attack_Bip01_AttackSkill.kf", "zombieLights": "Zombie_Bip01_A_skill01_wide.kf"},
+    "goblinking": {"goblinQuake": "GobleKing_Bip01_AttackSkill1.kf", "goblinBanner": "GobleKing_Bip01_BuffSkill1.kf"},
+    "torturer": {"torturerBlow": "Torturer_Bip01_AttackSkill.kf", "torturerChain": "Torturer_Bip01_Attack.kf"},
 }
 textures, sources, selection_animations = {}, set(), {}
 SPELLS = {"bolt":"MagicMissile", "fire":"FireBolt", "ice":"IceBolt",
@@ -543,6 +543,33 @@ def drop_models():
     return {"experience": [mesh(vertices, normals@transform[:3,:3], uv, indices, texture(source(crystal)))]}
 
 
+def boss_props():
+    result = {}
+    for key, filename in {'banner': 'NewObj/Flag_red_01.nif', 'grave': 'EldCem01/tombstone_a.nif'}.items():
+        path = CLIENT / 'resmap/nifs' / filename
+        data = read(path)
+        root = data.roots[0]
+        pieces = []
+        for g in data.blocks:
+            if not valid_geom(g) or not source(g) or g.flags & 1:
+                continue
+            vertices, normals, uv, indices = raw_geometry(g)
+            transform = np.array(g.get_transform(root).as_list())
+            src = source(g)
+            if src.pixel_data:
+                material = texture(src)
+            else:
+                filename = src.file_name.decode('latin1').replace('\\', '/').split('/')[-1]
+                match = next(p for p in path.parent.iterdir() if p.name.lower() == filename.lower())
+                material = local_dds(match, path.parent.name.lower())
+            pieces.append(((vertices @ transform)[:, :3], normals @ transform[:3, :3], uv, indices, material))
+        vertices = np.concatenate([piece[0] for piece in pieces])
+        lo, hi = vertices.min(axis=0), vertices.max(axis=0)
+        center = np.array([(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, lo[2]])
+        result[key] = [mesh((v-center)/(hi[2]-lo[2]), n, uv, i, art) for v,n,uv,i,art in pieces]
+    return result
+
+
 def pet_models():
     result = {}
     for key, name in (("honeying", "MiniHoneying"), ("puppet", "MiniPuppet")):
@@ -642,7 +669,7 @@ def game_art():
     dropEffect=native_effect('GrdItemEffect_Loop01','resitem/GroundItem')
     worldmap=worldmap_art()
     menu=menu_art()
-    return dict(actors=characters, spells=spells,bossAttacks=bossAttacks,enemyAttacks=enemyAttacks,hunterAttack=hunterAttack, selectionClips=dict(selection_animations), selectionSlots=selectionSlots, spellEffects=effects, weaponEffects=weaponEffects,hunterWeaponEffects=hunterWeaponEffects,weaponTextures=weaponTextures,hunterWeaponTextures=hunterWeaponTextures, forge=forge, character=character, worldmap=worldmap, menu=menu,room=room,backdrop=backdrop,drops=drops,pets=pets,armorTextures=armorTextures,hunterArmorTextures=hunterArmorTextures,armorIcons=armorIcons,dropIcons=dropIcons,skillIcons=skillIcons,dropEffect=dropEffect)
+    return dict(actors=characters, spells=spells,bossAttacks=bossAttacks,enemyAttacks=enemyAttacks,hunterAttack=hunterAttack, selectionClips=dict(selection_animations), selectionSlots=selectionSlots, spellEffects=effects, weaponEffects=weaponEffects,hunterWeaponEffects=hunterWeaponEffects,weaponTextures=weaponTextures,hunterWeaponTextures=hunterWeaponTextures, forge=forge, character=character, worldmap=worldmap, menu=menu,room=room,backdrop=backdrop,drops=drops,pets=pets,bossProps=boss_props(),armorTextures=armorTextures,hunterArmorTextures=hunterArmorTextures,armorIcons=armorIcons,dropIcons=dropIcons,skillIcons=skillIcons,dropEffect=dropEffect)
 
 
 def convert(manifest=None):
