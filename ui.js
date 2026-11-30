@@ -24,6 +24,22 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
   run.armorLevel=profile.equippedArmor;run.armorEquipment=profile.equippedArmorSlots;
   const character=mountCharacter(profile,storeGear,()=>{const gear=forge.classGear(profile,selectedClass),bonus=forge.weaponBonus(profile,selectedClass);run.armorLevel=gear.equippedArmor;run.armorEquipment=gear.equippedArmorSlots;run.player.defense=forge.armorDefense(profile,selectedClass);run.weaponId=selectedClass==='hunter'?gear.bow:profile.staff;run.weaponType=gear.bow==='crossbow'?'crossbow':'bow';if(run.phase!=="ready"){run.player.power+=bonus-(run.weaponBonus||0);run.weaponBonus=bonus;run.weaponLevel=gear.weapon;run.petSystem.start(run,profile.pet);}else if(selectedClass==='hunter')document.querySelector('.kit').textContent='Stufe 1 · '+forge.bows[gear.bow].name+' +'+gear.weapon;},FIESTA_ASSETS.character,FIESTA_ASSETS.forge.art.weapon,()=>({level:run.phase==='ready'?1:run.level,hp:run.phase==='ready'?FiestaBalance.character[1].hp*FiestaBalance.player.classes[selectedClass].hp_modifier:run.player.hp,maxHP:run.phase==='ready'?FiestaBalance.character[1].hp*FiestaBalance.player.classes[selectedClass].hp_modifier:run.player.maxHP,damage:run.phase==='ready'?FiestaBalance.player.classes[selectedClass].power+forge.weaponBonus(profile,selectedClass):selectedClass==='hunter'?run.hunterDamage():run.player.power}),()=>selectedClass,FIESTA_ASSETS);
   function bank(){if(settled||run.time<=0)return;settled=true;forge.collect(profile,run.materials);storeGear();}
+  $("resetProgress").onclick=()=>{$("resetConfirm").hidden=false;$("confirmProgressReset").focus();};
+  $("cancelProgressReset").onclick=()=>{$("resetConfirm").hidden=true;$("resetProgress").focus();};
+  $("confirmProgressReset").onclick=()=>{
+    try{localStorage.removeItem(profileKey);localStorage.removeItem("fiesta-survivors.best.v2");location.reload();}
+    catch(e){$("devStatus").textContent="Fortschritt konnte nicht zurückgesetzt werden: "+e.message;}
+  };
+  $("reloadBalance").onclick=async event=>{
+    const button=event.currentTarget,status=$("devStatus");button.disabled=true;status.textContent="Lese acht Balance-Dateien neu ein …";
+    try{
+      await window.FiestaBalanceReload();
+      run.reset();
+      sync();
+      status.textContent="Alle Balance-Dateien wurden geladen und angewendet.";
+    }catch(e){status.textContent="Balancing nicht geändert: "+e.message;console.error("Balancing-Neuladen",e);}
+    finally{button.disabled=false;}
+  };
   function loot(){return forge.names.filter(n=>run.materials[n]>0).map(n=>run.materials[n]+" "+n).join(" · ")||"Keine Steine gesammelt";}
   mountForge(FIESTA_ASSETS.forge,profile,storeGear,sound,()=>selectedClass,FIESTA_ASSETS.character?.bowIcon,FIESTA_ASSETS.dropIcons);
   const pressed=new Set();let direction={x:0,y:0},pointer=null,origin=null,last=0,lastPhase="",toastTime=0,muted=false,best=0,renderer;

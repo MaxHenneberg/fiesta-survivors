@@ -37,6 +37,15 @@
       <button class="secondary" id="forgeOpen" hidden>Kurzstab verstärken</button>
       <button class="secondary" id="characterOpen">Charakter &amp; Ausrüstung</button>
       <div id="record"></div><button class="text-button" id="reimport">Spieldaten neu einlesen</button>
+      <details id="devTools" class="dev-tools"><summary>Entwickleroptionen</summary>
+        <p>Lokaler Testzugriff. Der Fortschritt wird ohne importierte Spieldaten zurückgesetzt.</p>
+        <button class="secondary" id="reloadBalance">Balancing-Dateien neu laden</button>
+        <button class="secondary" id="resetProgress">Fortschritt zurücksetzen</button>
+        <div id="resetConfirm" hidden><p>Ausrüstung, Materialien, Freischaltungen und Rekord zurücksetzen? Importierte Spieldaten bleiben erhalten.</p>
+          <button class="secondary" id="confirmProgressReset">Ja, zurücksetzen</button><button class="secondary" id="cancelProgressReset">Abbrechen</button>
+        </div>
+        <span id="devStatus" role="status" aria-live="polite"></span>
+      </details>
     </div>
   </main>
   <footer id="title-foot" hidden><div class="key-guide"><span><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> Bewegen</span><span><kbd>LEER</kbd> Spurt</span></div>
