@@ -304,14 +304,16 @@
             const delay=i*.09;
             this.spellEffect(kind,"flight",from,{toX:e.x,toY:e.y,delay});
             this.spellEffect(kind,"impact",e,{delay:delay+.17});
-            this.hit(e,balance().player.skills.mage.lightning.base_damage+p.lightning*balance().player.skills.mage.lightning.rank_damage+this.weaponBonus,false,"lightning");struck.add(e);from=e;
+            this.hit(e,balance().player.skills.mage.lightning.base_damage+p.lightning*balance().player.skills.mage.lightning.rank_damage+this.weaponDamage()*balance().player.skills.mage.lightning.weapon_modifier,false,"lightning");struck.add(e);from=e;
             e=nearby.map(n=>n.e).filter(other=>!struck.has(other)&&other.hp>0&&Math.hypot(other.x-from.x,other.y-from.y)<balance().player.skills.mage.lightning.range)
               .sort((a,b)=>Math.hypot(a.x-from.x,a.y-from.y)-Math.hypot(b.x-from.x,b.y-from.y))[0];
           }
-        }else this.shots.push({x:p.x,y:p.y,oldX:p.x,oldY:p.y,target,life:1,start:this.time,kind,damage:balance().player.skills.mage[kind].base_damage+p[kind]*balance().player.skills.mage[kind].rank_damage+this.weaponBonus});
+        }else this.shots.push({x:p.x,y:p.y,oldX:p.x,oldY:p.y,target,life:1,start:this.time,kind,damage:balance().player.skills.mage[kind].base_damage+p[kind]*balance().player.skills.mage[kind].rank_damage+this.weaponDamage()*balance().player.skills.mage[kind].weapon_modifier});
       }
     }
+    weaponDamage(){return balance().player.weapon_power[this.classId==="hunter"?"shortbow":"shortstaff"]+this.weaponBonus;}
     hunterDamage(){const p=this.player;return p.power+(this.weaponType==="crossbow"?(p.hunter_crossbow*balance().player.skills.hunter.crossbow_rank):p.hunter_bow?balance().player.skills.hunter.bow_first+balance().player.skills.hunter.bow_rank*(p.hunter_bow-1):0);}
+    basicDamage(){const weapon=this.weaponDamage();return this.classId==="hunter"?this.hunterDamage()-weapon+weapon*balance().player.skills.hunter.basic_weapon_modifier:this.player.power-weapon+weapon*balance().player.skills.mage.power_weapon_modifier;}
     castHunter(dt,nearby){
       const p=this.player,skills=balance().player.skills.hunter;
       const targets=nearby.filter(n=>n.e.hp>0);
@@ -346,7 +348,7 @@
       const selected=next==="hunter_multi"?targets.filter(n=>Math.hypot(n.e.x-target.x,n.e.y-target.y)<config.range).slice(0,config.max_targets):targets.slice(0,1);
       for(const {e} of selected){
         this.shots.push({x:p.x,y:p.y,oldX:p.x,oldY:p.y,target:e,life:1.2,start:this.time+release,kind:next,
-          damage:this.hunterDamage()*config.multiplier+(p[next]-1)*skills.rank_damage});
+          damage:(this.hunterDamage()-this.weaponDamage())*config.multiplier+(p[next]-1)*skills.rank_damage+this.weaponDamage()*config.weapon_modifier});
       }
     }
     tick(dt,input={x:0,y:0}){
@@ -417,14 +419,14 @@
         const basic=this.classId==="hunter"?"hunter_arrow":"bolt";this.animateCast(basic,nearby[0].e);
         for(let i=0;i<p.bolts;i++){
           const target=nearby[i%nearby.length].e;
-          this.shots.push({x:p.x,y:p.y,oldX:p.x,oldY:p.y,target,kind:basic,start:this.time,life:.95,damage:(this.classId==="hunter"?this.hunterDamage():p.power)});
+          this.shots.push({x:p.x,y:p.y,oldX:p.x,oldY:p.y,target,kind:basic,start:this.time,life:.95,damage:this.basicDamage()});
         }
       }
       this.pulseClock-=dt;
       if(p.aura&&this.pulseClock<=0){
         this.animateCast("aura");
         const radius=balance().player.skills.mage.aura.radius+balance().player.skills.mage.aura.radius_rank*p.aura;this.spellEffect("aura","impact",p,{radius});
-        for(const {e,dist} of nearby)if(dist<radius)this.hit(e,balance().player.skills.mage.aura.base_damage+balance().player.skills.mage.aura.rank_damage*p.aura+this.weaponBonus,false,"aura");
+        for(const {e,dist} of nearby)if(dist<radius)this.hit(e,balance().player.skills.mage.aura.base_damage+balance().player.skills.mage.aura.rank_damage*p.aura+this.weaponDamage()*balance().player.skills.mage.aura.weapon_modifier,false,"aura");
         this.pulseClock=balance().player.skills.mage.aura.cooldown;
       }
       for(const s of this.shots){
@@ -435,7 +437,7 @@
         if(s.kind==="hunter_multi"||dl<step+balance().player.projectile_collision_radius){
           this.hit(s.target,s.damage,s.kind?.startsWith("hunter_"),s.kind);s.life=0;
           if(s.kind!=="hunter_multi")this.spellEffect(s.kind,"impact",s.target);
-          if((s.kind==="hunter_poison"||s.kind==="hunter_bone")&&s.target.hp>0){s.target.hunterDots ||= [];s.target.hunterDots=s.target.hunterDots.filter(dot=>dot.kind!==s.kind);s.target.hunterDots.push({kind:s.kind,left:balance().player.skills.hunter.dot_duration,clock:1,damage:balance().player.skills.hunter[s.kind.slice(7)].dot_damage});}
+          if((s.kind==="hunter_poison"||s.kind==="hunter_bone")&&s.target.hp>0){s.target.hunterDots ||= [];s.target.hunterDots=s.target.hunterDots.filter(dot=>dot.kind!==s.kind);s.target.hunterDots.push({kind:s.kind,left:balance().player.skills.hunter.dot_duration,clock:1,damage:balance().player.skills.hunter[s.kind.slice(7)].dot_damage+this.weaponDamage()*balance().player.skills.hunter[s.kind.slice(7)].weapon_modifier});}
           if(s.kind==="ice")s.target.slow=balance().player.skills.mage.ice.slow_duration+p.ice*balance().player.skills.mage.ice.slow_duration_rank;
           if(s.kind==="fire"){const radius=balance().player.skills.mage.fire.splash_radius+p.fire*balance().player.skills.mage.fire.splash_radius_rank;
             for(const e of this.enemies)if(e!==s.target&&Math.hypot(e.x-s.target.x,e.y-s.target.y)<radius)this.hit(e,s.damage*balance().player.skills.mage.fire.splash_damage,false,"fire");}

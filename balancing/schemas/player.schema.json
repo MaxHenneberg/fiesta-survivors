@@ -78,7 +78,8 @@
       "cooldown": {"type": "number", "exclusiveMinimum": 0, "description": "Zeit zwischen zwei Fertigkeitseinsätzen."},
       "base_damage": {"type": "number", "description": "Schaden auf Grundrang."},
       "rank_damage": {"type": "number", "description": "Zusätzlicher Schaden pro Fertigkeitsrang."},
-      "multiplier": {"type": "number", "description": "Schaden relativ zum Standard-Waffenschaden."},
+      "multiplier": {"type": "number", "description": "Multiplikator auf den waffenunabhängigen Grundschaden des Jägers."},
+      "weapon_modifier": {"type": "number", "minimum": 0, "description": "Anteil des Schadens der ausgerüsteten Waffe inklusive Verstärkung am direkten Fertigkeitsschaden."},
       "dot_damage": {"type": "number", "description": "Schaden je Zeiteinheit während eines Schadens-über-Zeit-Effekts."},
       "range": {"type": "number", "minimum": 0, "description": "Reichweite der Fertigkeitswirkung."},
       "max_targets": {"type": "integer", "minimum": 1, "description": "Maximale Zahl getroffener Gegner."},
@@ -92,11 +93,13 @@
     }, "additionalProperties": false},
     "skills": {"type": "object", "description": "Fertigkeitstuning nach Klasse.", "properties": {
       "mage": {"type": "object", "description": "Magierfertigkeiten.", "properties": {
+        "power_weapon_modifier": {"type": "number", "minimum": 0, "description": "Waffenschadensanteil des Magiegeschosses."},
         "power_increment": {"type": "number", "description": "Schadenszuwachs pro Rang des Magiegeschoss-Upgrades."},
         "fire": {"$ref": "#/$defs/skill", "description": "Feuerblitz."}, "ice": {"$ref": "#/$defs/skill", "description": "Eisblitz."},
         "lightning": {"$ref": "#/$defs/skill", "description": "Blitzschlag."}, "aura": {"$ref": "#/$defs/skill", "description": "Magieexplosion."}
-      }, "required": ["power_increment", "fire", "ice", "lightning", "aura"], "additionalProperties": false},
+      }, "required": ["power_weapon_modifier", "power_increment", "fire", "ice", "lightning", "aura"], "additionalProperties": false},
       "hunter": {"type": "object", "description": "Jägerfertigkeiten und gemeinsame Rangwerte.", "properties": {
+        "basic_weapon_modifier": {"type": "number", "minimum": 0, "description": "Waffenschadensanteil des Standardschusses."},
         "aimed": {"$ref": "#/$defs/skill", "description": "Gezielter Schuss: Extra-Schuss und Schaden relativ zum Standardschuss."},
         "power": {"$ref": "#/$defs/skill", "description": "Kraftschuss: Abklingzeit und Schadensmultiplikator."},
         "poison": {"$ref": "#/$defs/skill", "description": "Giftiger Schuss: Abklingzeit, Sofortschaden-Multiplikator und Giftschaden."},
@@ -116,7 +119,7 @@
         "dodge_increment": {"type": "number", "minimum": 0, "description": "Zusätzliche Ausweichchance pro Rang Ausweichen."},
         "dodge_max": {"type": "number", "minimum": 0, "maximum": 1, "description": "Obergrenze der Ausweichchance."},
         "protection_speed_modifier": {"type": "number", "minimum": 0, "description": "Geschwindigkeitsmultiplikator für Gegner unter Schutz der Natur."}
-      }, "required": ["aimed", "power", "poison", "bone", "multi", "aim", "cast_interval", "protection", "rank_damage", "dot_duration", "critical_chance", "critical_rank", "critical_max", "bow_first", "bow_rank", "crossbow_rank", "dodge_increment", "dodge_max", "protection_speed_modifier"], "additionalProperties": false}
+      }, "required": ["basic_weapon_modifier", "aimed", "power", "poison", "bone", "multi", "aim", "cast_interval", "protection", "rank_damage", "dot_duration", "critical_chance", "critical_rank", "critical_max", "bow_first", "bow_rank", "crossbow_rank", "dodge_increment", "dodge_max", "protection_speed_modifier"], "additionalProperties": false}
     }, "required": ["mage", "hunter"], "additionalProperties": false}
   }
 }
