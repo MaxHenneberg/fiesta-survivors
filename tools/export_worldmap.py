@@ -26,7 +26,7 @@ def worldmap_art():
         canvas.alpha_composite(image, position)
     pins = {}
     # Original worldmap.nif markers align with their names printed on the map.
-    for area, name in (('roumen', 'WM01Nor'), ('bay', 'WM04Nor')):
+    for area, name in (('roumen', 'WM01Nor'), ('bay', 'WM04Nor'), ('moon', 'WM08Nor')):
         (x, y), icon = sprite(name)
         pins[area] = {'x': x + icon.width / 2, 'y': y + icon.height / 2}
     return {'panel': png(canvas), 'close': png(sprite('ClsNor')[1]), 'pins': pins}

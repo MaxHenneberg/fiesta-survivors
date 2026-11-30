@@ -97,7 +97,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
       upgrade:["STUFE "+run.level,"Wähle eine Fähigkeit","Eine dieser Fähigkeiten begleitet dich durch den restlichen Kampf."],
       paused:[location,"Pause","Gesammelte Beute: "+loot()],
       lost:[location,"Gefallen","Du hast "+clock(run.time)+" überlebt und "+run.kills+" Gegner besiegt. Beute: "+loot()+"."],
-      won:[location,area==='specialization'?"Schatten bezwungen":area==='bay'?"Bucht verteidigt":area==='moon'?"Zombiekönig bezwungen":"Roumen ist gerettet",(bossDefinition().name+" ist gefallen. ")+run.kills+" besiegte Gegner in "+clock(run.time)+". Beute: "+loot()+"."+run.bossRewards.map(text=>" "+text).join("")]
+      won:[location,area==='specialization'?"Schatten bezwungen":area==='bay'?"Bucht verteidigt":area==='moon'?"Zombiekönig bezwungen":"Roumen ist gerettet",(bossDefinition().name+" ist gefallen. ")+run.kills+(run.kills===1?" besiegter Gegner in ":" besiegte Gegner in ")+clock(run.time)+". Beute: "+loot()+"."+run.bossRewards.map(text=>" "+text).join("")]
     }[phase];if(!info)return;
     [$("dialogEyebrow").textContent,$("dialogTitle").textContent,$("dialogBody").textContent]=info;
     if(phase==="upgrade"){
