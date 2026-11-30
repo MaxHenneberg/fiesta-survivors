@@ -481,6 +481,11 @@
   }
 };
  Object.assign(items,{
+  "1508":{"id": "1508", "classId": "mage", "tier": 2, "slot": "feet", "requiredLevel": 20, "name": "Entzückende Schuhe", "texture": "delightboots.dds", "icon": "1508", "iconFile": "ItemEqu000", "iconIndex": 61, "sourceName": "DelightBoots", "dropEligible": true},
+  "1509":{"id": "1509", "classId": "mage", "tier": 2, "slot": "head", "requiredLevel": 20, "name": "Entzückender Hut", "texture": null, "icon": "1509", "iconFile": "ItemEqu000", "iconIndex": 60, "sourceName": "DelightHat", "dropEligible": true},
+  "1510":{"id": "1510", "classId": "mage", "tier": 2, "slot": "legs", "requiredLevel": 20, "name": "Entzückende Hose", "texture": "delightpants.dds", "icon": "1510", "iconFile": "ItemEqu000", "iconIndex": 62, "sourceName": "DelightPants", "dropEligible": true},
+  "1511":{"id": "1511", "classId": "mage", "tier": 2, "slot": "body", "requiredLevel": 30, "name": "Entzückendes Hemd", "texture": "delightshirt.dds", "icon": "1511", "iconFile": "ItemEqu000", "iconIndex": 63, "sourceName": "DelightShirt", "dropEligible": true},
+
   "1007":{id:"1007",classId:"hunter",slot:"body",requiredLevel:20,name:"Lederverstärkte Rüstung",texture:"hardleatherarmor.dds",icon:"1007",iconFile:"ItemEqu000",iconIndex:23,sourceName:"HardLeatherArmor",dropEligible:true},
   "1507":{id:"1507",classId:"mage",slot:"body",requiredLevel:20,name:"Magierumhang",texture:"magicshirt.dds",icon:"1507",iconFile:"ItemEqu000",iconIndex:31,sourceName:"MagicShirt",dropEligible:true}
  });

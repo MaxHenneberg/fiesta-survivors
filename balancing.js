@@ -1,10 +1,10 @@
 (function(root){
-  const paths=['character','player','roumen/mob','roumen/loot','bay/mob','bay/loot','specialization/mob','specialization/loot'];
-  const assemble=items=>({character:items[0],player:items[1],maps:{roumen:{mob:items[2],loot:items[3]},bay:{mob:items[4],loot:items[5]},specialization:{mob:items[6],loot:items[7]}}});
+  const paths=['character','player','roumen/mob','roumen/loot','bay/mob','bay/loot','specialization/mob','specialization/loot','moon/mob','moon/loot'];
+  const assemble=items=>({character:items[0],player:items[1],maps:{roumen:{mob:items[2],loot:items[3]},bay:{mob:items[4],loot:items[5]},specialization:{mob:items[6],loot:items[7]},moon:{mob:items[8],loot:items[9]}}});
   function validate(balance){
     if(!balance.character||!balance.player||!balance.maps)throw Error('Balancing-Dateien sind unvollständig.');
     for(const [level,value] of Object.entries(balance.character))if(!Number.isFinite(value?.xp_needed)||value.xp_needed<=0||!Number.isFinite(value?.hp)||value.hp<=0)throw Error('Ungültiger Charakterwert auf Stufe '+level+'.');
-    for(const area of ['roumen','bay','specialization']){
+    for(const area of ['roumen','bay','specialization','moon']){
       const map=balance.maps[area];
       if(!map?.mob||!Array.isArray(map.mob.wave_scaling)||!map.loot)throw Error('Ungültige Balance-Dateien für '+area+'.');
       if(!map.mob.wave_scaling.length||map.mob.wave_scaling.some(w=>!Number.isFinite(w?.duration)||w.duration<=0))throw Error('Ungültige Wellendauer für '+area+'.');

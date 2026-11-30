@@ -7,7 +7,7 @@ from export_armor import armor_art, ITEMS
 
 def test_original_armor_icons_and_wearable_textures():
     icons = armor_art()
-    assert len(icons) == len(ITEMS) == 38
+    assert len(icons) == len(ITEMS) == 42
     assert set(icons) == {item[0] for item in ITEMS}
     for item_id, class_id, texture, _ in ITEMS:
         assert icons[item_id].startswith('data:image/png;base64,')

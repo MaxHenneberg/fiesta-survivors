@@ -20,7 +20,7 @@ test('balance reload fetches every JSON file and keeps the prior values if valid
     'balancing/character.json':JSON.parse(read('balancing/character.json')),
     'balancing/player.json':JSON.parse(read('balancing/player.json'))
   };
-  for(const area of ['roumen','bay','specialization'])for(const name of ['mob','loot'])files[`balancing/${area}/${name}.json`]=JSON.parse(read(`balancing/${area}/${name}.json`));
+  for(const area of ['roumen','bay','specialization','moon'])for(const name of ['mob','loot'])files[`balancing/${area}/${name}.json`]=JSON.parse(read(`balancing/${area}/${name}.json`));
   const requests=[];
   const context={window:{},fetch:async(url,options)=>{requests.push({url,options});return{ok:true,json:async()=>JSON.parse(JSON.stringify(files[url]))};}};
   vm.runInNewContext(read('balancing.js'),context);
@@ -28,7 +28,7 @@ test('balance reload fetches every JSON file and keeps the prior values if valid
   const previous=context.window.FiestaBalance;
   files['balancing/character.json']['1'].hp+=5;
   const next=await context.window.FiestaBalanceReload();
-  assert.equal(requests.length,16);
+  assert.equal(requests.length,Object.keys(files).length*2);
   assert.ok(requests.every(request=>request.options.cache==='no-cache'));
   assert.equal(next.character['1'].hp,previous.character['1'].hp+5);
   assert.notEqual(next,previous);

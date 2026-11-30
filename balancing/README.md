@@ -10,18 +10,20 @@ JSON unterstützt keine Kommentare. Deshalb stehen die verbindlichen Feldbeschre
 | --- | --- | --- |
 | `character.json` | [`schemas/character.schema.json`](schemas/character.schema.json) | Erfahrungsbedarf und Grund-HP je Stufe |
 | `player.json` | [`schemas/player.schema.json`](schemas/player.schema.json) | Klassen, Bewegung, Kampf, Fertigkeiten, Waffen, Rüstung und Verstärkung |
-| `roumen/mob.json`, `bay/mob.json`, `specialization/mob.json` | [`schemas/mob.schema.json`](schemas/mob.schema.json) | Gegner-Grundwerte, Wellen, Spawnregeln und XP-Multiplikator |
-| `roumen/loot.json`, `bay/loot.json`, `specialization/loot.json` | [`schemas/loot.schema.json`](schemas/loot.schema.json) | Item-Drops, Chancen, Kategorien und Dropgruppen |
+| `roumen/mob.json`, `bay/mob.json`, `specialization/mob.json`, `moon/mob.json` | [`schemas/mob.schema.json`](schemas/mob.schema.json) | Gegner-Grundwerte, Wellen, Spawnregeln und XP-Multiplikator |
+| `roumen/loot.json`, `bay/loot.json`, `specialization/loot.json`, `moon/loot.json` | [`schemas/loot.schema.json`](schemas/loot.schema.json) | Item-Drops, Chancen, Kategorien und Dropgruppen |
 
 Die Schemas dokumentieren auch optionale Werte und zulässige Einheiten. IDs bleiben die bestehenden internen Klassen-, Fertigkeits-, Gegner- und Item-IDs. Die bestehende Schreibweise `hp_modifer_end` und `dmg_modifer_end` wird aus Kompatibilitätsgründen beibehalten.
 
 * `character.json`: Für jede Charakterstufe sind `xp_needed` (Erfahrung bis zur nächsten Stufe) und `hp` hinterlegt. Die bisherigen Grund-Lebenspunkte bleiben auf allen Stufen 80; der Klassenfaktor des Jägers steht in `player.json`.
 * `player.json`: Klassen, Kampf, Fertigkeiten, Waffen, Rüstungsverteidigung und Verstärkung. Vorhandene interne Item- und Skill-IDs bleiben dabei unverändert.
-* `roumen/`, `bay/`, `specialization/`: Balancing für Roumen, die Bucht der Gier und das Schattenverlies.
+* `roumen/`, `bay/`, `specialization/`, `moon/`: Balancing für Roumen, die Bucht der Gier, das Schattenverlies und das Mondscheingrab.
 
 Jede `mob.json` führt die Gegner über ihre internen IDs mit `name` (Anzeigename), `portrait` (importierter MobPortrait-Dateiname ohne Endung oder `player` für das klassenspezifische Spiegelbild), `base_hp`, `base_dmg`, `speed` und `xp` auf. `spawn` definiert Boss, Spawnintervalle und Gegnerauswahl. Der Boss erscheint nach Ablauf der letzten Welle; sein Zeitpunkt ergibt sich aus den Wellendauern. `wave_scaling` ist zeitlich geordnet; `duration` ist die Länge in Sekunden. Die Felder `hp_modifer_end`, `dmg_modifer_end`, `loot_modifier_end` und `loot_progress_end` enthalten jeweils den Zielwert am Ende der Welle. Der Startwert der ersten Welle ist 1 für HP, Schaden und Beute sowie 0 für Loot-Fortschritt. Jede weitere Welle startet beim `*_end`-Wert ihrer Vorgängerin. Die Engine interpoliert zwischen Start und Ziel gleichmäßig über `duration`; dadurch bleiben Übergänge stetig, ohne doppelte Startfelder. `speed_modifier` gilt konstant über die jeweilige Welle. Die letzte Welle behält nach ihrer Dauer ihre Zielwerte bei. Boss-Grundwerte werden nicht durch Wellen verstärkt.
 
 In `loot.json` liegen Einträge für Waffen, Rüstung, Materialien, Haustiere und Erfahrungskristalle. `_groups.<name>.base_chance` bestimmt die Gesamtchance für einen Drop aus der Gruppe und wird mit dem Loot-Modifikator der aktuellen Welle multipliziert. Nach erfolgreichem Wurf wird ein verfügbares Item proportional zu seiner `base_chance` ausgewählt: Das Gewicht 1 ist Standard, 2 ist doppelt so wahrscheinlich wie 1. `boss_only` und `available_after` filtern die Auswahl; bereits besessene oder liegende Rüstung wird ausgeschlossen. Items ohne Gruppe verwenden `base_chance` weiterhin als direkte Wahrscheinlichkeit. `end_chance` und `roll_below` werden nicht mehr benötigt.
+
+Unabhängige Waffenwürfe beim Bosssieg verwenden die Chance jedes einzelnen Eintrags. `boss_weapon` kennzeichnet die seltene Zusatzwaffe. Materialdrops können ihr Item-Tier über `tier` angeben.
 
 Die bisherige Erfahrungskurve ist vollständig ausgeschrieben. Ab Stufe 20 endet der Stufenaufstieg. Zur Vermeidung versteckter Fallbackwerte müssen alle aufgeführten JSON-Dateien erreichbar und syntaktisch korrekt sein.
 

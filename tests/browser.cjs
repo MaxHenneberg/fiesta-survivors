@@ -1,7 +1,7 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
 const {spawn}=require("node:child_process"),{chromium}=require(process.env.PLAYWRIGHT_MODULE||"playwright");
 const app=path.resolve(__dirname,".."),client=process.env.FIESTA_CLIENT_DIR||"C:/Program Files (x86)/Glyph/Games/FiestaOnline/DE",port=Number(process.env.TEST_FIESTA_PORT||43775);
-const media=["ressound/Field_BRIGHT02.mp3",...["SFX_Click.wav","SFX_LearnSkill.wav","KDSUCCESS.wav","KDFAIL.wav"].map(n=>"ressound/Interface/"+n)];
+const media=["ressound/Field_BRIGHT02.mp3","ressound/PK_Horror01.mp3",...["SFX_Click.wav","SFX_LearnSkill.wav","KDSUCCESS.wav","KDFAIL.wav"].map(n=>"ressound/Interface/"+n)];
 (async()=>{
   const scratch=path.join(app,".build-tools");
   fs.mkdirSync(scratch,{recursive:true});
@@ -110,6 +110,8 @@ const media=["ressound/Field_BRIGHT02.mp3",...["SFX_Click.wav","SFX_LearnSkill.w
     await page.waitForTimeout(700);await page.screenshot({path:path.join(dir,"mage.jpg")});
     assert(await page.locator('#start').isDisabled());
     await require("./minimap-browser.cjs")(page);
+    await page.click('#selectMage');await page.click('#start');
+    assert(await page.locator('#moonSelect').isDisabled());await page.keyboard.press('Escape');
     await page.locator('#selectHunter').click();assert.equal(await page.locator('#className').innerText(),'Jäger');
     assert.equal(await page.locator('#selectHunter').getAttribute('aria-pressed'),'true');
     await page.locator("#selectMage").click();assert.equal(await page.locator('#className').innerText(),'Magier');await page.locator("#start").click();await page.locator('[data-area="roumen"]').click();await page.locator('#worldmapGo').click();
@@ -338,6 +340,19 @@ const media=["ressound/Field_BRIGHT02.mp3",...["SFX_Click.wav","SFX_LearnSkill.w
     await page.keyboard.press("Escape");assert.equal(await page.locator("#dialogTitle").innerText(),"Pause");
     await page.reload();await page.locator("#selectMage:visible").waitFor();console.log("Reload from IndexedDB passed");
     assert((await page.evaluate(()=>window.__testProfile.staffs)).includes('roumenstaff'),'new progress must survive reload');assert.equal(await page.evaluate(()=>localStorage.getItem('fiesta-survivors.muted')),'1');
+    await page.click('#selectMage');await page.click('#start');await page.click('#moonSelect');await page.click('#worldmapGo');
+    assert.equal(await page.locator('.mini span').innerText(),'MONDSCHEINGRAB');
+    const moon=await page.evaluate(()=>{
+      const r=window.__testRun;
+      const unlocked=window.__testProfile.shadowCleared;
+      const initial=r.enemies.map(e=>e.type);
+      r.time=FiestaBalance.maps.moon.mob.wave_scaling.reduce((sum,w)=>sum+w.duration,0);r.tick(.02);
+      const boss=r.boss.type;r.random=()=>0;r.hurt(r.boss,r.boss.hp);
+      return {unlocked,initial,boss,staffs:window.__testProfile.staffs};
+    });
+    assert(moon.unlocked&&moon.initial.length&&moon.initial.every(type=>type==='zombie'));
+    assert.equal(moon.boss,'zombieking');assert(moon.staffs.includes('zeststaff')&&moon.staffs.includes('powerwand'));
+    await page.getByRole('button',{name:'Zur Charakterauswahl'}).click();
     await page.locator("#selectHunter").click();assert.equal(await page.locator("#className").innerText(),"Jäger");await page.locator("#start").click();await page.locator('[data-area="bay"]').click();await page.locator('#worldmapGo').click();await page.evaluate(()=>{const r=window.__testRun;r.need=100;r.xp=15;r.level=5;});await page.waitForTimeout(350);await page.screenshot({path:path.join(dir,'hud-progress-hunter.png')});
     await page.keyboard.press("Space");await page.waitForFunction(()=>document.querySelector("#dash").disabled);
     await page.locator("#pause").click();assert.equal(await page.locator("#dialogTitle").innerText(),"Pause");

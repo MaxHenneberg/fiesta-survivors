@@ -15,8 +15,10 @@ ORIGIN_X, ORIGIN_Y = map(int, ORIGIN[:2] / UNIT)
 SPAWN = (22, 14)
 
 
-def terrain(api, field, heights, view):
-    config = field / 'RouCos03.ini'
+def terrain(api, field, heights, view, origin=ORIGIN):
+    extent = len(heights)-1
+    ox, oy = origin[:2]/UNIT
+    config = field / (field.name + '.ini')
     api.sources.add(config.relative_to(api.CLIENT).as_posix())
     settings = config.read_text(encoding='latin1')
     files = {p.name.lower(): p for directory in [field, field.parent.parent / 'fieldTexture']
@@ -31,7 +33,7 @@ def terrain(api, field, heights, view):
     layers = []
     x0, y0, x1, y1 = view
     # Bilinear sampling can reach one pixel beyond the visible crop.
-    mask_box = (x0-1, 512-y1-1, x1+1, 512-y0+1)
+    mask_box = (x0-1, extent-y1-1, x1+1, extent-y0+1)
     for block in re.findall(r'#Layer\s*\{([^}]+)\}', settings):
         diffuse, mask = re.findall(r'#(?:Diffuse|Blend)FileName\s*:\s*"([^"]+)"', block)
         scale = float(re.search(r'#UVScaleDiffuse\s*:\s*([\d.]+)', block)[1])
@@ -52,7 +54,7 @@ def terrain(api, field, heights, view):
             size = (w*12, h*12)
             tx = x + (np.arange(size[0])+.5)/12
             ty = y + (np.arange(size[1])+.5)/12
-            box = (x, 512-y-h, x+w, 512-y)
+            box = (x, extent-y-h, x+w, extent-y)
             def sample(image):
                 return np.asarray(image.resize(size, Image.Resampling.BILINEAR, box=box))[::-1]
             for diffuse, mask, scale in layers:
@@ -64,25 +66,27 @@ def terrain(api, field, heights, view):
                     alpha = sample(mask)[:,:,None].astype(np.float32)/255
                     painted += (rgb-painted)*alpha
             pixels = np.rint(painted * (sample(colors)/255)).astype('u1')
-            material = api.save_texture(f'roucos03/terrain-{x}-{y}', Image.fromarray(pixels))
+            material = api.save_texture(f'{field.name.lower()}/terrain-{x}-{y}', Image.fromarray(pixels))
             uv = np.stack(((ix-x)/w, (iy-y)/h), axis=-1)
             corners = np.arange((w+1)*(h+1)).reshape(h+1, w+1)
             a, b, c, d = corners[:-1,:-1], corners[:-1,1:], corners[1:,:-1], corners[1:,1:]
             tris = np.stack((a,b,c,b,d,c),axis=-1)
-            part = api.mesh(((points-ORIGIN)/UNIT).reshape(-1,3), normals.reshape(-1,3),
+            part = api.mesh(((points-origin)/UNIT).reshape(-1,3), normals.reshape(-1,3),
                             uv.reshape(-1,2), tris, material)
-            part['bounds'] = [x-ORIGIN_X,y-ORIGIN_Y,x+w-ORIGIN_X,y+h-ORIGIN_Y]
+            part['bounds'] = [x-ox,y-oy,x+w-ox,y+h-oy]
             scene.append(part)
     return scene
 
 
-def navigation(api, field, decks, heights, view):
-    left, top, right, bottom = MINIMAP_RECT
-    x0, y0 = left, 512-bottom
+def navigation(api, field, decks, heights, view, rect=MINIMAP_RECT, origin=ORIGIN, spawn=SPAWN):
+    extent = len(heights)-1
+    ox, oy = map(int, origin[:2]/UNIT)
+    left, top, right, bottom = rect
+    x0, y0 = left, extent-bottom
     cols, rows = (right-left)*2, (bottom-top)*2
-    path = field/'RouCos03.shbd'
+    path = field/(field.name+'.shbd')
     api.sources.add(path.relative_to(api.CLIENT).as_posix())
-    bits = np.unpackbits(np.frombuffer(path.read_bytes()[8:],dtype='u1'),bitorder='little').reshape(4096,4096)
+    bits = np.unpackbits(np.frombuffer(path.read_bytes()[8:],dtype='u1'),bitorder='little').reshape(extent*8,extent*8)
     crop = bits[y0*8:y0*8+rows*4,x0*8:x0*8+cols*4]
     blocked = crop.reshape(rows,4,cols,4).mean(axis=(1,3)) > .24
     # Rasterize the transformed deck triangles at native collision resolution.
@@ -96,10 +100,10 @@ def navigation(api, field, decks, heights, view):
 
     # Neighboring beaches are visible across the original bridges. Keep spawn,
     # routing and pickups on the connected island side of both closed decks.
-    sx = int((SPAWN[0]+ORIGIN[0]/UNIT-x0)*2)
-    sy = int((SPAWN[1]+ORIGIN[1]/UNIT-y0)*2)
+    sx = int((spawn[0]+origin[0]/UNIT-x0)*2)
+    sy = int((spawn[1]+origin[1]/UNIT-y0)*2)
     if blocked[sy,sx]:
-        raise ValueError('The bay spawn is blocked')
+        raise ValueError('Spawn is blocked')
     reachable = np.zeros_like(blocked)
     reachable[sy,sx] = True
     pending = deque([(sy,sx)])
@@ -110,10 +114,10 @@ def navigation(api, field, decks, heights, view):
                 reachable[yy,xx] = True
                 pending.append((yy,xx))
     vx,vy,ex,ey = view
-    relief = (heights[vy:ey+1,vx:ex+1]-ORIGIN[2])/UNIT
-    return dict(w=cols,h=rows,x=x0-ORIGIN_X,y=y0-ORIGIN_Y,step=.5,spawn=dict(zip(('x','y'),SPAWN)),
+    relief = (heights[vy:ey+1,vx:ex+1]-origin[2])/UNIT
+    return dict(w=cols,h=rows,x=x0-ox,y=y0-oy,step=.5,spawn=dict(zip(('x','y'),spawn)),
                 bits=api.pack(np.packbits(~reachable.ravel(),bitorder='little'),'u1'),
-                terrain=dict(x=vx-ORIGIN_X,y=vy-ORIGIN_Y,w=ex-vx+1,h=ey-vy+1,z=api.pack(relief,'<f4')))
+                terrain=dict(x=vx-ox,y=vy-oy,w=ex-vx+1,h=ey-vy+1,z=api.pack(relief,'<f4')))
 
 
 def water_material(api, shape):
@@ -139,16 +143,26 @@ def water_material(api, shape):
     return dict(duration=duration,frames=frames)
 
 
-def export(api):
-    field = api.CLIENT/'resmap/field/RouCos03'
-    heightfile = field/'BigCoast.HTD'
+def export(api, area='bay'):
+    if area == 'bay':
+        name, filename, rect, origin, spawn = 'RouCos03', 'BigCoast.HTD', MINIMAP_RECT, ORIGIN, SPAWN
+    else:
+        # EldCem01 uses two minimap pixels per terrain quad. The reference
+        # rectangle spans approximately (209,158) to (379,292) on the 512px map.
+        name, filename, rect = 'EldCem01', 'EC_fd.HTD', (104,79,190,146)
+        origin, spawn = np.array([147*UNIT,144*UNIT,0.]), (0,0)
+    field = api.CLIENT/'resmap/field'/name
+    heightfile = field/filename
     api.sources.add(heightfile.relative_to(api.CLIENT).as_posix())
-    heights = np.frombuffer(heightfile.read_bytes(),dtype='<f4',offset=4,count=513*513).reshape(513,513)
+    extent = 512 if area == 'bay' else 256
+    heights = np.frombuffer(heightfile.read_bytes(),dtype='<f4',offset=4,count=(extent+1)**2).reshape(extent+1,extent+1)
+    if area != 'bay':
+        origin[2] = heights[144,147]
     # Context beyond the playable crop remains visible from each bridge mouth.
-    left,top,right,bottom = MINIMAP_RECT
-    view = (left-12, 512-bottom-12, right+12, 512-top+12)
-    scene = terrain(api,field,heights,view)
-    shmd = field/'RouCos03.shmd'
+    left,top,right,bottom = rect
+    view = (left-12, extent-bottom-12, right+12, extent-top+12)
+    scene = terrain(api,field,heights,view,origin)
+    shmd = field/(name+'.shmd')
     api.sources.add(shmd.relative_to(api.CLIENT).as_posix())
     lines = shmd.read_text(encoding='latin1').splitlines()
     placements = defaultdict(list)
@@ -176,10 +190,13 @@ def export(api):
                 world = (v@matrix)[:,:3]
                 if path.stem.lower() in ('vally_bridge2','woodbridge') and g.name in (b'Bridge_ground',b'shadowGround'):
                     decks.extend(world[idx,:2])
-                pos = (world-ORIGIN)/UNIT
+                pos = (world-origin)/UNIT
                 part = api.mesh(pos,n@matrix[:3,:3],uv,idx,api.texture(api.source(g)))
                 part['bounds'] = [*pos[:,:2].min(0),*pos[:,:2].max(0)]
                 scene.append(part)
+    nav = navigation(api,field,decks,heights,view,rect,origin,spawn)
+    if area != 'bay':
+        return scene, nav
     waterline = next(i for i,line in enumerate(lines) if line.split()==['Water','1'])
     waterpath = lines[waterline+1].strip().replace('\\','/')
     data = api.read(api.CLIENT/waterpath)
@@ -189,7 +206,7 @@ def export(api):
             continue
         v,n,uv,idx = api.raw_geometry(g)
         transform = np.array(g.get_transform(data.roots[0]).as_list())
-        pos = ((v@transform)[:,:3]-ORIGIN)/UNIT
+        pos = ((v@transform)[:,:3]-origin)/UNIT
         part = api.mesh(pos,n@transform[:3,:3],uv,idx,api.texture(api.source(g)))
         part['bounds'] = [*pos[:,:2].min(0),*pos[:,:2].max(0)]
         part['water'] = water_material(api,g)
@@ -197,4 +214,4 @@ def export(api):
             part['opacity'] = api.pack([round(c.a*255) for c in g.data.vertex_colors],'u1')
         water.append(part)
     scene.extend(sorted(water,key=lambda p:p['t']!='water_blue.dds'))
-    return scene,navigation(api,field,decks,heights,view)
+    return scene,nav

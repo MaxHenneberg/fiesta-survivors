@@ -1,0 +1,104 @@
+{
+  "zombie": {
+    "name": "Zombie",
+    "portrait": "Zombie",
+    "base_hp": 36,
+    "base_dmg": 11,
+    "speed": 1.8,
+    "xp": 1
+  },
+  "ghost": {
+    "name": "Geist",
+    "portrait": "Ghost",
+    "base_hp": 52,
+    "base_dmg": 15,
+    "speed": 2.1,
+    "xp": 2
+  },
+  "flyingstaff": {
+    "name": "Magischer Stab",
+    "portrait": "FlyingStaff",
+    "base_hp": 76,
+    "base_dmg": 18,
+    "speed": 1.6,
+    "xp": 4
+  },
+  "zombieking": {
+    "name": "Zombiekönig",
+    "portrait": "Zombie",
+    "base_hp": 1150,
+    "base_dmg": 27,
+    "speed": 1.95,
+    "xp": 0
+  },
+  "wave_scaling": [
+    {
+      "duration": 45,
+      "hp_modifer_end": 1.20725,
+      "dmg_modifer_end": 1.20725,
+      "loot_modifier_end": 1,
+      "speed_modifier": 1,
+      "loot_progress_end": 0.15
+    },
+    {
+      "duration": 45,
+      "hp_modifer_end": 1.3145,
+      "dmg_modifer_end": 1.3145,
+      "loot_modifier_end": 1,
+      "speed_modifier": 1.045,
+      "loot_progress_end": 0.3
+    },
+    {
+      "duration": 45,
+      "hp_modifer_end": 1.42175,
+      "dmg_modifer_end": 1.42175,
+      "loot_modifier_end": 1,
+      "speed_modifier": 1.09,
+      "loot_progress_end": 0.45
+    },
+    {
+      "duration": 45,
+      "hp_modifer_end": 1.529,
+      "dmg_modifer_end": 1.529,
+      "loot_modifier_end": 1,
+      "speed_modifier": 1.135,
+      "loot_progress_end": 0.6
+    },
+    {
+      "duration": 120,
+      "hp_modifer_end": 1.815,
+      "dmg_modifer_end": 1.815,
+      "loot_modifier_end": 1,
+      "speed_modifier": 1.18,
+      "loot_progress_end": 1
+    }
+  ],
+  "spawn": {
+    "boss": "zombieking",
+    "initial_count": 5,
+    "interval_start": 1.25,
+    "interval_per_second": 0.0018,
+    "interval_min": 0.7,
+    "boss_interval_modifier": 1.75,
+    "max_enemies": 65,
+    "pool": [
+      {
+        "after": 58,
+        "below": 0.27,
+        "mob": "flyingstaff"
+      },
+      {
+        "after": 12,
+        "below": 0.55,
+        "mob": "ghost"
+      },
+      {
+        "after": 0,
+        "below": 1,
+        "mob": "zombie"
+      }
+    ],
+    "initial_type": "zombie"
+  },
+  "xp_multiplier": 1.5
+}

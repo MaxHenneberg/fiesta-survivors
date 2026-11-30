@@ -29,6 +29,8 @@ Die Bucht der Gier wird in [tools/export_bay.py](tools/export_bay.py) aus `RouCo
 
 Das Schattenverlies verwendet die vier verbundenen Kammern in `Job1_Dn01.shbd`. Der Schatten-Exporter liefert ihre Schwellen, den Verlauf der drei Gänge, das native Fallgitter und den Partikeleffekt `FragranceofPoison_ground`. `game.js` steuert Raumwellen, Kollision der Gitter, Giftfront und Skelettwachen. Die vier Gegnermodelle verwenden ihre eigenen NIF- und KF-Dateien. Nach dem lokalen Asset-Export prüft `node --test tests/shadow-native.cjs` die Geometrie und Kollision der Originalkarte. `node tests/shadow-browser.cjs` prüft die drei Übergangszustände mit der tatsächlichen WebGL-Darstellung in zwei Desktop-Fenstergrößen.
 
+Das Mondscheingrab nutzt in `tools/export_bay.py` das Originalfeld `EldCem01` mit dem zentralen Wegekreuz (Minimap etwa x=208–380, y=158–292). Die Magier-Freischaltung liegt im Ausrüstungsprofil. Gebietsspezifische Gegner, Tier-2-Material und beide unabhängigen Waffenwürfe stehen in `balancing/moon/`. `boot.js` liest die optionale Originalmusik `PK_Horror01.mp3` beim Clientimport.
+
 ## Lokal prüfen
 
 Kommandos aus dem Repository-Stamm ausführen. Für den Browserimport eine Fiesta-Installation bereithalten.

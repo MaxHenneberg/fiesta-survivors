@@ -17,7 +17,7 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
     if(upgrade!==null){const badge=document.createElement("span");badge.className="inventory-upgrade";badge.textContent="+"+upgrade;b.append(badge);}b.addEventListener("pointerenter",()=>showTip(lines,b));b.addEventListener("pointerleave",hideTip);b.addEventListener("focus",()=>showTip(lines,b));b.addEventListener("blur",hideTip);
     b.onclick=()=>{if(!action){showTip(lines,b);return;}action();save();onChange();draw();$("characterClose").focus();};container.append(b);
   }
-  const armorLines=a=>[[a.name,"tip-name"],[`Verteidigung: ${a.defense}`],["Klicken zum Anlegen oder Ablegen"]];
+  const armorLines=a=>[[a.name,"tip-name"],...(a.tier>1?[[`Tier ${a.tier}`]]:[]),[`Verteidigung: ${a.defense}`],["Klicken zum Anlegen oder Ablegen"]];
   const legacyLines=n=>[[`Alte Rüstung · Stufe ${n}`,"tip-name"],["Vorherige Spielversion"],[`Verteidigung: ${FiestaForge.defense(n)}`],["Klicken zum Anlegen oder Ablegen"]];
   const petLines=id=>[[names[id],"tip-name"],["Begleiter"],["Bringt Beute zum Charakter"],["Klicken zum Anlegen oder Ablegen"]];
   function draw(){hideTip();equipment.replaceChildren();inventory.replaceChildren();const equip=art?.equipmentSlots||{},id=getClass(),gear=FiestaForge.classGear(profile,id),hunter=id==='hunter',armorName=hunter?'Jäger':'Magier',bow=hunter?FiestaForge.bows[gear.bow]:null;
@@ -34,7 +34,11 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
     const weaponList=hunter?gear.bows:gear.staffs, upgrades=hunter?gear.upgrades:gear.staffUpgrades, catalog=hunter?FiestaForge.bows:FiestaForge.staffs, current=hunter?gear.bow:gear.staff;
     const starter=hunter?"shortbow":"shortstaff",extras=[];
     if(starter!==current&&weaponList.includes(starter))extras.push({kind:'weapon',id:starter});
-    for(const w of weaponList)if(![starter,...weapons].includes(w))extras.push({kind:'weapon',id:w});
+    if(!hunter){
+      for(const armorId of ['1509','1511','1510','1508'])extras.push({kind:'moonArmor',id:armorId});
+      for(const weaponId of ['zeststaff','powerwand'])extras.push({kind:'moonWeapon',id:weaponId});
+    }
+    for(const w of weaponList)if(![starter,...weapons,'zeststaff','powerwand'].includes(w))extras.push({kind:'weapon',id:w});
     for(const n of (gear.armor||[]))if(n!==gear.equippedArmor)extras.push({kind:'legacy',n});
     for(const pet of ['honeying','puppet'])extras.push({kind:'pet',id:pet});
     const perPage=11,pages=Math.max(1,Math.ceil(extras.length/perPage));page=Math.min(page,pages-1);pageControl.hidden=pages===1;pageLabel.textContent=`${page+1} / ${pages}`;previous.disabled=page===0;next.disabled=page===pages-1;
@@ -42,12 +46,14 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
     const drawArmor=(armorId,xy,where)=>{const a=armorItem(armorId);if(!a)return;const found=owned.has(armorId),wearing=equipped.has(armorId),lines=found?armorLines(a):[[a.name,'tip-name'],['Noch nicht gefunden'],['Fundort: '+where+' · Monster']];
       item(inventory,xy,a.name,armorIcon(armorId),lines,found?()=>wearing?FiestaForge.unequipArmor(profile,id,a.slot):FiestaForge.equipArmor(profile,id,armorId):null,wearing,!found);
     };
-    const drawWeapon=(weaponId,xy,where)=>{const w=catalog[weaponId];if(!w)return;const found=weaponList.includes(weaponId),rank=upgrades[weaponId]||0,wearing=current===weaponId,lines=found?[[w.name+' +'+rank,'tip-name'],[hunter?(weaponId==='crossbow'?'Waffe · Armbrust':'Waffe · Bogen'):'Waffe · Stab'],['Grundschaden: '+w.power],['Krit-Bonus: +'+Math.round(FiestaForge.weaponCritBonus(weaponId)*100)+' Prozentpunkte'],['Verstärkung: +'+FiestaForge.bonus(rank)],[wearing?'Angelegt':'Klicken zum Anlegen']]:[[w.name,'tip-name'],['Noch nicht gefunden'],['Fundort: '+where]];
+    const drawWeapon=(weaponId,xy,where)=>{const w=catalog[weaponId];if(!w)return;const found=weaponList.includes(weaponId),rank=upgrades[weaponId]||0,wearing=current===weaponId,lines=found?[[w.name+' +'+rank,'tip-name'],[hunter?(weaponId==='crossbow'?'Waffe · Armbrust':'Waffe · Bogen'):'Waffe · Stab'],...(w.tier>1?[[`Tier ${w.tier}`]]:[]),['Grundschaden: '+w.power],['Krit-Bonus: +'+Math.round(FiestaForge.weaponCritBonus(weaponId)*100)+' Prozentpunkte'],['Verstärkung: +'+FiestaForge.bonus(rank)],[wearing?'Angelegt':'Klicken zum Anlegen']]:[[w.name,'tip-name'],['Noch nicht gefunden'],['Fundort: '+where]];
       item(inventory,xy,w.name,itemIcon(weaponId),lines,found?()=>hunter?FiestaForge.selectBow(profile,weaponId):FiestaForge.selectStaff(profile,weaponId):null,wearing,!found,found?rank:null);
     };
     for(let row=0;row<2;row++){const where=row===0?'Roumen':'Bucht der Gier';sets[row].forEach((armorId,col)=>drawArmor(armorId,slots[row*6+col],where));drawWeapon(weapons[row],slots[row*6+4],row===0?'Roumen · Schleimkönig':'Bucht der Gier · Mara');}
     drawWeapon(weapons[2],slots[12],'Schattenverlies · Spiegelbild');
     extras.slice(page*perPage,(page+1)*perPage).forEach((v,i)=>{const xy=slots[13+i];if(v.kind==='weapon')drawWeapon(v.id,xy,'Bereits gefunden');
+      else if(v.kind==='moonArmor')drawArmor(v.id,xy,'Mondscheingrab');
+      else if(v.kind==='moonWeapon')drawWeapon(v.id,xy,'Mondscheingrab · Zombiekönig');
       else if(v.kind==='legacy')item(inventory,xy,`Alte Rüstung Stufe ${v.n}`,art?.armorIcons?.[Math.min(3,Math.floor((v.n-1)/5))],legacyLines(v.n),()=>{gear.equippedArmorSlots={};gear.equippedArmor=v.n;});
       else {const found=profile.pets.includes(v.id),lines=found?petLines(v.id):[[names[v.id],'tip-name'],['Noch nicht gefunden'],['Fundort: Monster auf allen Karten']];item(inventory,xy,names[v.id],itemIcon(v.id),lines,found?()=>profile.pet=profile.pet===v.id?null:v.id:null,profile.pet===v.id,!found);}});
   }

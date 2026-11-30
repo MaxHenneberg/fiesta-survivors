@@ -19,7 +19,16 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
   run.canDropGrouped=(id,item)=>item.category!=='armor'||(!forge.classGear(profile,run.classId).armorItems.includes(id)&&!run.gems.some(g=>g.armor===id));
   run.onWeaponDrop=(current,enemy,modifier)=>{for(const [id,item] of Object.entries(FiestaBalance.maps[current.area||'roumen'].loot))if(item.category==='weapon'&&!item.group&&item.class===current.classId&&!item.boss_only&&current.time>=(item.available_after||0)&&current.random()<item.base_chance*modifier)current.gems.push({x:enemy.x+.35,y:enemy.y-.2,weapon:id,age:0});};
   run.onArmor=id=>{if(forge.acquireArmor(profile,run.classId,id))storeGear();};
-  run.onBossReward=(current,enemy)=>{const id=forge.weaponDrop(current.classId,current.area||'roumen'),hunter=current.classId==='hunter',catalog=hunter?forge.bows:forge.staffs,owned=hunter?profile.hunter.bows:profile.staffs,item=FiestaBalance.maps[current.area||'roumen'].loot[id];if(id&&current.time>=(item.available_after||0)&&(item.base_chance>=1||current.random()<item.base_chance)){current.bossWeapon=catalog[id].name;current.bossWeaponNew=!owned.includes(id);current.onWeaponPickup(id);}};
+  run.onBossReward=current=>{
+    const hunter=current.classId==='hunter',catalog=hunter?forge.bows:forge.staffs;
+    const owned=hunter?profile.hunter.bows:profile.staffs;
+    for(const id of forge.bossWeaponDrops(current.classId,current.area||'roumen',current.time,current.random)){
+      const rare=FiestaBalance.maps[current.area||'roumen'].loot[id].boss_weapon;
+      current.bossRewards.push((rare?'Seltene Bosswaffe: ':'Waffe: ')+catalog[id].name+(owned.includes(id)?' bereits vorhanden.':' erhalten.'));
+      current.onWeaponPickup(id);
+    }
+    if(current.area==='specialization'&&!hunter){profile.shadowCleared=true;storeGear();}
+  };
   run.onWeaponPickup=id=>{const hunter=run.classId==='hunter',catalog=hunter?forge.bows:forge.staffs,list=hunter?profile.hunter.bows:profile.staffs;if(Object.hasOwn(catalog,id)&&!list.includes(id)){list.push(id);storeGear();run.events.push('weapon:'+catalog[id].name);}};
   run.petSystem=new FiestaPets.System(profile,storeGear);
   run.armorLevel=profile.equippedArmor;run.armorEquipment=profile.equippedArmorSlots;
@@ -32,7 +41,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
     catch(e){$("devStatus").textContent="Fortschritt konnte nicht zurückgesetzt werden: "+e.message;}
   };
   $("reloadBalance").onclick=async event=>{
-    const button=event.currentTarget,status=$("devStatus");button.disabled=true;status.textContent="Lese acht Balance-Dateien neu ein …";
+    const button=event.currentTarget,status=$("devStatus");button.disabled=true;status.textContent="Lese Balance-Dateien neu ein …";
     try{
       await window.FiestaBalanceReload();
       run.reset();
@@ -41,28 +50,38 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
     }catch(e){status.textContent="Balancing nicht geändert: "+e.message;console.error("Balancing-Neuladen",e);}
     finally{button.disabled=false;}
   };
-  function loot(){return forge.names.filter(n=>run.materials[n]>0).map(n=>run.materials[n]+" "+n).join(" · ")||"Keine Steine gesammelt";}
+  function loot(){
+    const bags=[[1,run.materials],...Object.entries(run.materials.byTier||{})];
+    return bags.flatMap(([tier,bag])=>forge.names.filter(n=>bag[n]>0).map(n=>bag[n]+" "+n+(tier>1?" T"+tier:""))).join(" · ")||"Keine Steine gesammelt";
+  }
   mountForge(FIESTA_ASSETS.forge,profile,storeGear,sound,()=>selectedClass,FIESTA_ASSETS.character?.bowIcon,FIESTA_ASSETS.dropIcons);
   const pressed=new Set();let last=0,lastPhase="",toastTime=0,muted=false,best=0,renderer;
   const clock=n=>Math.floor(n/60)+":"+String(Math.floor(n%60)).padStart(2,"0");
   try{best=Number(localStorage.getItem("fiesta-survivors.best.v2"))||0;muted=localStorage.getItem("fiesta-survivors.muted")==="1";}catch{}
+  const areaNames={roumen:"Roumen",bay:"Bucht der Gier",specialization:"Schattenverlies",moon:"Mondscheingrab"};
   const music=new Audio(media.music);music.loop=true;music.volume=.19;
   function sound(name){if(!muted&&media[name]){const a=new Audio(media[name]);a.volume=.26;a.play().catch(()=>{});}}
   function syncAudio(){const text=muted?"Ton einschalten":"Ton ausschalten";$("audio").title=text;$("audio").setAttribute("aria-label",text);$("audio").setAttribute("aria-pressed",String(!muted));$("audio").style.opacity=muted?".65":"1";
-    if(!media.music||muted||run.phase==="ready"||run.phase==="paused"||run.phase==="won"||run.phase==="lost")music.pause();else music.play().catch(()=>{});}
+    if(!music.getAttribute("src")||muted||run.phase==="ready"||run.phase==="paused"||run.phase==="won"||run.phase==="lost")music.pause();else music.play().catch(()=>{});}
   $("audio").onclick=()=>{muted=!muted;try{localStorage.setItem("fiesta-survivors.muted",muted?"1":"0");}catch{}syncAudio();};
   function toast(text,seconds=2){$("toast").textContent=text;$("toast").style.opacity=1;toastTime=seconds;}
   function clearInput(){pressed.clear();}
   function launch(){
-    const gear=forge.classGear(profile,selectedClass);clearInput();settled=false;run.start(forge.weaponBonus(profile,selectedClass),gear.weapon,forge.armorDefense(profile,selectedClass),selectedClass,gear.bow==='crossbow'?'crossbow':'bow');run.armorLevel=gear.equippedArmor;run.armorEquipment=gear.equippedArmorSlots;run.weaponId=selectedClass==='hunter'?gear.bow:profile.staff;run.petSystem.start(run,profile.pet);sound("start");music.currentTime=0;renderer.forceCamera=true;
+    const gear=forge.classGear(profile,selectedClass);clearInput();settled=false;run.start(forge.weaponBonus(profile,selectedClass),gear.weapon,forge.armorDefense(profile,selectedClass),selectedClass,gear.bow==='crossbow'?'crossbow':'bow');run.armorLevel=gear.equippedArmor;run.armorEquipment=gear.equippedArmorSlots;run.weaponId=selectedClass==='hunter'?gear.bow:profile.staff;run.petSystem.start(run,profile.pet);sound("start");
+    const track=area==='moon'?media.moonMusic:media.music;
+    if(track){if(music.getAttribute('src')!==track)music.src=track;}else music.removeAttribute('src');
+    music.currentTime=0;renderer.forceCamera=true;
     document.querySelector('.stats-label span').textContent=selectedClass==='hunter'?'JÄGER':'MAGIER';
-    toast(area==='specialization'?"Schattenverlies":area==='bay'?"Bucht der Gier":"Der Hafenmarkt",2);sync();
+    toast(area==='roumen'?"Der Hafenmarkt":areaNames[area],2);sync();
   }
   function home(){bank();clearInput();run.reset();sync();}
   function pause(){clearInput();run.pause();sync();}
-  const worldmap=FiestaWorldMap.create({assets:FIESTA_ASSETS.worldmap,onSelect:id=>{
+  const worldmap=FiestaWorldMap.create({assets:FIESTA_ASSETS.worldmap,
+    moonAccess:()=>selectedClass==='hunter'?'hunter':profile.shadowCleared?null:'locked',
+    onSelect:id=>{
+    if(id==='moon'&&(selectedClass!=='mage'||!profile.shadowCleared))return;
     area=id;nav=new Harbor(id==='roumen'?FIESTA_ASSETS.nav:FIESTA_ASSETS.maps[id].nav);run.nav=nav;run.area=id;renderer.setMap(id);
-    const name=id==='specialization'?'Schattenverlies':id==='bay'?'Bucht der Gier':'Roumen';
+    const name=areaNames[id];
     document.querySelector('.mini span').textContent=name.toUpperCase();$('map').setAttribute('aria-label','Karte: '+name);
     $('world').setAttribute('aria-label','3D-Spielwelt: '+name);drawMap();launch();
   }});
@@ -73,12 +92,12 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
   function dialog(){
     const phase=run.phase,options=$("options");
     options.replaceChildren();
-    const location=area==='specialization'?'SCHATTENVERLIES':area==='bay'?'BUCHT DER GIER':'HAFENMARKT';
+    const location=area==='roumen'?'HAFENMARKT':areaNames[area].toUpperCase();
     const info={
       upgrade:["STUFE "+run.level,"Wähle eine Fähigkeit","Eine dieser Fähigkeiten begleitet dich durch den restlichen Kampf."],
       paused:[location,"Pause","Gesammelte Beute: "+loot()],
       lost:[location,"Gefallen","Du hast "+clock(run.time)+" überlebt und "+run.kills+" Gegner besiegt. Beute: "+loot()+"."],
-      won:[location,area==='specialization'?"Schatten bezwungen":area==='bay'?"Bucht verteidigt":"Roumen ist gerettet",(bossDefinition().name+" ist gefallen. ")+run.kills+" besiegte Gegner in "+clock(run.time)+". Beute: "+loot()+"."+(run.bossWeapon?" Bosswaffe: "+run.bossWeapon+(run.bossWeaponNew?" erhalten.":" bereits vorhanden."):"")]
+      won:[location,area==='specialization'?"Schatten bezwungen":area==='bay'?"Bucht verteidigt":area==='moon'?"Zombiekönig bezwungen":"Roumen ist gerettet",(bossDefinition().name+" ist gefallen. ")+run.kills+" besiegte Gegner in "+clock(run.time)+". Beute: "+loot()+"."+run.bossRewards.map(text=>" "+text).join("")]
     }[phase];if(!info)return;
     [$("dialogEyebrow").textContent,$("dialogTitle").textContent,$("dialogBody").textContent]=info;
     if(phase==="upgrade"){
@@ -135,8 +154,9 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
   $("overlay").addEventListener("keydown",e=>{if(e.key!=="Tab")return;const b=[...$("options").querySelectorAll("button")];
     if(e.shiftKey&&document.activeElement===b[0]){e.preventDefault();b.at(-1).focus();}else if(!e.shiftKey&&document.activeElement===b.at(-1)){e.preventDefault();b[0].focus();}});
   const map=$("map").getContext("2d"),mapBase=document.createElement("canvas");
-  const mapImages={roumen:new Image(),bay:new Image()}, mapMarker=new Image();
+  const mapImages={roumen:new Image(),bay:new Image(),moon:new Image()}, mapMarker=new Image();
   mapImages.roumen.src=FIESTA_ASSETS.menu.minimapRoumen;
+  mapImages.moon.src=FIESTA_ASSETS.menu.minimapMoon;
   mapImages.bay.src=FIESTA_ASSETS.menu.minimapBay;
   mapMarker.src=FIESTA_ASSETS.menu.minimapMarker;
   function drawMap(){mapBase.width=nav.w;mapBase.height=nav.h;const mc=mapBase.getContext("2d");mc.fillStyle="#153333";mc.fillRect(0,0,nav.w,nav.h);mc.fillStyle="#748b7b";
@@ -240,8 +260,8 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
     updateBossTarget(run.boss);
     const nativeMap=mapImages[area],size=138;
     if(nativeMap?.complete && nativeMap.naturalWidth){
-      const origin=area==='bay'?{x:170,y:296}:{x:184,y:56};
-      const scale=area==='roumen'?2:1;
+      const origin=area==='bay'?{x:170,y:296}:area==='moon'?{x:147,y:144}:{x:184,y:56};
+      const scale=area==='bay'?1:2;
       const x=(origin.x+p.x)*scale,y=512-(origin.y+p.y)*scale;
       map.clearRect(0,0,size,size);
       map.drawImage(nativeMap,Math.round(x-size/2),Math.round(y-size/2),size,size,0,0,size,size);

@@ -38,7 +38,9 @@
     "longbow": 18,
     "lightbow": 22,
     "battlebow": 22,
-    "crossbow": 26
+    "crossbow": 26,
+    "zeststaff": 32,
+    "powerwand": 38
   },
   "enhancement": {
     "bonus_per_level": 0.08,
@@ -54,6 +56,60 @@
     "initial_strength": 16,
     "tiers": {
       "1": {
+        "weapon": {
+          "success_rate": [
+            1,
+            1,
+            1,
+            0.8,
+            0.7,
+            0.6,
+            0.3,
+            0.2,
+            0.15,
+            0.1
+          ],
+          "downgrade_rate": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "armor": {
+          "success_rate": [
+            1,
+            1,
+            1,
+            0.8,
+            0.7,
+            0.6,
+            0.3,
+            0.2,
+            0.15,
+            0.1
+          ],
+          "downgrade_rate": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      },
+      "2": {
         "weapon": {
           "success_rate": [
             1,
@@ -238,7 +294,11 @@
     "19101": 6,
     "19200": 6,
     "19300": 4,
-    "19301": 11
+    "19301": 11,
+    "1508": 10,
+    "1509": 12,
+    "1510": 15,
+    "1511": 20
   },
   "legacy_armor_defense_per_level": 2,
   "boss_abilities": {

@@ -8,7 +8,7 @@ top.add("tools/export_hunter.py");
 top.add("tools/export_bay.py");
 top.add("tools/export_shadow.py");
 top.add("tools/export_armor.py"); top.add("armor-data.js"); top.add("balancing.js");
-for(const file of ["character.json","player.json","roumen/mob.json","roumen/loot.json","bay/mob.json","bay/loot.json","specialization/mob.json","specialization/loot.json"])top.add("balancing/"+file);
+for(const file of ["character.json","player.json","roumen/mob.json","roumen/loot.json","bay/mob.json","bay/loot.json","specialization/mob.json","specialization/loot.json","moon/mob.json","moon/loot.json"])top.add("balancing/"+file);
 const types={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".json":"application/json",".wasm":"application/wasm",".py":"text/plain; charset=utf-8"};
 const port=Number(process.env.FIESTA_PORT||43772),host=process.env.FIESTA_HOST||"127.0.0.1";
 const browserHost=host==="0.0.0.0"?"127.0.0.1":host==="::"?"::1":host;
