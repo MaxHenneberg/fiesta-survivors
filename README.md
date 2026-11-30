@@ -12,7 +12,7 @@ In Roumen lassen Monster das Novizen- beziehungsweise gewöhnliche Rüstungsset 
 
 ## Originaldaten
 
-Ein Web Worker liest die in `import-files.json` aufgeführten Dateien aus der lokalen Auswahl und konvertiert Modelle, Texturen, Bewegungsposen, die fünf Magierzauber mit ihren nativen Effekten aus `reseffect` und die Roumen-Karte im Browser. Die Audiodateien kommen, sofern vorhanden, ebenfalls aus der Auswahl. Der Browser speichert das Ergebnis in IndexedDB. Beim nächsten Besuch unter derselben Webadresse startet die Charakterauswahl aus dem Cache. Über **Spieldaten neu einlesen** lässt sich der Ordner erneut auswählen.
+Bei der ersten Auswahl öffnet der Browser die im Manifest `import-files.json` verzeichneten Originaldateien und die vorhandenen Spielsounds. Unterstützt der Desktop-Browser die direkte Ordnerauswahl, fragt er nur diese Pfade ab. Beim klassischen Ordnerdialog filtert das Spiel die Auswahl vor dem Lesen. Zwei Web Worker können die Spielgebiete sowie Figuren und UI gleichzeitig konvertieren. Auf Geräten mit wenig Arbeitsspeicher oder nur einem Prozessorkern übernimmt ein Worker beide Aufgaben. Das fertige Paket bleibt in IndexedDB. Beim nächsten Besuch unter derselben Webadresse startet die Charakterauswahl aus dem Cache. Über **Spieldaten neu einlesen** lässt sich der Ordner erneut auswählen.
 
 Der Webserver liefert ausschließlich die statische Anwendung samt `import-files.json`, `import-worker.js`, `vendor/` und den Python-Modulen in `tools/` aus. Er kann auf einem anderen Rechner laufen. Die Installation bleibt auf dem Gerät des Spielers, und die ausgewählten Dateien werden nicht hochgeladen. Die Originaldateien gehören zu Fiesta Online.
 

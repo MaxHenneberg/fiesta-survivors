@@ -1,34 +1,65 @@
 "use strict";
-// Files arrive as structured-cloned browser File objects. Only reads and same-origin GETs occur.
-self.onmessage=async({data:{sources,files}})=>{
-  const progress=(text,p)=>self.postMessage({text,p});
-  try{
-    progress("Konverter wird vorbereitet …",6);
+
+const exporters = {
+  common: ["export_fiesta", "export_spells"],
+  world: ["export_bay", "export_shadow"],
+  game: ["export_menu", "export_forge", "export_character", "export_worldmap", "export_hunter", "export_armor"]
+};
+
+async function resource(path) {
+  const response = await fetch(path);
+  if (!response.ok) throw Error("Der Konverter fehlt: " + path);
+  return response;
+}
+
+self.onmessage = async ({data: {group, sources, files}}) => {
+  const progress = (text, p) => self.postMessage({text, p});
+  try {
     importScripts("vendor/pyodide/pyodide.js");
-    const base=new URL("vendor/pyodide/",self.location.href).href;
-    let stage=0;
-    const py=await loadPyodide({indexURL:base,stdout:line=>{if(line.includes("triangles")||line.includes("Hafenmarkt")||line.includes("Charakterauswahl"))progress(line.replace(/\s+\d+ triangles.*/," · Bewegung berechnet"),Math.min(93,28+(++stage)*1.7));}});
-    progress("3D- und Bildbibliotheken werden geladen …",13);
-    await py.loadPackage(["numpy","pillow","setuptools"]);
-    const response=await fetch("vendor/PyFFI-2.2.3-py3-none-any.whl");
-    if(!response.ok)throw Error("PyFFI konnte nicht geladen werden.");
-    py.FS.mkdirTree("/lib/fiesta");py.unpackArchive(await response.arrayBuffer(),"zip",{extractDir:"/lib/fiesta"});
+    const names = [...exporters.common, ...(group === "all"
+      ? [...exporters.world, ...exporters.game] : exporters[group])];
+    let stage = 0;
+    const [py, wheel, scripts] = await Promise.all([
+      (async () => {
+        const runtime = await loadPyodide({
+          indexURL: new URL("vendor/pyodide/", self.location.href).href,
+          stdout(line) {
+            if (/triangles|Hafenmarkt|Schattenverlies|Charakterauswahl/.test(line)) {
+              progress(line.replace(/\s+\d+ triangles.*/, " · Bewegung berechnet"), Math.min(90, 25 + ++stage * 3));
+            }
+          }
+        });
+        await runtime.loadPackage(["numpy", "pillow", "setuptools"]);
+        return runtime;
+      })(),
+      resource("vendor/PyFFI-2.2.3-py3-none-any.whl").then(r => r.arrayBuffer()),
+      Promise.all(names.map(async name => [name, await (await resource("tools/" + name + ".py")).text()]))
+    ]);
+    py.FS.mkdirTree("/lib/fiesta");
+    py.unpackArchive(wheel, "zip", {extractDir: "/lib/fiesta"});
     py.FS.mkdirTree("/client/project/tools");
-    for(const name of ["export_fiesta.py","export_bay.py","export_menu.py","export_forge.py","export_spells.py","export_character.py","export_worldmap.py","export_hunter.py","export_shadow.py","export_armor.py"]){
-      const exporter=await fetch("tools/"+name);if(!exporter.ok)throw Error("Der Konverter fehlt: "+name);
-      py.FS.writeFile("/client/project/tools/"+name,await exporter.text());
+    for (const [name, script] of scripts) py.FS.writeFile("/client/project/tools/" + name + ".py", script);
+
+    // A few outstanding reads overlap disk latency without buffering the entire selection twice.
+    let next = 0;
+    async function stageFiles() {
+      while (next < sources.length) {
+        const i = next++, target = "/client/" + sources[i];
+        const bytes = new Uint8Array(await files[i].arrayBuffer());
+        py.FS.mkdirTree(target.slice(0, target.lastIndexOf("/")));
+        py.FS.writeFile(target, bytes, {canOwn: true});
+      }
     }
-    for(let i=0;i<sources.length;i++){
-      const target="/client/"+sources[i];
-      py.FS.mkdirTree(target.slice(0,target.lastIndexOf("/")));
-      py.FS.writeFile(target,new Uint8Array(await files[i].arrayBuffer()));
-    }
-    progress("Magier und Novizenkleidung werden zusammengesetzt …",28);
-    const json=await py.runPythonAsync(`import sys, json, setuptools
+    await Promise.all(Array.from({length: Math.min(4, files.length)}, stageFiles));
+    progress(group === "world" ? "Spielgebiete werden konvertiert …" : "Charaktere werden konvertiert …", 25);
+    py.globals.set("group", group);
+    const json = await py.runPythonAsync(`import sys, json, setuptools
 sys.path[:0]=["/lib/fiesta", "/client/project/tools"]
 import export_fiesta
-json.dumps(export_fiesta.convert(), separators=(",",":"))`);
-    progress("Für weitere Besuche speichern …",96);
-    self.postMessage({converted:JSON.parse(json)});
-  }catch(e){self.postMessage({error:String(e.message||e)});}
+pack = export_fiesta.convert() if group == "all" else export_fiesta.convert_part(group)
+json.dumps(pack, separators=(",", ":"))`);
+    self.postMessage({converted: JSON.parse(json)});
+  } catch (e) {
+    self.postMessage({error: String(e.message || e)});
+  }
 };

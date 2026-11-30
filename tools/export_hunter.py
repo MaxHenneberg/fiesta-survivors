@@ -66,16 +66,21 @@ def hunter():
     for g in data.blocks:
         if not game.valid_geom(g) or not game.source(g) or g.flags&1:continue
         v,n,uv,idx=game.raw_geometry(g);frames=[]
-        for pose in clips:
-            skin=g.skin_instance
-            if skin:
-                pos=np.zeros((len(v),3))
-                for bone,offset in zip(skin.bones,skin.data.bone_list):
-                    ids=np.array([w.index for w in offset.vertex_weights],dtype=int)
-                    weights=np.array([w.weight for w in offset.vertex_weights])[:,None]
-                    pos[ids]+=(v[ids]@np.array(offset.get_transform().as_list())@pose[bone])[:,:3]*weights
-            else:pos=(v@pose[g])[:,:3]
-            frames.append(pos)
+        skin = g.skin_instance
+        if skin:
+            bindings = []
+            for bone, offset in zip(skin.bones, skin.data.bone_list):
+                ids = np.array([w.index for w in offset.vertex_weights], dtype=int)
+                weights = np.array([w.weight for w in offset.vertex_weights])[:, None]
+                points = v[ids] @ np.array(offset.get_transform().as_list())
+                bindings.append((bone, ids, weights, points))
+            for pose in clips:
+                pos = np.zeros((len(v), 3))
+                for bone, ids, weights, points in bindings:
+                    pos[ids] += (points @ pose[bone])[:, :3] * weights
+                frames.append(pos)
+        else:
+            frames = [(v @ pose[g])[:, :3] for pose in clips]
         slot={'body.dds':'body','legs.dds':'legs','shoes.dds':'feet'}[game.source(g).file_name.decode().lower()]
         armor_parts[len(chunks)]=(slot,0)
         fallback=game.CLIENT/'reschar'/'Fighter-m'/'Leg.dds' if slot=='legs' else path/('Body.DDS' if slot=='body' else 'Bushoes.dds')
