@@ -24,9 +24,9 @@ body:not([data-mode=title]) .brand{display:none}body:not([data-mode=title]) head
 .kill-count{position:absolute;right:126px;top:19px;padding:8px 12px}.kill-count span{color:var(--gold)}.kill-count small{font-size:8px;letter-spacing:.1em}/* Original TargetWin coordinates, scaled together with the client artwork. */
 :root{--boss-top:78px;--boss-width:min(405px,83vw)}
 .monster-target{position:absolute;top:var(--boss-top);left:50%;width:var(--boss-width);aspect-ratio:405/116;transform:translateX(-50%);background:var(--fiesta-boss-frame) center/100% 100% no-repeat;color:white;text-align:center;font:700 13px/1 Verdana,Arial,sans-serif;text-shadow:0 1px 2px #000,1px 0 2px #000}
-#bossName,#bossHealthText{position:absolute;display:grid;place-items:center}
+#bossName{position:absolute;display:grid;place-items:center}
 #bossName{left:7%;top:1%;width:86%;height:17%}
-#bossHealthText{left:60.5%;top:22%;width:38.3%;height:17%;font-size:11px;font-variant-numeric:tabular-nums}
+#bossHealthText,.native-status #hpText{position:absolute;inset:0;display:grid;place-items:center;color:#fff;white-space:nowrap;font:bold 12px/1 Verdana,Arial,sans-serif;font-variant-numeric:tabular-nums;text-shadow:0 1px 2px #000,1px 0 1px #000,-1px 0 1px #000}
 #bossProgress{position:absolute;left:.99%;top:23.28%;width:38.27%;height:13.8%}
 #bossHP{display:block;width:100%;height:100%;background:var(--fiesta-boss-health) center/100% 100% no-repeat;clip-path:inset(0 var(--hp-missing,0%) 0 0)}
 #bossSprite,#bossMirror{position:absolute;left:45.19%;top:56.9%;width:9.38%;height:32.76%;border-radius:50%;object-fit:contain}
@@ -98,7 +98,8 @@ body.native-menu :is(#characterStatsOpen,.inventory-pages button):hover{backgrou
 .native-status .hud-hp-clip{position:absolute;left:185px;top:36px;width:153px;height:20px;overflow:hidden}
 .native-status .hud-hp-clip i{display:block;height:20px;background-image:var(--fiesta-hud-health);background-size:153px 20px;background-repeat:no-repeat}
 .native-status .hud-name{position:absolute;left:200px;top:8px;width:165px;display:block;color:white;letter-spacing:.06em;text-shadow:0 1px 2px #000}
-.native-status #hpText{position:absolute;left:185px;top:38px;width:153px;color:#fff;font:bold 11px sans-serif;text-align:center;text-shadow:0 1px 2px #000}
+.native-status #hpText{font-size:15px}
+@media(max-width:700px){.native-status #hpText{font-size:18px}#bossHealthText{font-size:11px}}
 .native-status #level{position:absolute;left:3px;top:83px;width:35px;height:25px;display:flex;justify-content:center;align-items:center;color:white;font:bold 11px Verdana,Arial,sans-serif;text-shadow:0 1px 2px #000}
 .native-status #xpText{position:absolute;left:185px;top:62px;width:153px;color:white;font:bold 10px sans-serif;text-align:center;text-shadow:0 1px 2px #000}
 .native-status #hudExpOrbs i{position:absolute;width:10px;height:10px;background-size:100% 100%;background-repeat:no-repeat;pointer-events:none}

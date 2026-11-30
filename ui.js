@@ -153,6 +153,15 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
     const mobs = FiestaBalance.maps[run.area || 'roumen'].mob;
     return mobs[run.boss?.type || mobs.spawn.boss];
   };
+  const hpFormat = new Intl.NumberFormat('de-DE', {maximumFractionDigits:2, useGrouping:false});
+  function displayHealth(progress, label, hp, maxHP){
+    const current = Number(clamp(hp, 0, maxHP).toFixed(2)), total = Number(maxHP.toFixed(2));
+    const nowText = hpFormat.format(current), maxText = hpFormat.format(total);
+    label.textContent = nowText + ' / ' + maxText;
+    progress.setAttribute('aria-valuenow', current);
+    progress.setAttribute('aria-valuemax', total);
+    progress.setAttribute('aria-valuetext', nowText + ' von ' + maxText + ' Lebenspunkten');
+  }
   let shownTarget;
   function updateBossTarget(boss){
     const bar = $("bossBar");
@@ -168,16 +177,13 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
       if(!mirror) sprite.src = FIESTA_ASSETS.menu['mobPortrait' + target.portrait];
       $("bossMirror").hidden = !mirror;
     }
-    const health = Math.ceil(clamp(boss.hp, 0, boss.maxHP));
     $("bossHP").style.setProperty('--hp-missing', (100 - clamp(boss.hp / boss.maxHP * 100, 0, 100)) + '%');
-    $("bossHealthText").textContent = health + ' / ' + boss.maxHP;
-    $("bossProgress").setAttribute('aria-valuenow', health);
-    $("bossProgress").setAttribute('aria-valuemax', boss.maxHP);
+    displayHealth($("bossProgress"), $("bossHealthText"), boss.hp, boss.maxHP);
   }
   function hud(){
     const p=run.player,hp=Math.max(0,Math.min(100,p.hp/p.maxHP*100)),xp=run.level>=Object.keys(FiestaBalance.character).length?100:Math.max(0,Math.min(100,run.xp/run.need*100));
-    $("hpText").textContent=p.hp+" / "+p.maxHP;$("hpBar").style.width=hp+"%";
-    $("hpProgress").setAttribute('aria-valuenow',String(Math.round(hp)));$("hpProgress").setAttribute('aria-valuemin','0');$("hpProgress").setAttribute('aria-valuemax','100');
+    displayHealth($("hpProgress"), $("hpText"), p.hp, p.maxHP);
+    $("hpBar").style.width=hp+"%";
     $("level").textContent=run.level;$("xpText").textContent=run.level>=20?'MAX':run.xp+" / "+run.need;
     const completed=Math.min(10,Math.floor((xp+1e-8)/10)),segment=completed===10?100:(xp-completed*10)*10;
     $("xpBar").style.setProperty('--experience',segment+'%');$("xpBar").setAttribute('aria-valuenow',String(Math.round(xp)));$("xpBar").setAttribute('aria-valuemin','0');$("xpBar").setAttribute('aria-valuemax','100');

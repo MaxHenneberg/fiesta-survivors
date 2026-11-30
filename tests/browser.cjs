@@ -71,6 +71,7 @@ const media=["ressound/Field_BRIGHT02.mp3",...["SFX_Click.wav","SFX_LearnSkill.w
       await page.waitForFunction(p=>document.querySelector('#hpProgress').getAttribute('aria-valuenow')===String(p)&&document.querySelector('#xpBar').getAttribute('aria-valuenow')===String(p),percent,{timeout:10000});
       assert.equal(await page.locator('#hpProgress').getAttribute('aria-valuenow'),String(percent));
       assert.equal(await page.locator('#xpBar').getAttribute('aria-valuenow'),String(percent));
+      assert.equal(await page.locator('#hpText').textContent(),percent+' / 100');
     }
     for(const classId of ['mage','hunter'])for(const [percent,orbs,ring] of [[0,0,0],[9,0,90],[10,1,0],[15,1,50],[20,2,0],[99,9,90],[100,9,100]]){
       await page.evaluate(({cls,p})=>{const r=window.__testRun;r.classId=cls;r.need=100;r.xp=p;r.level=5;r.phase='paused';},{cls:classId,p:percent});
@@ -130,6 +131,7 @@ const media=["ressound/Field_BRIGHT02.mp3",...["SFX_Click.wav","SFX_LearnSkill.w
       }
       await page.evaluate(()=>{const r=window.__testRun;r.hurt(r.boss,r.boss.maxHP/2);});
       await page.waitForFunction(max=>document.querySelector('#bossProgress').getAttribute('aria-valuenow')===String(Math.ceil(max/2)),result.maxHP);
+      assert.equal(await page.locator('#bossProgress #bossHealthText').textContent(),result.maxHP/2+' / '+result.maxHP);
       if(cls==='mage') await target.screenshot({path:path.join(dir,'boss-'+type+'.png')});
       const profile=await page.evaluate(()=>{const r=window.__testRun;r.hurt(r.boss,r.boss.hp);return JSON.parse(localStorage.getItem('fiesta-survivors.gear.v2'));});
       await target.waitFor({state:'hidden'});
@@ -155,9 +157,17 @@ const media=["ressound/Field_BRIGHT02.mp3",...["SFX_Click.wav","SFX_LearnSkill.w
     });
     await page.waitForFunction(()=>document.querySelector('#bossName').textContent==='Kebing der Hafenwache');
     assert.equal(await page.locator('#bossProgress').getAttribute('aria-valuemax'),'1777');
+    assert.equal(await page.locator('#bossHealthText').textContent(),'1777 / 1777');
+    await page.evaluate(()=>{const r=window.__testRun;r.player.maxHP=120.1+0.2;r.player.hp=30.1+0.2;});
+    await page.waitForFunction(()=>document.querySelector('#hpText').textContent==='30,3 / 120,3');
+    assert.equal(await page.locator('#hpProgress').getAttribute('aria-valuetext'),'30,3 von 120,3 Lebenspunkten');
     assert(await page.locator('#bossSprite').evaluate(e=>e.src===window.__testAssets.menu.mobPortraitBat));
     for(const viewport of [{width:390,height:844},{width:667,height:375},{width:1100,height:720}]){
       await page.setViewportSize(viewport);
+      for(const [bar, label] of [['#bossProgress','#bossHealthText'],['#hpProgress','#hpText']]){
+        const bounds=await page.locator(bar).boundingBox(), text=await page.locator(label).boundingBox();
+        assert(Math.abs(bounds.x-text.x)<1 && Math.abs(bounds.y-text.y)<1 && Math.abs(bounds.width-text.width)<1 && Math.abs(bounds.height-text.height)<1,'HP text must overlay the full red gauge');
+      }
       const target=await page.locator('#bossBar').boundingBox(),toast=await page.locator('#toast').boundingBox();
       assert(target.x>=0 && target.x+target.width<=viewport.width && target.y+target.height<=toast.y,'boss and announcement must fit separately');
     }
