@@ -563,6 +563,7 @@
         if(dist<balance().player.enemy_detection_range)nearby.push({e,dist});
         e.hit=Math.max(0,e.hit-dt);
         if(e===this.boss){
+          e.moving=false;
           const casting=this.updateBoss(e,stats);
           if(this.phase!=="playing")return;
           if(casting)continue;
@@ -579,7 +580,12 @@
         const target=this.nav.toward(e,p),dx=target.x-e.x,dy=target.y-e.y,dl=Math.hypot(dx,dy)||1;
         e.slow=Math.max(0,(e.slow||0)-dt);
         const speed=stats.speed*waveAt(this.area,this.combatTime()).speed*(e.rageUntil>this.time?2.45:1)*(e.slow>0?balance().player.boss_abilities.slow_speed_modifier:1)*(p.hunter_protectionUntil>this.time?balance().player.skills.hunter.protection_speed_modifier:1);
-        if(dist>(rangedAttack?6:.33)&&(!rangedAttack||this.time-(e.attackStart??-Infinity)>=rangedAttack.cast)){this.nav.move(e,dx/dl*speed*dt,dy/dl*speed*dt,.085);e.angle=Math.atan2(dx,-dy);}
+        if(dist>(rangedAttack?6:.33)&&(!rangedAttack||this.time-(e.attackStart??-Infinity)>=rangedAttack.cast)){
+          const {x,y}=e;
+          this.nav.move(e,dx/dl*speed*dt,dy/dl*speed*dt,.085);
+          if(e===this.boss)e.moving=x!==e.x||y!==e.y;
+          e.angle=Math.atan2(dx,-dy);
+        }
         if(!rangedAttack&&dist<(e.type==="kingslime"?balance().player.slime_hit_radius:balance().player.enemy_hit_radius)){
           const multiplier=e.type===spawn.boss?1:balance().player.enemy_damage_multiplier;
           this.damagePlayer(stats.base_dmg*(e.strength||1)*multiplier);

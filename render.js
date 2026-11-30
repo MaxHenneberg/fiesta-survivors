@@ -447,8 +447,9 @@
           attackFrame=[attack.start+index,attack.start+Math.min(index+1,attack.count-1),sample-index];
         }
         if(!player&&a.cast)attackFrame=this.bossAttackFrame(a,run.time);
+        const idle=player?!p.move:Boolean(a.skills&&!a.moving);
         gl.uniform1f(l.uMirror,a.type==="mirror"||a.copyUntil?1:0);
-        this.actor(a.type==='mirror'?(a.classId==='hunter'?'hunter':'mage'):(FiestaGame.creatures[a.type]?.model||a.type),a.x,a.y,a.z+.09,a.h,a.angle,this.step*(player?(p.move?1.75:.5):1.5)+a.seed,player&&!p.move,a.hit>0?.75:0,false,cast,attackFrame);
+        this.actor(a.type==='mirror'?(a.classId==='hunter'?'hunter':'mage'):(FiestaGame.creatures[a.type]?.model||a.type),a.x,a.y,a.z+.09,a.h,a.angle,this.step*(player?(p.move?1.75:.5):1.5)+a.seed,idle,a.hit>0?.75:0,false,cast,attackFrame);
         gl.uniform1f(l.uMirror,0);
       }
       if(run.pet)for(const mesh of this.petMeshes[run.pet.id]||[])this.drawMesh(mesh,run.pet.x,run.pet.y,.35+.12*Math.sin(this.step*5),.9,run.pet.angle);
