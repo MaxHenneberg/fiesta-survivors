@@ -17,6 +17,8 @@ Diese Karte wird bei jedem erfolgreichen Aufgabenabschluss gemeinsam mit [AGENTS
 | [render.js](render.js), [spell-effects.js](spell-effects.js), [ui.js](ui.js) | Darstellung der Spielwelt, Zaubereffekte und Spieloberfläche. Allgemeine Styles liegen in `style.css`, spezialisierte unter anderem in `forge.css` und `welcome.css`. |
 | [assets/](assets/), [tests/](tests/) | Lokale Ressourcen für Entwicklung und Tests sowie Simulations-, Browser- und Exportprüfungen. Das Modellpaket `assets/roumen.js` lässt sich laut README mit `python tools/export_fiesta.py` erzeugen. |
 
+Die Bucht der Gier wird in [tools/export_bay.py](tools/export_bay.py) aus `RouCos03` importiert. Der Referenzausschnitt beginnt auf der 512 × 512 Pixel großen Minikarte bei (120, 164) und misst 108 × 95 Pixel. Gelände und Laufhöhe verwenden dieselben HTD-Dreiecke. Materialschichten, Uferwasser und platzierte Objekte stammen aus INI, BMP, NIF und SHMD. Die begehbare Insel ergibt sich aus der SHBD-Kollision und den gesperrten Brückendecks.
+
 ## Lokal prüfen
 
 Kommandos aus dem Repository-Stamm ausführen. Für den Browserimport eine Fiesta-Installation bereithalten.

@@ -9,7 +9,7 @@ import math
 import re
 import sys
 import time
-from collections import defaultdict, deque
+from collections import defaultdict
 from pathlib import Path
 
 import numpy as np
@@ -473,90 +473,8 @@ def selection():
 
 
 def bay_arena():
-    # The western small island on the original map (north is positive Y).
-    field=CLIENT/'resmap/field/RouCos03'
-    origin=np.array([8500.,14800.,-645.])
-    heightfile=field/'BigCoast.HTD'
-    sources.add(heightfile.relative_to(CLIENT).as_posix())
-    heights=np.frombuffer(heightfile.read_bytes(),dtype='<f4',offset=4,count=513*513).reshape(513,513)
-    # The simulation uses a single ground plane. Preserve the native shoreline
-    # layout and flatten the selected island arena for reliable movement.
-    x0,y0=6000,12300; cells=100
-    xx,yy=np.meshgrid(np.arange(cells+1),np.arange(cells+1))
-    vertices=np.stack(((x0+xx*50-origin[0])/UNIT,(y0+yy*50-origin[1])/UNIT,np.zeros_like(xx)),axis=-1).reshape(-1,3)
-    uv=np.stack((xx/2,yy/2),axis=-1).reshape(-1,2)
-    normals=np.tile([0,0,1],(len(vertices),1))
-    tris=[]
-    for y in range(cells):
-        for x in range(cells):
-            i=y*(cells+1)+x;tris.extend(((i,i+1,i+cells+1),(i+1,i+cells+2,i+cells+1)))
-    ground=mesh(vertices,normals,uv,tris,local_dds(CLIENT/'resmap/fieldTexture/send_01.dds'))
-    ground['bounds']=[-50,-50,50,50]
-    shmd=field/'RouCos03.shmd';sources.add(shmd.relative_to(CLIENT).as_posix())
-    lines=shmd.read_text(encoding='latin1').splitlines();placements=defaultdict(list)
-    for i,line in enumerate(lines):
-        match=re.fullmatch(r'(resmap[^ ]+\.nif)\s+(\d+)\s*',line.strip(),re.I)
-        if not match:continue
-        for row in lines[i+1:i+1+int(match[2])]:
-            x,y,z,qx,qy,qz,qw,scale=map(float,row.split())
-            if not (x0-300<x<x0+5300 and y0-300<y<y0+5300):continue
-            m=np.eye(4);m[:3,:3]=quat(qw,qx,qy,qz)*scale
-            # Place objects on the flattened ground while retaining their offset
-            # relative to the original terrain at their point of placement.
-            terrain=float(heights[min(512,max(0,round(y/50))),min(512,max(0,round(x/50)))])
-            m[3,:3]=[x,y,origin[2]+z-terrain]
-            placements[CLIENT/match[1].replace('\\','/')].append(m)
-    groups=defaultdict(list)
-    for path,places in placements.items():
-        print('Bucht der Gier · '+path.stem,flush=True)
-        data=read(path)
-        for g in data.blocks:
-            if not valid_geom(g) or not source(g) or g.flags&1:continue
-            v,n,uv,idx=raw_geometry(g);local=np.array(g.get_transform(data.roots[0]).as_list())
-            for place in places:
-                m=local@place;pos=((v@m)[:,:3]-origin)/UNIT
-                tex=texture(source(g));sector=tuple((np.mean(pos[:,:2],axis=0)//15).astype(int))
-                groups[(tex,sector)].append((pos,n@m[:3,:3],uv,idx))
-    scene=[ground]
-    for (tex,_),parts in groups.items():
-        v=[];n=[];uv=[];idx=[];size=0
-        for p,normals,coords,triangles in parts:
-            if size+len(p)>=65536:raise ValueError('Bucht mesh exceeds index limit')
-            v.extend(p);n.extend(normals);uv.extend(coords);idx.extend(triangles+size);size+=len(p)
-        item=mesh(v,n,uv,idx,tex);lo,hi=np.min(v,axis=0),np.max(v,axis=0);item['bounds']=[*lo[:2],*hi[:2]];scene.append(item)
-    shbd=field/'RouCos03.shbd';sources.add(shbd.relative_to(CLIENT).as_posix())
-    bits=np.unpackbits(np.frombuffer(shbd.read_bytes()[8:],dtype='u1'),bitorder='little').reshape(4096,4096)
-    rows=cols=cells*2;sub=bits[int(y0/6.25):int(y0/6.25)+4*rows,int(x0/6.25):int(x0/6.25)+4*cols]
-    grid=(sub.reshape(rows,4,cols,4).mean(axis=(1,3))>.24).astype('u1');grid[[0,-1],:]=1;grid[:,[0,-1]]=1
-    # Flood the blocked area from the crop edge to distinguish sea from
-    # obstacles enclosed by the island. Retain native collision for movement.
-    sea=np.zeros_like(grid);pending=deque()
-    for y in range(rows):
-        for x in (0,cols-1):
-            if grid[y,x] and not sea[y,x]:sea[y,x]=1;pending.append((y,x))
-    for x in range(cols):
-        for y in (0,rows-1):
-            if grid[y,x] and not sea[y,x]:sea[y,x]=1;pending.append((y,x))
-    while pending:
-        y,x=pending.popleft()
-        for dy,dx in ((1,0),(-1,0),(0,1),(0,-1)):
-            yy,xx=y+dy,x+dx
-            if 0<=yy<rows and 0<=xx<cols and grid[yy,xx] and not sea[yy,xx]:
-                sea[yy,xx]=1;pending.append((yy,xx))
-    land_tris=[]
-    for y in range(cells):
-        for x in range(cells):
-            if sea[y*2:y*2+2,x*2:x*2+2].all():continue
-            i=y*(cells+1)+x;land_tris.extend(((i,i+1,i+cells+1),(i+1,i+cells+2,i+cells+1)))
-    ground_normals=np.tile([0,0,1],(len(vertices),1))
-    gx,gy=np.meshgrid(np.arange(cells+1),np.arange(cells+1))
-    ground_uv=np.stack((gx/2,gy/2),axis=-1).reshape(-1,2)
-    ground=mesh(vertices,ground_normals,ground_uv,land_tris,ground['t']);ground['bounds']=[-50,-50,50,50]
-    water_vertices=np.array([[-1000,-1000,-.12],[1000,-1000,-.12],[-1000,1000,-.12],[1000,1000,-.12]])
-    water=mesh(water_vertices,np.tile([0,0,1],(4,1)),[[0,0],[200,0],[0,200],[200,200]],[[0,1,2],[1,3,2]],local_dds(CLIENT/'resmap/fieldTexture/TevaL_Water.dds'))
-    water['bounds']=[-1000,-1000,1000,1000];scene[0:1]=[water,ground]
-    nav=dict(w=cols,h=rows,x=-50,y=-50,step=.5,spawn={'x':22,'y':14},bits=pack(np.packbits(grid.ravel(),bitorder='little'),'u1'))
-    return scene,nav
+    import export_bay
+    return export_bay.export(sys.modules[__name__])
 
 
 def drop_models():

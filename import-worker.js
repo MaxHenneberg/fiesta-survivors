@@ -14,7 +14,7 @@ self.onmessage=async({data:{sources,files}})=>{
     if(!response.ok)throw Error("PyFFI konnte nicht geladen werden.");
     py.FS.mkdirTree("/lib/fiesta");py.unpackArchive(await response.arrayBuffer(),"zip",{extractDir:"/lib/fiesta"});
     py.FS.mkdirTree("/client/project/tools");
-    for(const name of ["export_fiesta.py","export_menu.py","export_forge.py","export_spells.py","export_character.py","export_worldmap.py","export_hunter.py","export_shadow.py","export_armor.py"]){
+    for(const name of ["export_fiesta.py","export_bay.py","export_menu.py","export_forge.py","export_spells.py","export_character.py","export_worldmap.py","export_hunter.py","export_shadow.py","export_armor.py"]){
       const exporter=await fetch("tools/"+name);if(!exporter.ok)throw Error("Der Konverter fehlt: "+name);
       py.FS.writeFile("/client/project/tools/"+name,await exporter.text());
     }
