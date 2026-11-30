@@ -40,6 +40,7 @@ ACTORS = {
     "werebear": ("WereBear", "WereBear_Bip01_Run.kf", None),
     "goblinking": ("GobleKing", "GobleKing_Bip01_Run.kf", None),
     "prisoner": ("Prisoner", "Prisoner_Bip01_Run.kf", None),
+    "karatempler": ("KaraTempler", "KaraTempler_Bip01_Run.kf", None),
     "torturer": ("Torturer", "Torturer_Bip01_Run.kf", None),
     "zombie": ("Zombie", "Zombie_Run_Bip01_Run.kf", None),
     "flyingstaff": ("FlyingStaff", "FlyingStaff_default_Run.kf", None),
@@ -299,7 +300,7 @@ def actors():
     for key, (folder, run, idle) in ACTORS.items():
         path = CLIENT / "reschar" / folder
         d = read(path / (folder+".nif"))
-        gs = [g for g in d.blocks if valid_geom(g) and source(g) and (key not in ("mage","skeleton","skelknight","skelwarrior","skelarcher") or not g.flags&1)]
+        gs = [g for g in d.blocks if valid_geom(g) and source(g) and (key not in ("mage","skeleton","skelknight","skelwarrior","skelarcher","goblin","goblinmage","goblinking") or not g.flags&1)]
         clips = []
         for fname, count in ((run, 10), (idle, 6)):
             if fname:

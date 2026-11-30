@@ -5,6 +5,8 @@
   const mapOf=area=>balance().maps[area||"roumen"];
   const mobOf=(area,type)=>mapOf(area).mob[type]||Object.values(balance().maps).map(m=>m.mob[type]).find(Boolean);
   function waveAt(area,time){const waves=mapOf(area).mob.wave_scaling;let remaining=Math.max(0,time),index=0;while(index<waves.length-1&&remaining>=waves[index].duration){remaining-=waves[index].duration;index++;}const w=waves[index],previous=waves[index-1],t=Math.max(0,Math.min(1,remaining/w.duration)),interpolate=(key,initial)=>{const from=previous?.[key]??initial,to=w[key]??from;return from+(to-from)*t;};return {index:index+1,total:waves.length,secondsLeft:Math.max(0,w.duration-remaining),hp:interpolate('hp_modifer_end',1),dmg:interpolate('dmg_modifer_end',1),loot:interpolate('loot_modifier_end',1),lootProgress:interpolate('loot_progress_end',0),speed:w.speed_modifier??1};}
+  // MobViewInfo.shn assigns these original shot effects to the two ranged enemies.
+  const ranged = {goblinmage:{kind:"enemy_goblinmage",range:10,interval:2.4,speed:6},karatempler:{kind:"enemy_karatempler",range:11,interval:2.2,speed:7}};
   const creatures = {
     slime: {size:1.05, color:"#b1e384"},
     kebing:{size:1.35, color:"#81c49f"},
@@ -19,7 +21,7 @@
     ghost:{size:1.9,color:"#abc4de"},
     zombieking:{size:3.6,color:"#acbd75",model:"zombie"},
     goblin:{size:1.7,color:"#c7ba85"}, goblinmage:{size:1.7,color:"#c7ba85"}, werebear:{size:2.2,color:"#a78963"}, goblinking:{size:3.4,color:"#c7ba85",model:"goblinking"},
-    prisoner:{size:1.8,color:"#c7ba85"}, torturer:{size:2.1,color:"#b6a180"}, torturerking:{size:3.3,color:"#b6a180",model:"torturer"},
+    karatempler:{size:1.9,color:"#b9b1a5"}, prisoner:{size:1.8,color:"#c7ba85"}, torturer:{size:2.1,color:"#b6a180"}, torturerking:{size:3.3,color:"#b6a180",model:"torturer"},
     kingslime:{size:3.70, color:"#a8e580"},
     skeleton:{size:1.7,color:"#d6d8d1"},
     skelwarrior:{size:1.95,color:"#c7c0a2"},
@@ -128,7 +130,7 @@
       Object.assign(this,{phase:"ready",time:0,kills:0,level:1,xp:0,need:balance().character[1].xp_needed,wave:1,
         player:{...point,angle:0,move:false,hp:balance().character[1].hp,maxHP:balance().character[1].hp,power:balance().player.classes.mage.power,interval:balance().player.attack_interval,bolts:1,fire:0,ice:0,lightning:0,
           aura:0,magnet:balance().player.magnet_radius,speed:balance().player.movement.speed,inv:0,dash:0,dashMax:balance().player.movement.dash_cooldown,dashTime:0,dx:0,dy:-1},
-        enemies:[],shots:[],gems:[],materials:{Elrue:0,Lix:0,Xir:0,Karis:0},effects:[],events:[],ranks:{},choices:[],nextId:0,
+        enemies:[],shots:[],enemyShots:[],gems:[],materials:{Elrue:0,Lix:0,Xir:0,Karis:0},effects:[],events:[],ranks:{},choices:[],nextId:0,
         damageMeter:{startedAt:0,totals:{}},spawnClock:0,hunterCastUntil:0,attackClock:balance().player.initial_attack_delay,pulseClock:balance().player.initial_aura_delay,spellClocks:{fire:0,ice:0,lightning:0},bossRewards:[],bossSent:false,boss:null,routeClock:0});
       this.dungeon=null;
       if(this.area==='specialization'&&this.nav.rooms){
@@ -243,6 +245,7 @@
       if(e.hp<=0)return;
       e.hp-=damage;e.hit=.14;
       if(e.hp>0)return;
+      this.enemyShots=this.enemyShots.filter(shot=>shot.owner!==e);
       this.kills++;
       this.fx("burst",e.x,e.y,creatures[e.type].color,.40,1.2);
       const loot=mapOf(this.area).loot,wave=waveAt(this.area,this.combatTime()),boss=e.type===mapOf(this.area).mob.spawn.boss;
@@ -422,17 +425,47 @@
             if(visible){e.shotClock=balance().player.boss_abilities.mirror_attack_interval;this.fx("ring",p.x,p.y,"#c189ed",.35,1);if(p.inv<=0){p.hp=Math.max(0,p.hp-Math.max(1,Math.ceil(stats.base_dmg*(e.strength||1)*(e.type===spawn.boss?1:balance().player.enemy_damage_multiplier)*100/(100+(p.defense||0)*balance().player.defense_coefficient))));p.inv=balance().player.invulnerability;this.events.push("hurt");if(!p.hp){this.phase="lost";this.events.push("end");return;}}}
           }
         }
+        const rangedAttack=ranged[e.type];
+        if(rangedAttack){
+          e.shotClock=(e.shotClock??.8)-dt;
+          if(e.shotClock<=0&&dist<rangedAttack.range&&dist>.01){
+            const steps=Math.max(1,Math.ceil(dist/this.nav.step));let visible=true;
+            for(let i=1;i<steps;i++){const t=i/steps;if(!this.nav.fits(e.x+(p.x-e.x)*t,e.y+(p.y-e.y)*t,.05)){visible=false;break;}}
+            if(visible){const dx=(p.x-e.x)/dist,dy=(p.y-e.y)/dist;e.shotClock=rangedAttack.interval;e.angle=Math.atan2(dx,-dy);this.enemyShots.push({owner:e,kind:rangedAttack.kind,x:e.x,y:e.y,dx,dy,speed:rangedAttack.speed,life:4,start:this.time,damage:stats.base_dmg*(e.strength||1)*balance().player.enemy_damage_multiplier});}
+          }
+        }
         const target=this.nav.toward(e,p),dx=target.x-e.x,dy=target.y-e.y,dl=Math.hypot(dx,dy)||1;
         e.slow=Math.max(0,(e.slow||0)-dt);
         const speed=stats.speed*waveAt(this.area,this.combatTime()).speed*(e.charge>0?balance().player.boss_abilities.slime_charge_speed_modifier:1)*(e.slow>0?balance().player.boss_abilities.slow_speed_modifier:1)*(p.hunter_protectionUntil>this.time?balance().player.skills.hunter.protection_speed_modifier:1);
-        if(dist>.33){this.nav.move(e,dx/dl*speed*dt,dy/dl*speed*dt,.085);e.angle=Math.atan2(dx,-dy);}
-        if(dist<(e.type==="kingslime"?balance().player.slime_hit_radius:balance().player.enemy_hit_radius)&&p.inv<=0){
+        if(dist>(rangedAttack?6:.33)){this.nav.move(e,dx/dl*speed*dt,dy/dl*speed*dt,.085);e.angle=Math.atan2(dx,-dy);}
+        if(!rangedAttack&&dist<(e.type==="kingslime"?balance().player.slime_hit_radius:balance().player.enemy_hit_radius)&&p.inv<=0){
           if(p.hunter_dodge&&this.random()<p.hunter_dodge){p.inv=balance().player.dodge_invulnerability;continue;}
           p.hp=Math.max(0,p.hp-Math.max(1,Math.ceil(stats.base_dmg*(e.strength||1)*(e.type===spawn.boss?1:balance().player.enemy_damage_multiplier)*100/(100+(p.defense||0)*balance().player.defense_coefficient))));p.inv=balance().player.invulnerability;this.events.push("hurt");
           this.fx("ring",p.x,p.y,"#ff907e",.4,1.2);
           if(!p.hp){this.phase="lost";this.events.push("end");return;}
         }
       }
+      // Projectiles keep their firing direction; segment collision prevents fast shots tunnelling through the player.
+      for(const shot of this.enemyShots){
+        if(shot.owner.hp<=0){shot.life=0;continue;}
+        shot.life-=dt;const ox=shot.x,oy=shot.y,dx=shot.dx*shot.speed*dt,dy=shot.dy*shot.speed*dt;
+        const steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)/this.nav.step));
+        for(let i=1;i<=steps&&shot.life>0;i++){
+          const x=ox+dx*i/steps,y=oy+dy*i/steps;
+          if(!this.nav.fits(x,y,.05)){shot.life=0;break;}
+          shot.x=x;shot.y=y;
+          if(Math.hypot(p.x-x,p.y-y)<.45){
+            shot.life=0;
+            if(p.inv<=0){
+              if(p.hunter_dodge&&this.random()<p.hunter_dodge){p.inv=balance().player.dodge_invulnerability;break;}
+              p.hp=Math.max(0,p.hp-Math.max(1,Math.ceil(shot.damage*100/(100+(p.defense||0)*balance().player.defense_coefficient))));p.inv=balance().player.invulnerability;this.events.push("hurt");
+              this.fx("ring",p.x,p.y,"#ff907e",.4,1.2);
+              if(!p.hp){this.phase="lost";this.events.push("end");return;}
+            }
+          }
+        }
+      }
+      this.enemyShots=this.enemyShots.filter(shot=>shot.life>0&&shot.owner.hp>0);
       this.attackClock-=dt;
       nearby.sort((a,b)=>a.dist-b.dist);
       if(this.classId==="hunter")this.castHunter(dt,nearby);else this.castSpells(dt,nearby);

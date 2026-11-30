@@ -12,7 +12,7 @@
     "boss_only": false,
     "category": "material",
     "group": "material",
-    "available_after": 90,
+    "available_after": 60,
     "tier": 2
   },
   "Xir": {
@@ -20,7 +20,7 @@
     "boss_only": false,
     "category": "material",
     "group": "material",
-    "available_after": 240,
+    "available_after": 120,
     "tier": 2
   },
   "Karis": {

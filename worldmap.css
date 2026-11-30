@@ -1,5 +1,5 @@
 #worldmap[hidden]{display:none}#worldmap{position:fixed;inset:0;z-index:20;background:#07191de8;display:grid;place-items:center;padding:12px;overflow:auto}
-.worldmap-dialog{width:min(1024px,100%,calc((100dvh - 200px)*1.333333));min-width:min(300px,100%)}
+.worldmap-dialog{width:min(1024px,100%,calc((100dvh - 144px)*1.333333));min-width:min(300px,100%)}
 .worldmap-art{position:relative;width:100%;aspect-ratio:4/3;background:center/100% 100% no-repeat}
 .worldmap-close{position:absolute;left:95%;top:3%;width:2.6%;aspect-ratio:1;border:0;padding:0;background:center/contain no-repeat;cursor:pointer}
 .worldmap-marker{position:absolute;transform:translate(-50%,-50%);width:max(22px,3.2%);aspect-ratio:1;border:2px solid #f9df79;border-radius:50%;background:#123d55aa;box-shadow:0 0 0 2px #1b1911,0 0 10px #ffdf78;cursor:pointer}

@@ -1,7 +1,7 @@
 {
   "wave_scaling": [
     {
-      "duration": 45,
+      "duration": 30,
       "hp_modifer_end": 1.20725,
       "dmg_modifer_end": 1.20725,
       "loot_modifier_end": 1,
@@ -11,11 +11,11 @@
       "spawn_rarity": {
         "prisoner": 1,
         "torturer": 1,
-        "skeleton": 1
+        "karatempler": 1
       }
     },
     {
-      "duration": 45,
+      "duration": 30,
       "hp_modifer_end": 1.3145,
       "dmg_modifer_end": 1.3145,
       "loot_modifier_end": 1,
@@ -25,11 +25,11 @@
       "spawn_rarity": {
         "prisoner": 1,
         "torturer": 1,
-        "skeleton": 1
+        "karatempler": 1
       }
     },
     {
-      "duration": 45,
+      "duration": 30,
       "hp_modifer_end": 1.42175,
       "dmg_modifer_end": 1.42175,
       "loot_modifier_end": 1,
@@ -39,11 +39,11 @@
       "spawn_rarity": {
         "prisoner": 1,
         "torturer": 1,
-        "skeleton": 1
+        "karatempler": 1
       }
     },
     {
-      "duration": 45,
+      "duration": 30,
       "hp_modifer_end": 1.529,
       "dmg_modifer_end": 1.529,
       "loot_modifier_end": 1,
@@ -53,11 +53,11 @@
       "spawn_rarity": {
         "prisoner": 1,
         "torturer": 1,
-        "skeleton": 1
+        "karatempler": 1
       }
     },
     {
-      "duration": 120,
+      "duration": 30,
       "hp_modifer_end": 1.815,
       "dmg_modifer_end": 1.815,
       "loot_modifier_end": 1,
@@ -67,7 +67,7 @@
       "spawn_rarity": {
         "prisoner": 1,
         "torturer": 1,
-        "skeleton": 1
+        "karatempler": 1
       }
     }
   ],
@@ -92,7 +92,7 @@
       },
       {
         "after": 58,
-        "mob": "skeleton",
+        "mob": "karatempler",
         "weight": 27
       }
     ],
@@ -116,14 +116,6 @@
     "speed": 1.75,
     "xp": 3
   },
-  "skeleton": {
-    "name": "Skelett",
-    "portrait": "Skeleton",
-    "base_hp": 80,
-    "base_dmg": 19,
-    "speed": 1.9,
-    "xp": 2
-  },
   "torturerking": {
     "name": "Folterkönig",
     "portrait": "Torturer",
@@ -131,5 +123,13 @@
     "base_dmg": 37,
     "speed": 1.7,
     "xp": 0
+  },
+  "karatempler": {
+    "name": "Karazan-Templer",
+    "portrait": "KaraTempler",
+    "base_hp": 80,
+    "base_dmg": 19,
+    "speed": 1.9,
+    "xp": 2
   }
 }

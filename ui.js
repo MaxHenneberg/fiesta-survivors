@@ -75,7 +75,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
   function clearInput(){pressed.clear();}
   function launch(){
     const gear=forge.classGear(profile,selectedClass);clearInput();settled=false;run.start(forge.weaponBonus(profile,selectedClass),gear.weapon,forge.armorDefense(profile,selectedClass),selectedClass,gear.bow==='crossbow'?'crossbow':'bow');run.armorLevel=gear.equippedArmor;run.armorEquipment=gear.equippedArmorSlots;run.weaponId=selectedClass==='hunter'?gear.bow:profile.staff;run.petSystem.start(run,profile.pet);sound("start");
-    const track=area==='moon'?media.moonMusic:media.music;
+    const track=area==='moon'?media.moonMusic:area==='goblin'?media.goblinMusic:media.music;
     if(track){if(music.getAttribute('src')!==track)music.src=track;}else music.removeAttribute('src');
     music.currentTime=0;renderer.forceCamera=true;
     document.querySelector('.stats-label span').textContent=selectedClass==='hunter'?'JÄGER':'MAGIER';

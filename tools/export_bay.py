@@ -148,7 +148,7 @@ def export(api, area='bay'):
         name, filename, rect, origin, spawn = 'RouCos03', 'BigCoast.HTD', MINIMAP_RECT, ORIGIN, SPAWN
     elif area in ('goblin', 'scaffold'):
         name, rect, xy = {
-            'goblin': ('EldGbl01', (170, 32, 242, 94), (205, 193)),
+            'goblin': ('EldGbl01', (170, 12, 242, 94), (205, 193)),
             'scaffold': ('EldPri02', (83, 69, 175, 136), (129, 153)),
         }[area]
         filename, origin, spawn = name+'.HTD', np.array([xy[0]*UNIT,xy[1]*UNIT,0.]), (0,0)
@@ -188,6 +188,9 @@ def export(api, area='bay'):
         data = api.read(path)
         for g in data.blocks:
             if not api.valid_geom(g) or not api.source(g) or g.flags&1:
+                continue
+            # Lightball sprites are particles; displaying their static mesh makes purple disks.
+            if area == 'scaffold' and api.source(g).file_name.decode('latin1').split('\\')[-1].lower() == 'lightball2.tga':
                 continue
             v,n,uv,idx = api.raw_geometry(g)
             local = np.array(g.get_transform(data.roots[0]).as_list())

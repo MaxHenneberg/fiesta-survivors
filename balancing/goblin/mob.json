@@ -1,7 +1,7 @@
 {
   "wave_scaling": [
     {
-      "duration": 45,
+      "duration": 30,
       "hp_modifer_end": 1.20725,
       "dmg_modifer_end": 1.20725,
       "loot_modifier_end": 1,
@@ -15,7 +15,7 @@
       }
     },
     {
-      "duration": 45,
+      "duration": 30,
       "hp_modifer_end": 1.3145,
       "dmg_modifer_end": 1.3145,
       "loot_modifier_end": 1,
@@ -29,7 +29,7 @@
       }
     },
     {
-      "duration": 45,
+      "duration": 30,
       "hp_modifer_end": 1.42175,
       "dmg_modifer_end": 1.42175,
       "loot_modifier_end": 1,
@@ -43,7 +43,7 @@
       }
     },
     {
-      "duration": 45,
+      "duration": 30,
       "hp_modifer_end": 1.529,
       "dmg_modifer_end": 1.529,
       "loot_modifier_end": 1,
@@ -57,7 +57,7 @@
       }
     },
     {
-      "duration": 120,
+      "duration": 30,
       "hp_modifer_end": 1.815,
       "dmg_modifer_end": 1.815,
       "loot_modifier_end": 1,

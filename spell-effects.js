@@ -204,6 +204,9 @@
         const angle=hunter?Math.atan2(dx,-dy)-r.cam.angle:Math.atan2(-dx,dy);
         this.clip(s.kind,"flight",x,y,z,angle,age,.043,hunter?-100:100);
       }
+      if(!ground)for(const shot of run.enemyShots||[]){
+        this.clip(shot.kind,"flight",shot.x,shot.y,.95,Math.atan2(-shot.dx,shot.dy),run.time-shot.start,.043,100);
+      }
       const weaponClip=(run.classId==="hunter"?"hunterWeapon":"weapon")+run.weaponLevel;
       if(!ground&&this.clips[weaponClip])for(const socket of weapon||[]){
         const basis=socket.axis?staffBasis(socket.axis):identityBasis;
