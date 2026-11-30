@@ -2,7 +2,7 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 
 module.exports = async function verifyForge(page, screenshots) {
-  for (const [weapon, roll, expected, width] of [[0,.5,1,1100],[6,.99,7,390],[6,.01,8,390]]) {
+  for (const [weapon, roll, expected, width] of [[0,.5,1,1100],[6,.99,7,1440],[6,.01,8,1440]]) {
     const material = weapon===0?"Elrue":"Xir";
     await page.evaluate(({weapon,material})=>{
       localStorage.setItem("fiesta-survivors.gear.v2",JSON.stringify({version:1,weapon,runs:1,materials:{[material]:2}}));

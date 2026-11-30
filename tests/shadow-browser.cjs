@@ -26,8 +26,8 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||"playwright");
     await page.goto("http://127.0.0.1:"+port);
     await page.locator("#selectMage:visible").click();await page.locator("#start").click();
     await page.locator("#shadowSelect").click();await page.locator("#worldmapGo").click();
-    for(const width of [1100,390]){
-      await page.setViewportSize({width,height:width===390?844:720});
+    for(const width of [1100,1440]){
+      await page.setViewportSize({width,height:width===1440?900:720});
       for(const scene of ["door","fog","dark"]){
         await page.evaluate(scene=>{
           const r=window.testRun;r.start();r.player.inv=999;r.spawnClock=999;
@@ -51,6 +51,6 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||"playwright");
       }
     }
     assert.deepEqual(errors,[]);
-    console.log("Dungeon entrance, spreading fog and guarded blue corridor rendered on desktop and mobile.");
+    console.log("Dungeon entrance, spreading fog and guarded blue corridor rendered on two desktop window sizes.");
   }finally{if(browser)await browser.close();server.kill();}
 })().catch(e=>{console.error(e);process.exitCode=1;});

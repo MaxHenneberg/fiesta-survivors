@@ -269,7 +269,7 @@ const media=["ressound/Field_BRIGHT02.mp3",...["SFX_Click.wav","SFX_LearnSkill.w
     await page.waitForFunction(()=>document.querySelector('#hpText').textContent==='30,3 / 120,3');
     assert.equal(await page.locator('#hpProgress').getAttribute('aria-valuetext'),'30,3 von 120,3 Lebenspunkten');
     assert(await page.locator('#bossSprite').evaluate(e=>e.src===window.__testAssets.menu.mobPortraitBat));
-    for(const viewport of [{width:390,height:844},{width:667,height:375},{width:1100,height:720}]){
+    for(const viewport of [{width:1440,height:900},{width:1100,height:720}]){
       await page.setViewportSize(viewport);
       for(const [bar, label] of [['#bossProgress','#bossHealthText'],['#hpProgress','#hpText']]){
         const bounds=await page.locator(bar).boundingBox(), text=await page.locator(label).boundingBox();
@@ -288,13 +288,13 @@ const media=["ressound/Field_BRIGHT02.mp3",...["SFX_Click.wav","SFX_LearnSkill.w
     await page.keyboard.press("Escape");assert.equal(await page.locator("#dialogTitle").innerText(),"Pause");
     await page.reload();await page.locator("#selectMage:visible").waitFor();console.log("Reload from IndexedDB passed");
     assert((await page.evaluate(()=>window.__testProfile.staffs)).includes('roumenstaff'),'new progress must survive reload');assert.equal(await page.evaluate(()=>localStorage.getItem('fiesta-survivors.muted')),'1');
-    await page.setViewportSize({width:390,height:844});await page.waitForTimeout(150);await page.screenshot({path:path.join(dir,"mage-mobile.jpg")});
-    await page.locator("#selectHunter").click();assert.equal(await page.locator("#className").innerText(),"Jäger");await page.locator("#start").click();await page.locator('[data-area="bay"]').click();await page.locator('#worldmapGo').click();await page.evaluate(()=>{const r=window.__testRun;r.need=100;r.xp=15;r.level=5;});await page.waitForTimeout(350);await page.screenshot({path:path.join(dir,'hud-progress-hunter-mobile.png')});await page.mouse.move(100,500);await page.mouse.down();await page.mouse.move(160,475);
-    await page.locator("#stick:visible").waitFor();await page.mouse.up();await page.locator("#pause").click();assert.equal(await page.locator("#dialogTitle").innerText(),"Pause");
+    await page.locator("#selectHunter").click();assert.equal(await page.locator("#className").innerText(),"Jäger");await page.locator("#start").click();await page.locator('[data-area="bay"]').click();await page.locator('#worldmapGo').click();await page.evaluate(()=>{const r=window.__testRun;r.need=100;r.xp=15;r.level=5;});await page.waitForTimeout(350);await page.screenshot({path:path.join(dir,'hud-progress-hunter.png')});
+    await page.keyboard.press("Space");await page.waitForFunction(()=>document.querySelector("#dash").disabled);
+    await page.locator("#pause").click();assert.equal(await page.locator("#dialogTitle").innerText(),"Pause");
     await require("./hunter-effects-browser.cjs")(page);
     await require("./spell-browser.cjs")(page,dir);
     await require("./forge-browser.cjs")(page,dir);
     assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.deepEqual(gameRequests,[]);
-    console.log("Folder selection, local conversion, gameplay, desktop/mobile and cache passed on a separate static host");
+    console.log("Folder selection, local conversion, gameplay, desktop and cache passed on a separate static host");
   }finally{if(browser)await browser.close();if(server)server.kill();fs.rmSync(temp,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});

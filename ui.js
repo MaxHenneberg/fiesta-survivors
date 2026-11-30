@@ -43,7 +43,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
   };
   function loot(){return forge.names.filter(n=>run.materials[n]>0).map(n=>run.materials[n]+" "+n).join(" · ")||"Keine Steine gesammelt";}
   mountForge(FIESTA_ASSETS.forge,profile,storeGear,sound,()=>selectedClass,FIESTA_ASSETS.character?.bowIcon,FIESTA_ASSETS.dropIcons);
-  const pressed=new Set();let direction={x:0,y:0},pointer=null,origin=null,last=0,lastPhase="",toastTime=0,muted=false,best=0,renderer;
+  const pressed=new Set();let last=0,lastPhase="",toastTime=0,muted=false,best=0,renderer;
   const clock=n=>Math.floor(n/60)+":"+String(Math.floor(n%60)).padStart(2,"0");
   try{best=Number(localStorage.getItem("fiesta-survivors.best.v2"))||0;muted=localStorage.getItem("fiesta-survivors.muted")==="1";}catch{}
   const music=new Audio(media.music);music.loop=true;music.volume=.19;
@@ -52,7 +52,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
     if(!media.music||muted||run.phase==="ready"||run.phase==="paused"||run.phase==="won"||run.phase==="lost")music.pause();else music.play().catch(()=>{});}
   $("audio").onclick=()=>{muted=!muted;try{localStorage.setItem("fiesta-survivors.muted",muted?"1":"0");}catch{}syncAudio();};
   function toast(text,seconds=2){$("toast").textContent=text;$("toast").style.opacity=1;toastTime=seconds;}
-  function clearInput(){pressed.clear();direction={x:0,y:0};pointer=null;$("stick").hidden=true;}
+  function clearInput(){pressed.clear();}
   function launch(){
     const gear=forge.classGear(profile,selectedClass);clearInput();settled=false;run.start(forge.weaponBonus(profile,selectedClass),gear.weapon,forge.armorDefense(profile,selectedClass),selectedClass,gear.bow==='crossbow'?'crossbow':'bow');run.armorLevel=gear.equippedArmor;run.armorEquipment=gear.equippedArmorSlots;run.weaponId=selectedClass==='hunter'?gear.bow:profile.staff;run.petSystem.start(run,profile.pet);sound("start");music.currentTime=0;renderer.forceCamera=true;
     document.querySelector('.stats-label span').textContent=selectedClass==='hunter'?'JÄGER':'MAGIER';
@@ -115,7 +115,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
   function choose(i){run.choose(i);sync();if(run.phase==="upgrade")dialog();}
   function controls(){
     const yes=(...keys)=>keys.some(k=>pressed.has(k))?1:0;
-    return{x:direction.x+yes("KeyD","ArrowRight")-yes("KeyA","ArrowLeft"),y:direction.y+yes("KeyW","ArrowUp")-yes("KeyS","ArrowDown")};
+    return{x:yes("KeyD","ArrowRight")-yes("KeyA","ArrowLeft"),y:yes("KeyW","ArrowUp")-yes("KeyS","ArrowDown")};
   }
   window.addEventListener("keydown",e=>{
     if(e.ctrlKey||e.metaKey||e.altKey)return;
@@ -132,17 +132,6 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
   function inactive(){if(run.phase==="playing")pause();else clearInput();}
   window.addEventListener("blur",inactive);document.addEventListener("visibilitychange",()=>{if(document.hidden)inactive();});
   const canvas=$("world");
-  canvas.addEventListener("pointerdown",e=>{
-    if(run.phase!=="playing"||pointer!==null)return;
-    pointer=e.pointerId;origin={x:e.clientX,y:e.clientY};canvas.setPointerCapture(pointer);
-    const stick=$("stick");stick.hidden=false;stick.style.left=origin.x+"px";stick.style.top=origin.y+"px";stick.firstElementChild.style.transform="";
-  });
-  canvas.addEventListener("pointermove",e=>{
-    if(e.pointerId!==pointer)return;
-    const dx=e.clientX-origin.x,dy=e.clientY-origin.y,len=Math.max(32,Math.hypot(dx,dy));
-    direction={x:dx/len,y:-dy/len};$("stick").firstElementChild.style.transform="translate("+direction.x*26+"px,"+(-direction.y*26)+"px)";
-  });
-  for(const event of ["pointerup","pointercancel","lostpointercapture"])canvas.addEventListener(event,e=>{if(e.pointerId===pointer){direction={x:0,y:0};pointer=null;$("stick").hidden=true;}});
   $("overlay").addEventListener("keydown",e=>{if(e.key!=="Tab")return;const b=[...$("options").querySelectorAll("button")];
     if(e.shiftKey&&document.activeElement===b[0]){e.preventDefault();b.at(-1).focus();}else if(!e.shiftKey&&document.activeElement===b.at(-1)){e.preventDefault();b[0].focus();}});
   const map=$("map").getContext("2d"),mapBase=document.createElement("canvas");

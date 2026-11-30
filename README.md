@@ -1,8 +1,8 @@
 # Fiesta Survivors – Nacht über Roumen
 
-Die Webadresse von Fiesta Survivors mit aktiviertem WebGL öffnen. Zum lokalen Start unter Windows im Projektordner `Start.cmd` ausführen (benötigt Node.js). Beim ersten Besuch auf **Spielordner auswählen** klicken und den Sprachordner wählen, in dem `reschar` und `resmap` liegen, etwa `C:\Program Files (x86)\Glyph\Games\FiestaOnline\DE`. Eine Rückfrage zur Ordnerauswahl im Browser bestätigen.
+Die Webadresse von Fiesta Survivors in einem Desktop-Browser mit aktiviertem WebGL öffnen. Zum lokalen Start unter Windows im Projektordner `Start.cmd` ausführen (benötigt Node.js). Beim ersten Besuch auf **Spielordner auswählen** klicken und den Sprachordner wählen, in dem `reschar` und `resmap` liegen, etwa `C:\Program Files (x86)\Glyph\Games\FiestaOnline\DE`. Eine Rückfrage zur Ordnerauswahl im Browser bestätigen.
 
-Mit WASD oder den Pfeiltasten bewegen, mit der Leertaste spurten, mit Esc pausieren. Auf Touchscreens zum Bewegen über die Spielfläche ziehen und für den Spurt auf die Schaltfläche tippen. Rubi greift selbstständig an. Seelensplitter schalten neue Fähigkeiten frei. Nach fünf Minuten erscheint der Boss des gewählten Gebiets.
+Mit WASD oder den Pfeiltasten bewegen, mit der Leertaste spurten, mit Esc pausieren. Rubi greift selbstständig an. Seelensplitter schalten neue Fähigkeiten frei. Nach fünf Minuten erscheint der Boss des gewählten Gebiets.
 
 ## Fortschritt und Beute
 

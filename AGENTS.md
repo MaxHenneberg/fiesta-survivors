@@ -2,6 +2,12 @@
 
 Diese Regeln gelten für das gesamte Repository. Einstiegspunkte und Prüfkommandos stehen in [Repomap.md](Repomap.md). Für einzelne Verzeichnisse zusätzlich die dort geltenden AGENTS.md lesen.
 
+## Arbeitsordner und Zielplattform
+
+Alle Projektarbeiten einschließlich Story-Worktrees, erzeugter Assets und Prüfergebnisse gehören unter `C:\Development\FiestaSurvivors`. Den Fiesta-Client unter `C:\Program Files (x86)\Glyph\Games\FiestaOnline\DE` ausschließlich als schreibgeschützte Referenz für Originalassets verwenden.
+
+Fiesta Survivors unterstützt ausschließlich Desktop-Browser mit Maus und Tastatur. Bedienung und Layouts für Desktop-Fenster entwickeln und prüfen.
+
 ## Dokumentationsabgleich bei jeder Aufgabe
 
 Vor dem erfolgreichen Abschluss jeder Aufgabe AGENTS.md und [Repomap.md](Repomap.md) mit dem tatsächlichen Stand des Repositories abgleichen. Geänderte Arbeitsabläufe, Prüfkommandos und Abnahmeregeln in AGENTS.md nachführen. Neue, verschobene oder entfernte Module, Einstiegspunkte, Datenflüsse und Deployment-Schritte in Repomap.md nachführen. Beide Dateien auf widersprüchliche Angaben prüfen und nötige Anpassungen zusammen mit der Aufgabe übernehmen.
@@ -26,7 +32,7 @@ Im Sprintprotokoll Story-ID, Beschreibung, Kriterien, Abhängigkeiten, Agent, Wo
 - Die echte PR-Preview anhand von Deployment, Workflow-Ausgabe oder PR-Kommentar lokalisieren. PR-Zuordnung, erfolgreichen Lauf, geprüfte SHA, Erreichbarkeit und geladene Ressourcen kontrollieren. Der in [Repomap.md](Repomap.md) beschriebene Pages-Workflow veröffentlicht main und die PR-Vorschauen. Die Commitzuordnung steht in der jeweiligen `commit.txt`. Fehlt für die Story ein nachweisbares PR-Deployment, ist die Preview-Abnahme BLOCKED.
 - Die benötigten Daten in der Preview herstellen und tatsächlich prüfen. Für dieses Spiel kommen ein frisches Browserprofil, der Import eines echten Clientordners, ein gefüllter Cache, verschiedene Klassen, Ausrüstung, Gebiete und fortgeschrittene Spielstände infrage. Je nach Kriterium leere, gefüllte, ungültige und Grenzzustände einbeziehen. Nur unterstützte Testmechanismen verwenden und Produktionsdaten schützen.
 - Der Orchestrator führt jeden relevanten Nutzerablauf selbst auf dem Deployment aus. Pro Kriterium Ausgangszustand, Schritte, erwartetes und beobachtetes Verhalten, PASS/FAIL und aussagekräftige Belege festhalten. Bei Persistenz auch Navigation oder Neuladen prüfen.
-- Geänderte Oberflächen mit realistischen Daten auf Desktop- und schmalem Touch-Viewport prüfen, bei Layoutwechseln zusätzlich bei mittlerer Breite. Ausrichtung, Typografie, Kontrast, Umbrüche, Überläufe, Scrollen, sichtbare Beschriftung, Fokus und Tastaturbedienung kontrollieren. Betroffene Dialoge, Formulare und Bedienelemente in relevanten Lade-, Leer-, Fehler-, Erfolgs- und deaktivierten Zuständen bedienen. Benachbarte Ansichten erneut öffnen und Konsole, Netzwerkanfragen und Assets kontrollieren.
+- Geänderte Oberflächen mit realistischen Daten in unterschiedlich großen Desktop-Fenstern mit Maus und Tastatur prüfen. Ausrichtung, Typografie, Kontrast, Umbrüche, Überläufe, Scrollen, sichtbare Beschriftung, Fokus und Tastaturbedienung kontrollieren. Betroffene Dialoge, Formulare und Bedienelemente in relevanten Lade-, Leer-, Fehler-, Erfolgs- und deaktivierten Zuständen bedienen. Benachbarte Ansichten erneut öffnen und Konsole, Netzwerkanfragen und Assets kontrollieren.
 
 ## Fehlerbehandlung und Abschluss
 

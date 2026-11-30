@@ -1,7 +1,7 @@
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||"playwright"),fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict"),{execFileSync}=require("node:child_process");
 const root=path.join(__dirname,".."),screens=path.join(__dirname,".screens");
 (async()=>{const browser=await chromium.launch({channel:"chrome",headless:true,args:["--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
-try{fs.mkdirSync(screens,{recursive:true});for(const viewport of [{width:1100,height:720},{width:390,height:844}]){
+try{fs.mkdirSync(screens,{recursive:true});for(const viewport of [{width:1100,height:720},{width:1440,height:900}]){
   const page=await browser.newPage({viewport}),errors=[];page.on("pageerror",e=>errors.push(e.message));
   await page.setContent(fs.readFileSync(path.join(root,"index.html"),"utf8"));await page.evaluate(config=>{window.FiestaBalance=config},require('../balancing'));
   for(const name of ["style.css","character.css"])await page.addStyleTag({path:path.join(root,name)});

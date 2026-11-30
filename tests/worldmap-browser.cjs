@@ -2,7 +2,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const root=path.resolve(__dirname,'..'),read=p=>fs.readFileSync(path.join(root,p),'utf8');
 (async()=>{const browser=await chromium.launch({channel:'chrome',headless:true});try{
-  for(const viewport of [{width:1100,height:800},{width:390,height:844}]){
+  for(const viewport of [{width:1100,height:800},{width:1440,height:900}]){
     const page=await browser.newPage({viewport});
     await page.setContent('<style>'+read('worldmap.css')+'</style><button id="open">Weltkarte</button>');
     await page.addScriptTag({content:read('worldmap.js')});
@@ -15,5 +15,5 @@ const root=path.resolve(__dirname,'..'),read=p=>fs.readFileSync(path.join(root,p
     await page.click('#open');await page.getByRole('button',{name:'Roumen auswählen'}).click();await page.click('#worldmapGo');assert.equal(await page.evaluate(()=>window.selected),'roumen');
     await page.click('#open');await page.keyboard.press('Escape');assert.equal(await page.locator('#worldmap').isHidden(),true);await page.close();
   }
-  console.log('Original world map area selection and keyboard dismissal passed on desktop/mobile.');
+  console.log('Original world map area selection and keyboard dismissal passed on desktop.');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

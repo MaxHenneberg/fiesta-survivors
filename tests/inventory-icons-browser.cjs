@@ -1,7 +1,7 @@
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright'),fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const root=path.resolve(__dirname,'..');
 (async()=>{const browser=await chromium.launch({channel:'chrome',headless:true});try{
-  for(const viewport of [{width:1100,height:720},{width:390,height:844}]){
+  for(const viewport of [{width:1100,height:720},{width:1440,height:900}]){
     const page=await browser.newPage({viewport}),errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.setContent(fs.readFileSync(path.join(root,'index.html'),'utf8'));await page.evaluate(config=>{window.FiestaBalance=config},require('../balancing'));
     for(const n of ['style.css','character.css'])await page.addStyleTag({path:path.join(root,n)});

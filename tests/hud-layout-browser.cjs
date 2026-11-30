@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 const root=path.resolve(__dirname,'..');
 (async()=>{
  const browser=await chromium.launch({channel:'chrome',headless:true});
- try {for(const viewport of [{width:1100,height:800},{width:390,height:844},{width:568,height:320}]){
+ try {for(const viewport of [{width:1100,height:800},{width:1440,height:900}]){
   const page=await browser.newPage({viewport});
   await page.setContent(fs.readFileSync(path.join(root,'index.html'),'utf8'));
   await page.addStyleTag({path:path.join(root,'style.css')});
@@ -17,5 +17,5 @@ const root=path.resolve(__dirname,'..');
   assert(clock.y+clock.height<=toast.y||toast.y+toast.height<=clock.y,'timer does not cover wave announcements');
   await page.close();
  }}finally{await browser.close()}
- console.log('Native HUD and timer fit desktop and mobile.');
+ console.log('Native HUD and timer fit two desktop window sizes.');
 })().catch(e=>{console.error(e);process.exitCode=1});
