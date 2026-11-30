@@ -16,6 +16,11 @@
       "dash_duration": {"type": "number", "exclusiveMinimum": 0, "description": "Dauer eines Spurts."},
       "dash_invulnerability": {"type": "number", "minimum": 0, "description": "Mindestdauer der Unverwundbarkeit zu Beginn eines Spurts."}
     }, "required": ["speed", "dash_speed", "dash_cooldown", "dash_duration", "dash_invulnerability"], "additionalProperties": false},
+    "critical": {"type": "object", "description": "Kritische Treffer beider Klassen.", "properties": {
+      "base_chance": {"type": "number", "minimum": 0, "maximum": 1, "description": "Grundchance je Schadenstreffer."},
+      "weapon_level_bonus": {"type": "object", "description": "Additive Chance je Gegenstandsstufe der angelegten Waffe.", "patternProperties": {"^[0-9]+$": {"type": "number", "minimum": 0, "maximum": 1}}, "additionalProperties": false},
+      "multiplier": {"type": "number", "minimum": 1, "description": "Schadensfaktor bei kritischen Treffern."}
+    }, "required": ["base_chance", "weapon_level_bonus", "multiplier"], "additionalProperties": false},
     "attack_interval": {"type": "number", "exclusiveMinimum": 0, "description": "Grundabstand zwischen automatischen Standardangriffen."},
     "magnet_radius": {"type": "number", "minimum": 0, "description": "Radius, in dem Erfahrung und Beute vom Spieler angezogen werden."},
     "enemy_damage_multiplier": {"type": "number", "minimum": 0, "description": "Multiplikator auf den Schaden gewöhnlicher Gegner vor der Verteidigungsberechnung."},
@@ -56,7 +61,7 @@
     "slime_initial_charge_delay": {"type": "number", "minimum": 0, "description": "Verzögerung bis zum ersten Schleimkönig-Ansturm nach dessen Erscheinen."},
     "mirror_initial_attack_delay": {"type": "number", "minimum": 0, "description": "Verzögerung bis zum ersten Angriff des Spiegelbilds."}
   },
-  "required": ["classes", "movement", "attack_interval", "magnet_radius", "enemy_damage_multiplier", "defense_coefficient", "invulnerability", "weapon_power", "enhancement", "skills", "armor_defense", "legacy_armor_defense_per_level", "boss_abilities", "upgrade_max_ranks", "upgrade_invulnerability", "enemy_detection_range", "initial_attack_delay", "initial_aura_delay", "pickup_radius", "pickup_speed_base", "pickup_speed_gain", "projectile_collision_radius", "enemy_hit_radius", "slime_hit_radius", "dodge_invulnerability", "slime_initial_charge_delay", "mirror_initial_attack_delay"],
+  "required": ["classes", "movement", "critical", "attack_interval", "magnet_radius", "enemy_damage_multiplier", "defense_coefficient", "invulnerability", "weapon_power", "enhancement", "skills", "armor_defense", "legacy_armor_defense_per_level", "boss_abilities", "upgrade_max_ranks", "upgrade_invulnerability", "enemy_detection_range", "initial_attack_delay", "initial_aura_delay", "pickup_radius", "pickup_speed_base", "pickup_speed_gain", "projectile_collision_radius", "enemy_hit_radius", "slime_hit_radius", "dodge_invulnerability", "slime_initial_charge_delay", "mirror_initial_attack_delay"],
   "additionalProperties": false,
   "$defs": {
     "classStats": {"type": "object", "description": "Grundwerte einer Klasse.", "properties": {"hp_modifier": {"type": "number", "exclusiveMinimum": 0, "description": "Multiplikator auf character.json/hp."}, "power": {"type": "number", "description": "Grundangriffsschaden vor Waffenbonus."}}, "required": ["hp_modifier", "power"], "additionalProperties": false},
@@ -99,17 +104,16 @@
         "multi": {"$ref": "#/$defs/skill", "description": "Mehrfachschuss: Abklingzeit, Schaden, Reichweite und Maximalziele."},
         "rank_damage": {"type": "number", "description": "Zusatzschaden pro Rang offensiver Jägerfertigkeiten."},
         "dot_duration": {"type": "number", "exclusiveMinimum": 0, "description": "Dauer von Gift- und Blutungseffekten."},
-        "critical_chance": {"type": "number", "minimum": 0, "maximum": 1, "description": "Grundchance eines kritischen Treffers."},
+        "critical_chance": {"type": "number", "minimum": 0, "maximum": 1, "description": "Zusätzliche Pfeil-Krit-Chance auf Rang eins von Ziel der Natur."},
         "critical_rank": {"type": "number", "minimum": 0, "description": "Zusätzliche kritische Chance je Rang von Ziel der Natur."},
         "critical_max": {"type": "number", "minimum": 0, "maximum": 1, "description": "Obergrenze der kritischen Chance."},
-        "critical_multiplier": {"type": "number", "minimum": 0, "description": "Schadensmultiplikator bei kritischem Treffer."},
         "bow_first": {"type": "number", "description": "Erster zusätzlicher Bogenschaden durch Bogenbeherrschung."},
         "bow_rank": {"type": "number", "description": "Zusätzlicher Bogenschaden pro weiterem Bogenbeherrschungsrang."},
         "crossbow_rank": {"type": "number", "description": "Zusätzlicher Armbrustschaden pro Rang Armbrustbeherrschung."},
         "dodge_increment": {"type": "number", "minimum": 0, "description": "Zusätzliche Ausweichchance pro Rang Ausweichen."},
         "dodge_max": {"type": "number", "minimum": 0, "maximum": 1, "description": "Obergrenze der Ausweichchance."},
         "protection_speed_modifier": {"type": "number", "minimum": 0, "description": "Geschwindigkeitsmultiplikator für Gegner unter Schutz der Natur."}
-      }, "required": ["aimed", "power", "poison", "bone", "multi", "rank_damage", "dot_duration", "critical_chance", "critical_rank", "critical_max", "critical_multiplier", "bow_first", "bow_rank", "crossbow_rank", "dodge_increment", "dodge_max", "protection_speed_modifier"], "additionalProperties": false}
+      }, "required": ["aimed", "power", "poison", "bone", "multi", "rank_damage", "dot_duration", "critical_chance", "critical_rank", "critical_max", "bow_first", "bow_rank", "crossbow_rank", "dodge_increment", "dodge_max", "protection_speed_modifier"], "additionalProperties": false}
     }, "required": ["mage", "hunter"], "additionalProperties": false}
   }
 }

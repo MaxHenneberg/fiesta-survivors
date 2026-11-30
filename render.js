@@ -123,6 +123,12 @@
           };image.onerror=()=>reject(Error("Material konnte nicht geladen werden: "+id));image.src=url;
         });
       }));
+      this.damageAtlas=new Image();
+      this.ready=Promise.all([this.ready,new Promise((resolve,reject)=>{
+        this.damageAtlas.onload=resolve;
+        this.damageAtlas.onerror=()=>reject(Error("Fiesta-Schadensziffern konnten nicht geladen werden."));
+        this.damageAtlas.src=assets.menu.damageFont.atlas;
+      })]);
       this.dropIcons={};
       this.ready=Promise.all([this.ready,...["Elrue","Lix","Xir","Karis"].map(name=>new Promise((resolve,reject)=>{
         const icon=this.dropIcons[name]=new Image();icon.onload=resolve;icon.onerror=()=>reject(Error("Drop-Symbol konnte nicht geladen werden: "+name));
@@ -329,6 +335,29 @@
       this.ctx.clearRect(0,0,this.w,this.h);
       this.spellEffects.draw(run,false,this.weaponAnchor);this.effects(run);
     }
+    drawDamage(hit){
+      const c=this.ctx,age=1-hit.life/hit.max;
+      const [anchorX,anchorY]=this.screen(hit.x,hit.y,hit.height+.22);
+      const height=Math.min(hit.critical?38:29,Math.max(hit.critical?27:21,this.px*(hit.critical?.82:.64)));
+      const maxHeight=Math.min(38,Math.max(27,this.px*.82));
+      const rise=maxHeight*.35;
+      const rowHeight=maxHeight+rise+4;
+      const y=anchorY-height-hit.lane*rowHeight-age*rise;
+      const digits=this.assets.menu.damageFont[hit.critical?"critical":"normal"];
+      const rects=Array.from(String(hit.amount),digit=>digits[Number(digit)]);
+      const width=rect=>height*rect[2]/rect[3];
+      const gap=1;
+      let left=anchorX-(rects.reduce((sum,rect)=>sum+width(rect),0)+gap*(rects.length-1))/2;
+      c.save();
+      c.globalAlpha=Math.min(1,hit.life/.22);
+      c.shadowColor="rgba(0,0,0,.95)";c.shadowBlur=2;c.shadowOffsetY=1;
+      for(const rect of rects){
+        const w=width(rect);
+        c.drawImage(this.damageAtlas,...rect,Math.round(left),Math.round(y),w,height);
+        left+=w+gap;
+      }
+      c.restore();
+    }
     effects(run){
       const c=this.ctx,scale=this.px,p=run.player;
       const ring=(x,y,z,r,color,width=1.5)=>{const a=this.screen(x,y,z);
@@ -343,12 +372,13 @@
       }
       for(const shot of run.shots){if(!shot.kind?.startsWith('hunter_'))continue;const [x,y]=this.screen(shot.x,shot.y,.95),[tx,ty]=this.screen(shot.target.x,shot.target.y,.95),angle=Math.atan2(ty-y,tx-x);c.save();c.translate(x,y);c.rotate(angle);c.strokeStyle='#fff1c1';c.lineWidth=2;c.beginPath();c.moveTo(-11,0);c.lineTo(8,0);c.lineTo(4,-3);c.moveTo(8,0);c.lineTo(4,3);c.stroke();c.restore();}
       c.save();c.globalCompositeOperation="lighter";
-      for(const f of run.effects){if(f.type==="spell")continue;const age=1-f.life/f.max;c.globalAlpha=Math.max(0,1-age);
+      for(const f of run.effects){if(f.type==="spell"||f.type==="damage")continue;const age=1-f.life/f.max;c.globalAlpha=Math.max(0,1-age);
         if(f.type==="ring"){ring(f.x,f.y,.12,Math.max(.05,f.size*age),f.color,2.2);continue;}
         const [x,y]=this.screen(f.x,f.y,.68);c.strokeStyle=f.color;c.lineWidth=f.type==="spark"?2.4:1.9;
         for(let i=0;i<6;i++){const a=i*Math.PI/3+.4,r=(.17+age*.65)*f.size*scale;
           c.beginPath();c.moveTo(x+Math.cos(a)*r*.45,y+Math.sin(a)*r*.45);c.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r);c.stroke();}
       }c.restore();
+      for(const hit of run.effects)if(hit.type==="damage")this.drawDamage(hit);
       if(run.boss&&run.boss.hp>0)ring(run.boss.x,run.boss.y,.18,1.4,"#f2a86f",2);
     }
   }
