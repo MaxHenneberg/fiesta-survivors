@@ -1,9 +1,11 @@
-const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),os=require("node:os");
+const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
 const {spawn}=require("node:child_process"),{chromium}=require(process.env.PLAYWRIGHT_MODULE||"playwright");
-const app=path.resolve(__dirname,".."),client=process.env.FIESTA_CLIENT_DIR||path.dirname(app),port=Number(process.env.TEST_FIESTA_PORT||43775);
+const app=path.resolve(__dirname,".."),client=process.env.FIESTA_CLIENT_DIR||"C:/Program Files (x86)/Glyph/Games/FiestaOnline/DE",port=Number(process.env.TEST_FIESTA_PORT||43775);
 const media=["ressound/Field_BRIGHT02.mp3",...["SFX_Click.wav","SFX_LearnSkill.wav","KDSUCCESS.wav","KDFAIL.wav"].map(n=>"ressound/Interface/"+n)];
 (async()=>{
-  const temp=fs.mkdtempSync(path.join(os.tmpdir(),"fiesta-import-test-"));
+  const scratch=path.join(app,".build-tools");
+  fs.mkdirSync(scratch,{recursive:true});
+  const temp=fs.mkdtempSync(path.join(scratch,"fiesta-import-test-"));
   const site=path.join(temp,"web","site"),folder=path.join(temp,"Program Files (x86)","Glyph","Games","FiestaOnline","DE");
   let server,browser;
   try{

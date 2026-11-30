@@ -34,7 +34,7 @@ Kommandos aus dem Repository-Stamm ausführen. Für den Browserimport eine Fiest
 | Prüfung | Kommando und Voraussetzungen |
 | --- | --- |
 | Simulation und Geometrie | `node --test tests/game.test.js`. Weitere fachliche Tests liegen als `*.test.js` unter `tests/`, etwa für Balancing, Ausrüstung und Klassenfähigkeiten. |
-| Spiel im Browser | `node tests/browser.cjs` mit Playwright und Chrome. Bei Bedarf `PLAYWRIGHT_MODULE` und `FIESTA_CLIENT_DIR` setzen. Spezialisierte Browserläufe umfassen etwa `tests/forge-browser.cjs`, `tests/hud-layout-browser.cjs` und `tests/worldmap-browser.cjs`. |
+| Spiel im Browser | `node tests/browser.cjs` mit Playwright und Chrome. Der Test liest standardmäßig den deutschen Referenzclient und erstellt seine temporäre Kopie unter `.build-tools/`. Bei Bedarf `PLAYWRIGHT_MODULE` und `FIESTA_CLIENT_DIR` setzen. Spezialisierte Browserläufe umfassen etwa `tests/forge-browser.cjs`, `tests/hud-layout-browser.cjs` und `tests/worldmap-browser.cjs`. |
 | Asset-Konvertierung | Die Python-Prüfungen heißen `tests/*_test.py`. Für den lokalen Fiesta-Exporter nennt die README NumPy, Pillow und PyFFI 2.2.3. |
 
 ## Deployment und Sprint-Abnahme
