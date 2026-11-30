@@ -15,6 +15,9 @@ test('hunter equipment is distinct from existing mage gear and persists upgrades
 test('hunter weapon bonus affects shot and equipped armor reduces contact damage',()=>{
   const profile=forge.fresh();profile.hunter.bows.push('crossbow');forge.selectBow(profile,'crossbow');
   const r=new Run(new Harbor(window.FIESTA_ASSETS.nav),()=>.5);r.start(forge.weaponBonus(profile,'hunter'),0,forge.defense(20),'hunter','crossbow');
-  assert.equal(r.player.power,29);assert.equal(r.hunterDamage(),29);r.player.hunter_crossbow=1;assert.equal(r.hunterDamage(),33);
+  const {player}=require('../balancing');
+  const equippedPower=player.classes.hunter.power+player.weapon_power.crossbow-player.weapon_power.shortbow;
+  assert.equal(r.player.power,equippedPower);assert.equal(r.hunterDamage(),equippedPower);
+  r.player.hunter_crossbow=1;assert.equal(r.hunterDamage(),equippedPower+player.skills.hunter.crossbow_rank);
   r.enemies=[{...r.player,type:'slime',hp:12,maxHP:12,seed:1,id:1,hit:0}];r.spawnClock=999;r.attackClock=999;r.tick(.01);assert.equal(100-r.player.hp,1);
 });
