@@ -5,11 +5,13 @@ from export_forge import raster, png
 
 
 def boss_warning_art():
-    data = game.read(game.CLIENT / 'reseffect/Kazhul_DangerArea.nif')
-    texture_names = {'danger02.dds': 'bossWarning', 'danger03.dds': 'bossWarningEdge'}
-    sources = {node.file_name.decode().lower(): node for node in data.blocks
-               if isinstance(node, game.N.NiSourceTexture)}
-    return {key: png(game.embedded_image(sources[name])) for name, key in texture_names.items()}
+    data = game.read(game.CLIENT / 'ressystem/Misc/CharSelectMark.nif')
+    source = next(node for node in data.blocks if isinstance(node, game.N.NiSourceTexture)
+                  and node.file_name.lower() == b'charselect2.dds')
+    ring = game.embedded_image(source)
+    # The radial cut keeps the selection ring's native magenta-to-white edge.
+    y = ring.height // 2
+    return {'bossWarning': png(ring.crop((82, y, 124, y + 1)).transpose(Image.Transpose.ROTATE_270))}
 
 
 def boss_art(sprites, base):

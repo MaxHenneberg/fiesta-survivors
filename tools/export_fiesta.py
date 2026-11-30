@@ -545,7 +545,7 @@ def drop_models():
 
 def boss_props():
     result = {}
-    for key, filename in {'banner': 'NewObj/Flag_red_01.nif', 'grave': 'EldCem01/tombstone_a.nif'}.items():
+    for key, filename in {'banner': 'NewObj/Flag_red_01.nif', 'grave': 'EldCem01/tombstone_a.nif', 'gate': 'EldPri01/fence_1.nif'}.items():
         path = CLIENT / 'resmap/nifs' / filename
         data = read(path)
         root = data.roots[0]

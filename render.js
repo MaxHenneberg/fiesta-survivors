@@ -187,11 +187,8 @@
         const icon=this.dropIcons[name]=new Image();icon.onload=resolve;icon.onerror=()=>reject(Error("Drop-Symbol konnte nicht geladen werden: "+name));
         icon.src=assets.forge.art[name];
       }))]);
-      this.bossWarningImages=["bossWarning","bossWarningEdge"].map(key=>{
-        const art=new Image();
-        if(assets.menu[key])art.src=assets.menu[key];
-        return art;
-      });
+      this.bossWarningBrush = new Image();
+      if(assets.menu.bossWarning)this.bossWarningBrush.src=assets.menu.bossWarning;
       this.itemDropIcons={};
       this.ready=Promise.all([this.ready,...Object.entries({...assets.armorIcons,...assets.dropIcons}).map(([id,url])=>new Promise((resolve,reject)=>{const icon=this.itemDropIcons[id]=new Image();icon.onload=resolve;icon.onerror=()=>reject(Error('Gegenstandssymbol konnte nicht geladen werden: '+id));icon.src=url;}))]);
       const shadow=assets.maps?.specialization;
@@ -201,11 +198,10 @@
         return [x,y,vertical?2.2:1.8,vertical?1.8:2.2];
       }));
       this.shadowDoor=shadow?.door?this.mesh(shadow.door):null;
-      this.shadowDoorHalf=1;
-      if(shadow?.door){
-        const positions=binary(shadow.door.p,Float32Array);
-        this.shadowDoorHalf=0;
-        for(let i=1;i<positions.length;i+=3)this.shadowDoorHalf=Math.max(this.shadowDoorHalf,Math.abs(positions[i]));
+      this.bossGateHalf=1;
+      for(const part of assets.bossProps?.gate||[]){
+        const positions=binary(part.p,Float32Array);
+        for(let i=0;i<positions.length;i+=3)this.bossGateHalf=Math.max(this.bossGateHalf,Math.abs(positions[i]));
       }
       const fogClip=shadow?.fog?{fog:{flight:shadow.fog}}:{};
       const weaponClips=Object.fromEntries(Object.entries(assets.weaponEffects||{}).map(([level,clip])=>["weapon"+level,{flight:clip}]));
@@ -442,8 +438,8 @@
         for(const mesh of this.dropMeshes.experience||[])this.drawMesh(mesh,g.x,g.y,.38+.09*Math.sin(g.age*5),height,g.age*1.2);
       }
       this.spellEffects.draw(run,true);
-      if(!title&&this.shadowDoor)for(const gate of run.boss?.gates||[]){
-        this.drawMesh(this.shadowDoor,gate.x,gate.y,.05,gate.half/this.shadowDoorHalf,gate.horizontal?Math.PI/2:0);
+      if(!title)for(const gate of run.boss?.gates||[]){
+        for(const mesh of this.bossProps.gate||[])this.drawMesh(mesh,gate.x,gate.y,.02,gate.half/this.bossGateHalf,gate.horizontal?0:Math.PI/2);
       }
       if(!title&&run.boss){
         const {banner,cast,drain}=run.boss;
@@ -547,6 +543,7 @@
     }
     bossAttackFrame(actor, time){
       const {skill,start,impact,end}=actor.cast;
+      if(time<start)return null;
       const hunter=actor.type==="mirror"&&actor.classId==="hunter";
       const weapon=this.currentWeapon==="crossbow"?"crossbow":"bow";
       const clip=hunter?this.assets.hunterAttack?.skills?.[weapon]?.[skill.id]:
@@ -569,57 +566,46 @@
       const sample=Math.max(0,Math.min(1,elapsed/phase.duration))*(phase.count-1),index=Math.floor(sample);
       return [phase.start+index,phase.start+Math.min(index+1,phase.count-1),sample-index];
     }
-    drawBossWarning(shape,intensity,resolved){
-      const c=this.ctx;
-      const plot=(x,y,start=false)=>{
-        const [sx,sy]=this.screen(x,y,.10);
-        if(start)c.moveTo(sx,sy);else c.lineTo(sx,sy);
-      };
-      const arc=(radius,heading,arcLength,steps,move)=>{
-        for(let i=0;i<=steps;i++){
-          const a=heading+i/steps*arcLength;
-          plot(shape.x+Math.cos(a)*radius,shape.y+Math.sin(a)*radius,move&&i===0);
-        }
-      };
-      c.save();
-      c.beginPath();
+    drawBossWarning(shape,intensity){
+      const c=this.ctx,brush=this.bossWarningBrush;
+      const point=(x,y)=>[x,y];
+      const arc=(radius,heading,length,steps)=>Array.from({length:steps+1},(_,i)=>{
+        const angle=heading+i/steps*length;
+        return point(shape.x+Math.cos(angle)*radius,shape.y+Math.sin(angle)*radius);
+      });
+      const {x,y,dx,dy,width,length}=shape;
+      let paths;
       if(shape.type==="line"){
-        const {x,y,dx,dy,width,length}=shape;
-        plot(x-dy*width,y+dx*width,true);
-        plot(x+dx*length-dy*width,y+dy*length+dx*width);
-        plot(x+dx*length+dy*width,y+dy*length-dx*width);
-        plot(x+dy*width,y-dx*width);
-        c.closePath();
+        if(length<=0)return;
+        paths=[[point(x-dy*width,y+dx*width),point(x+dx*length-dy*width,y+dy*length+dx*width),
+          point(x+dx*length+dy*width,y+dy*length-dx*width),point(x+dy*width,y-dx*width)]];
       }else if(shape.type==="cone"){
-        const heading=Math.atan2(shape.dy,shape.dx);
-        plot(shape.x,shape.y,true);
-        arc(shape.radius,heading-shape.spread,2*shape.spread,24,false);
-        c.closePath();
-      }else{
-        arc(shape.radius,0,Math.PI*2,48,true);c.closePath();
-        if(shape.inner){arc(shape.inner,0,Math.PI*2,24,true);c.closePath();}
+        const heading=Math.atan2(dy,dx);
+        paths=[[point(x,y),...arc(shape.radius,heading-shape.spread,2*shape.spread,30)]];
+      }else {
+        paths=[arc(shape.radius,0,Math.PI*2,64)];
+        if(shape.inner)paths.push(arc(shape.inner,0,Math.PI*2,36));
       }
-      const [x,y]=this.screen(shape.x,shape.y,.1);
-      const radius=shape.radius||shape.length||8,extent=radius*this.px;
-      c.fillStyle=resolved?"rgba(255,87,56,.14)":"rgba(177,32,28,.25)";
-      c.fill("evenodd");
       c.save();
-      c.clip("evenodd");
-      for(const [i,image] of this.bossWarningImages.entries()){
-        if(!image.complete||!image.naturalWidth)continue;
-        c.globalAlpha=resolved?.22:(i===0?.34:.32)+intensity*.15;
-        if(shape.type==="circle"){
-          c.drawImage(image,x-extent,y-extent*this.sin,2*extent,2*extent*this.sin);
-        }else{
-          const [sx,sy]=this.screen(shape.x+shape.dx,shape.y+shape.dy,.1);
-          c.save();c.translate(x,y);c.rotate(Math.atan2(sy-y,sx-x));
-          c.drawImage(image,0,-extent,extent*1.35,2*extent);c.restore();
+      c.globalAlpha=.48+Math.max(0,Math.min(1,intensity))*.30;
+      for(const path of paths){
+        for(let i=0;i<path.length;i++){
+          const [ax,ay]=path[i],[bx,by]=path[(i+1)%path.length];
+          const [sx,sy]=this.screen(ax,ay,.10),[tx,ty]=this.screen(bx,by,.10);
+          const span=Math.hypot(tx-sx,ty-sy),worldSpan=Math.hypot(bx-ax,by-ay);
+          if(span<.1||worldSpan<.001)continue;
+          const [ox,oy]=this.screen(ax-(by-ay)/worldSpan*.19,ay+(bx-ax)/worldSpan*.19,.10);
+          const thickness=Math.max(2,Math.abs((tx-sx)*(oy-sy)-(ty-sy)*(ox-sx))/span*2);
+          c.save();
+          c.translate(sx,sy);
+          c.rotate(Math.atan2(ty-sy,tx-sx));
+          if(brush.complete&&brush.naturalWidth)c.drawImage(brush,-.45,-thickness/2,span+.9,thickness);
+          else{
+            c.fillStyle="#ff9fdb";c.fillRect(0,-1,span,2);
+          }
+          c.restore();
         }
       }
-      c.restore();
-      c.lineJoin="round";
-      c.lineWidth=4;c.strokeStyle="#40160ce8";c.stroke();
-      c.lineWidth=1.6;c.strokeStyle=resolved?"#ffdb9a":"#ff8b71";c.stroke();
       c.restore();
     }
     bossMarker(point,symbol,color,offset=1.5){
@@ -632,16 +618,20 @@
       const boss=run.boss;
       if(!boss||boss.hp<=0||run.phase==="lost"||run.phase==="won")return;
       const c=this.ctx,cast=boss.cast;
-      if(cast?.shape){
-        const intensity=cast.resolved ? Math.max(0,(cast.end-run.time)/(cast.end-cast.impact)):
-          (run.time-cast.start)/(cast.impact-cast.start);
-        this.drawBossWarning(cast.shape,intensity,cast.resolved);
+      if(cast?.shape&&!cast.resolved){
+        this.drawBossWarning(cast.shape,(run.time-cast.start)/(cast.impact-cast.start));
       }
-      if(boss.echoImpact)this.drawBossWarning(boss.echoImpact.shape,Math.max(0,1-(boss.echoImpact.at-run.time)/1.25),false);
+      if(boss.echoImpact)this.drawBossWarning(boss.echoImpact.shape,1-(boss.echoImpact.at-run.time)/1.25);
+      if(cast?.lightSpawns&&!cast.resolved)for(const point of cast.lightSpawns){
+        this.drawBossWarning({...point,type:"circle",radius:.65},(run.time-cast.start)/(cast.impact-cast.start));
+      }
       c.save();
+      if(cast?.maraClue&&!cast.resolved){
+        const {name,symbol,color}=cast.maraClue;
+        this.bossMarker(run.player,symbol+"  "+name,color,2.4);
+      }
       if(boss.maraPuzzle){
-        const {center,copies,directions,correct}=boss.maraPuzzle;
-        const {name,symbol,color}=copies[correct];
+        const {center,copies,directions}=boss.maraPuzzle;
         for(const {dx,dy,length,width} of directions){
           c.beginPath();
           for(const [i,[along,side]] of [[-width,-width],[length,-width],[length,width],[-width,width]].entries()){
@@ -649,45 +639,42 @@
             if(!i)c.moveTo(x,y);else c.lineTo(x,y);
           }
           c.closePath();
-          c.fillStyle="rgba(72,40,103,.24)";c.fill();
           c.strokeStyle="#d6b8ff";c.lineWidth=2;c.stroke();
         }
         for(const copy of copies){
           ring(copy.x,copy.y,.12,.76,copy.color,3);
           this.bossMarker(copy,copy.symbol,copy.color,.2);
         }
-        this.bossMarker(center,symbol+"  "+name,color,2.8);
       }
       const drain=boss.drain||(cast?.skill.id==="zombieDrain"&&!cast.resolved?cast:null);
       if(drain){
-        const [x,y]=this.screen(boss.x,boss.y,1.05),[tx,ty]=this.screen(run.player.x,run.player.y,1.05);
-        c.beginPath();c.moveTo(x,y);c.lineTo(tx,ty);
-        c.strokeStyle="#4a3068";c.lineWidth=boss.drain?9:5;c.stroke();
-        c.strokeStyle=boss.drain?"#d3a5ff":"#c88af0";c.lineWidth=boss.drain?4:2;
-        if(!boss.drain)c.setLineDash([6,8]);
-        c.stroke();c.setLineDash([]);
+        if(boss.drain||run.time>=cast.start){
+          const [x,y]=this.screen(boss.x,boss.y,1.05),[tx,ty]=this.screen(run.player.x,run.player.y,1.05);
+          c.beginPath();c.moveTo(x,y);c.lineTo(tx,ty);
+          c.strokeStyle="#4a3068";c.lineWidth=boss.drain?7:4;c.stroke();
+          c.strokeStyle=boss.drain?"#d3a5ff":"#c88af0";c.lineWidth=boss.drain?3:2;
+          if(!boss.drain)c.setLineDash([6,8]);
+          c.stroke();c.setLineDash([]);
+        }
         if(drain.cover){
           ring(drain.cover.x,drain.cover.y,.1,.76,"#b8e4ba",2);
           this.bossMarker(drain.cover,"Grabstein","#b8e4ba",1.85);
         }
       }
-      for(const light of boss.lights||[]){
-        ring(light.x,light.y,.1,.6,"#94ecbd",1.6);
-        this.bossMarker(light,"✦","#bdfbd0",1);
-      }
       if(boss.banner){
-        ring(boss.banner.x,boss.banner.y,.13,.8,"#ffe7a2",2);
-        this.bossMarker(boss.banner,"⚑","#ffe7a2",2);
+        const banner=boss.banner;
+        ring(banner.x,banner.y,.13,1.15,"#ffe7a2",2);
+        this.bossMarker(banner,banner.clearProgress>0?"Umstoßen":"⚑","#ffe7a2",2);
+        if(banner.clearProgress>0){
+          const [x,y]=this.screen(banner.x,banner.y,.13),radius=1.15*this.px;
+          c.beginPath();c.ellipse(x,y,radius,radius*this.sin,0,-Math.PI/2,-Math.PI/2+Math.PI*2*banner.clearProgress);
+          c.strokeStyle="#fff6c2";c.lineWidth=5;c.stroke();
+        }
       }
       for(const gate of boss.gates||[]){
-        const gx=gate.horizontal?gate.half:0,gy=gate.horizontal?0:gate.half;
-        const [leftX,leftY]=this.screen(gate.x-gx,gate.y-gy,.08),[rightX,rightY]=this.screen(gate.x+gx,gate.y+gy,.08);
-        c.beginPath();c.moveTo(leftX,leftY);c.lineTo(rightX,rightY);
-        c.lineWidth=2;c.strokeStyle="#eea064";c.stroke();
         ring(gate.x,gate.y,.1,.56,"#ffe7a2",2);
         this.bossMarker(gate,"◆","#ffe7a2",1.8);
       }
-      if(boss.stunnedUntil>run.time)this.bossMarker(boss,"✧","#fff0ae",3.3);
       if(boss.pullUntil>run.time){
         const [x,y]=this.screen(boss.x,boss.y,1),[tx,ty]=this.screen(run.player.x,run.player.y,.7);
         c.beginPath();c.moveTo(x,y);c.lineTo(tx,ty);

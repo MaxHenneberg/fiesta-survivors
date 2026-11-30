@@ -254,13 +254,13 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
     bar.hidden=!timer;
     if(!timer){$("bossAbilityAnnouncement").textContent="";return;}
     const {skill,phase,remaining,total}=timer;
-    const hint=phase==="next"?"Nächste Fähigkeit":skill.hint;
+    const hint=phase==="next"?"Nächste Fähigkeit":phase==="prepare"?"Nimm den Grabstein als Deckung":skill.hint;
     if(bar.dataset.phase!==phase||bar.dataset.ability!==skill.id){
       bar.dataset.phase=phase;
       bar.dataset.ability=skill.id;
       $("bossAbilityName").textContent=skill.name;
       $("bossAbilityHint").textContent=hint;
-      if(phase==="warning")$("bossAbilityAnnouncement").textContent=skill.name+". "+skill.hint+".";
+      if(phase==="warning"||phase==="prepare")$("bossAbilityAnnouncement").textContent=skill.name+". "+hint+".";
       else $("bossAbilityAnnouncement").textContent="";
     }
     const label=phase==="impact"?"Jetzt":bossSeconds.format(Math.ceil(remaining*10)/10)+" s";

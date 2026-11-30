@@ -5,7 +5,16 @@ const media=["ressound/Field_BRIGHT02.mp3","ressound/PK_Horror01.mp3","ressound/
 async function verifyBossCasts(page,dir,type,cls,layout=false){
   const timer=page.locator('#bossTimer');
   await timer.waitFor({state:'visible'});
-  assert.match(await timer.evaluate(node=>getComputedStyle(node).backgroundImage),/^url\("data:image\/png/);
+  const slot=page.locator('.boss-timer-slot');
+  assert.match(await slot.evaluate(node=>getComputedStyle(node).backgroundImage),/^url\("data:image\/png/);
+  const placement=await slot.evaluate(node=>{
+    const bar=node.getBoundingClientRect(),fill=node.firstElementChild.getBoundingClientRect();
+    const hint=document.querySelector('#bossAbilityHint').getBoundingClientRect();
+    return {f:[(fill.x-bar.x)/bar.width,(fill.y-bar.y)/bar.height,fill.width/bar.width,fill.height/bar.height],
+      separate:hint.bottom<=bar.top};
+  });
+  assert(placement.separate&&placement.f.every((value,i)=>Math.abs(value-[6/105,6/19,93/105,7/19][i])<.002),
+    'native boss bar fill occupies the original panel track in a separate row');
   await page.evaluate(()=>{
     const r=window.__testRun;
     r.enemies=[r.boss];r.shots=[];r.enemyShots=[];r.player.inv=99;
@@ -24,7 +33,7 @@ async function verifyBossCasts(page,dir,type,cls,layout=false){
   async function stepTo(getTime){
     await page.evaluate(getTime=>{
       const r=window.__testRun,cast=r.boss.cast;
-      const times={next:r.boss.nextCast+.001,middle:cast?.start+(cast?.impact-cast?.start)*.75,
+      const times={next:r.boss.nextCast+.001,start:cast?.start+.01,middle:cast?.start+(cast?.impact-cast?.start)*.75,
         impact:cast?.impact+.01,end:cast?.end+.01};
       const next=times[getTime];
       Object.getPrototypeOf(r).tick.call(r,Math.max(0,next-r.time));
@@ -37,6 +46,11 @@ async function verifyBossCasts(page,dir,type,cls,layout=false){
         r.animateCast(cls==='mage'?'lightning':'hunter_multi',r.boss);
       },cls);
       await stepTo('next');
+      if(await page.evaluate(()=>window.__testRun.boss.cast?.coverLead>0)){
+        await page.waitForFunction(()=>document.querySelector('#bossTimer').dataset.phase==='prepare');
+        assert.equal(await page.evaluate(()=>window.__testBossFrames.length),0,'only the gravestone spawns during preparation');
+        await stepTo('start');
+      }
       await page.waitForFunction(()=>document.querySelector('#bossTimer').dataset.phase==='warning'&&window.__testBossFrames.length);
       const ability=await timer.getAttribute('data-ability');
       assert.match(await page.locator('#bossAbilityTime').textContent(),/^\d,\d s$/);

@@ -1,6 +1,7 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const {Harbor,Run}=require('../game');
+const separationForTest=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const balance=require('../balancing');
 
 function setup(area,classId='mage'){
@@ -44,6 +45,12 @@ for(const [area,cls,type,first,second] of encounters){
     run.time=boss.nextCast-.001;
     run.tick(.002);
     const cast=boss.cast;
+    if(type==='zombieking'&&cast.cover){
+      assert.equal(run.bossTimer().phase,'prepare');
+      assert(separationForTest(cast.cover,player)>=3.9);
+      assert.equal(boss.drain,undefined);
+      advanceTo(run,cast.start+.01);
+    }
     assert.equal(run.bossTimer().phase,'warning');
     assert.equal(player.hp,10000,'boss skills cannot damage during their warning');
     const remaining=run.bossTimer().remaining;
@@ -106,10 +113,15 @@ for(const outcome of ['correct','wrong','timeout']){
     run.tick(.02);
     const boss=run.boss;
     const cast=windup(run,'maraMirror');
+    assert(cast.maraClue);
+    assert(!boss.maraPuzzle);
+    assert(!run.bossTimer().skill.hint.includes(cast.maraClue.name));
     advanceTo(run,cast.impact+.002);
     const puzzle=boss.maraPuzzle;
     assert.equal(run.enemies.length,1);
     assert.equal(puzzle.copies.length,4);
+    assert.equal(puzzle.copies[puzzle.correct].symbol,cast.maraClue.symbol);
+    assert.equal(puzzle.copies[puzzle.correct].color,cast.maraClue.color);
     assert.equal(new Set(puzzle.copies.map(copy=>copy.color)).size,4);
     assert.equal(new Set(puzzle.copies.map(copy=>copy.symbol)).size,4);
     assert.equal(run.bossTimer().phase,'choice');
@@ -164,8 +176,11 @@ test('zombie lights are interceptable and strengthen the next interruptible drai
   Object.assign(boss,{x:0,y:0});
   Object.assign(run.player,{x:4,y:0,hp:10000,maxHP:10000});
   let cast=windup(run,'zombieLights');
+  assert.equal(cast.lightSpawns.length,2);
+  assert(!boss.lights?.length);
   advanceTo(run,cast.impact+.002);
   assert.equal(boss.lights.length,2);
+  assert(boss.lights.every((light,i)=>separationForTest(light,cast.lightSpawns[i])<.01));
   Object.assign(run.player,boss.lights[0]);
   run.tick(.01);
   assert.equal(boss.lights.length,1);
@@ -190,24 +205,32 @@ test('only an unbroken standarte echoes the native Goblin quake',()=>{
   const boss=run.boss;
   Object.assign(boss,{x:0,y:0});
   Object.assign(run.player,{x:4,y:0,hp:9999,maxHP:9999});
-  for(const destroy of [true,false]){
-    let cast=windup(run,'goblinBanner');
-    advanceTo(run,cast.impact+.002);
-    assert(boss.banner);
-    const banner=boss.banner;
-    if(destroy){Object.assign(run.player,banner);run.tick(.01);}
-    assert.equal(Boolean(boss.banner),!destroy);
-    Object.assign(run.player,{x:boss.x+6,y:boss.y});
+  let cast=windup(run,'goblinBanner');
+  advanceTo(run,cast.impact+.002);
+  const banner=boss.banner;
+  assert(banner);
+  Object.assign(run.player,{x:boss.x-8,y:boss.y-8});
+  for(let i=0;i<2;i++){
     cast=windup(run,'goblinQuake');
     advanceTo(run,cast.impact+.002);
-    assert.equal(Boolean(boss.echoImpact),!destroy);
-    if(boss.echoImpact){
-      assert.equal(boss.echoImpact.shape.x,banner.x);
-      advanceTo(run,boss.echoImpact.at+.002);
-      assert.equal(boss.banner,null);
-      assert.equal(boss.echoImpact,null);
-    }
+    assert.equal(boss.echoImpact.shape.x,banner.x);
+    advanceTo(run,boss.echoImpact.at+.002);
+    assert.equal(boss.banner,banner,'the standarte survives every echo');
+    assert.equal(boss.echoImpact,null);
   }
+  Object.assign(run.player,banner);
+  advanceTo(run,run.time+.65);
+  assert.equal(boss.banner,banner);
+  assert(banner.clearProgress>.45&&banner.clearProgress<.6);
+  Object.assign(run.player,{x:banner.x+2,y:banner.y});
+  run.tick(.02);
+  assert.equal(banner.clearProgress,0);
+  Object.assign(run.player,banner);
+  advanceTo(run,run.time+1.3);
+  assert.equal(boss.banner,null);
+  cast=windup(run,'goblinQuake');
+  advanceTo(run,cast.impact+.002);
+  assert.equal(boss.echoImpact,null);
 });
 
 test('the Folterkönig gates block walking and luring his blow into a bolt breaks a gate',()=>{

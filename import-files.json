@@ -409,8 +409,8 @@
     "reseffect/ItemEffect043.nif",
     "reseffect/ItemEffect044.nif",
     "reseffect/ItemEffect045.nif",
+    "reseffect/KQ_SoulCrystal.nif",
     "reseffect/KaraTempler_Attack1Sho.nif",
-    "reseffect/Kazhul_DangerArea.nif",
     "reseffect/MagicBurstDem.nif",
     "reseffect/MagicBurstReady.nif",
     "reseffect/MagicMissileDem.nif",
@@ -429,6 +429,7 @@
     "reseffect/SUCC_1.nif",
     "reseffect/SUCC_2.nif",
     "reseffect/S_FetterChain_hit.nif",
+    "reseffect/StaStun.nif",
     "reseffect/StaWindChargeLCSw1.nif",
     "reseffect/WolfClaw3rd.nif",
     "resitem/BattleBow.nif",
@@ -456,6 +457,9 @@
     "resitem/ZestStaff.nif",
     "resmap/IDField/Siren/Siren_crystal.nif",
     "resmap/nifs/EldCem01/tombstone_a.nif",
+    "resmap/nifs/EldPri01/fence.dds",
+    "resmap/nifs/EldPri01/fence_1.nif",
+    "resmap/nifs/EldPri01/wood_cask.dds",
     "resmap/nifs/NewObj/Flag_red_01.nif",
     "resmenu/Icon/ArcherSk00.dds",
     "resmenu/Icon/ItemEqu000.dds",
@@ -531,6 +535,7 @@
     "resmenu/minimap/Rou.DDS",
     "resmenu/minimap/RouCos03.DDS",
     "ressystem/ActiveSkillView.shn",
+    "ressystem/Misc/CharSelectMark.nif",
     "ressystem/PassiveSkillView.shn"
   ]
 }

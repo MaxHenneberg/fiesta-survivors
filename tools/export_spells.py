@@ -12,6 +12,8 @@ FILES = {
     "maraSlash": (None, None, "Mara_Attackskill_Complate_g"),
     "zombieDrain": (None, "DrainMind", None),
     "zombieDrainTarget": (None, "DrainMindTarget", None),
+    "bossGraveLight": (None, "KQ_SoulCrystal", None),
+    "bossHeadStun": (None, "StaStun", None),
     "goblinQuake": (None, None, "GobleKing_AtkSkill1"),
     "torturerChain": (None, None, "S_FetterChain_hit"),
     "torturerBlow": (None, None, "Robo_Attackskill"),
@@ -189,9 +191,16 @@ def native_effect(name, directory="reseffect", scoped=False):
         layers.append(dict(p=game.pack(verts[:,:3],"<f4"),uv=game.pack(uv,"<f4"),i=game.pack(idx,"<u2"),
                            textures=art,blend=blend(node),tint=tint,billboard=billboard,frames=frames,m=game.pack(matrices,"<f4")))
     world.cache_clear();shown.cache_clear()
-    return dict(source=name,duration=duration,count=len(times),layers=layers,particles=particles)
+    clip = dict(source=name,duration=duration,count=len(times),layers=layers,particles=particles)
+    if name == "SD_KingSlimeSkill04_W_g":
+        # The visible ground spiral begins after the native NIF's anticipation.
+        # Start its impact clip at the first bright frame of that spiral.
+        clip["impactOffset"] = next(float(times[i]) for layer in layers
+                                    if "rasen.dds" in layer["textures"]
+                                    for i, (alpha, _) in enumerate(layer["frames"]) if alpha >= .3)
+    return clip
 
 
 def spell_effects():
-    return {kind:{stage:native_effect(name, scoped=kind.startswith(("hunter_", "enemy_"))) for stage,name in zip(("cast","flight","impact"),names) if name}
+    return {kind:{stage:native_effect(name, scoped=kind.startswith(("hunter_", "enemy_", "boss"))) for stage,name in zip(("cast","flight","impact"),names) if name}
             for kind,names in FILES.items()}

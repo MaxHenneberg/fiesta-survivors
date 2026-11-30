@@ -56,7 +56,7 @@
     ],
     mara: [
       {id:"maraSlash", name:"Klingenfächer", hint:"Hinter Mara laufen", wait:2.7, windup:1.35, shape:"cone", radius:7, spread:1, damage:1.35},
-      {id:"maraMirror", name:"Vervielfältigung", hint:"Laufe durch das passende Spiegelbild", wait:3.2, windup:1.35}
+      {id:"maraMirror", name:"Vervielfältigung", hint:"Laufe durch das passende Spiegelbild", wait:3.2, windup:2.1}
     ],
     zombieking: [
       {id:"zombieDrain", name:"Geistentzug", hint:"Brich die Sichtlinie oder nimm Abstand", wait:2.9, windup:1.65},
@@ -64,7 +64,7 @@
     ],
     goblinking: [
       {id:"goblinQuake", name:"Königsbeben", hint:"In die Mitte oder aus dem Ring laufen", wait:2.9, windup:1.6, shape:"circle", radius:8.2, inner:2.5, damage:1.35},
-      {id:"goblinBanner", name:"Kriegsstandarte", hint:"Stoße die Standarte vor dem Beben um", wait:2.2, windup:1.2}
+      {id:"goblinBanner", name:"Kriegsstandarte", hint:"Bleib bei der Standarte, um sie umzustoßen", wait:2.2, windup:1.2}
     ],
     torturerking: [
       {id:"torturerChain", name:"Kette und Fallgitter", hint:"Weiche der Kette aus und nutze die Durchgänge", wait:2.5, windup:1.45, shape:"line", length:10, width:.68},
@@ -375,7 +375,17 @@
           cast.shape.length=this.clearDistance(boss,dx,dy,skill.length);
         }
       }
-      if(skill.id==="zombieDrain")cast.cover=this.findDrainCover(boss);
+      if(skill.id==="maraMirror")cast.maraClue=mirrorColors[Math.floor(this.random()*mirrorColors.length)];
+      if(skill.id==="zombieDrain"){
+        cast.cover=this.findDrainCover(boss);
+        if(cast.cover){
+          cast.coverLead=1;
+          cast.start+=cast.coverLead;
+          cast.impact+=cast.coverLead;
+          cast.end+=cast.coverLead;
+        }
+      }
+      if(skill.id==="zombieLights")cast.lightSpawns=this.findLightSpawns(boss);
       if(skill.id==="torturerChain"&&!boss.gates?.length)this.raiseGates(boss);
       boss.cast=cast;
     }
@@ -419,7 +429,7 @@
       }
       return points;
     }
-    startMaraPuzzle(boss){
+    startMaraPuzzle(boss,clue){
       for(const scale of [1,.75]){
         const distance=3.35*scale,width=1.3*scale;
         for(const center of this.nearbyCenters(this.player)){
@@ -441,7 +451,7 @@
             const copies=directions.map(({dx,dy},i)=>({
               ...order[i],x:center.x+dx*distance,y:center.y+dy*distance,angle:Math.atan2(-dx,dy)
             }));
-            boss.maraPuzzle={center,directions,copies,correct:Math.min(3,Math.floor(this.random()*4)),until:this.time+6};
+            boss.maraPuzzle={center,directions,copies,correct:order.indexOf(clue),until:this.time+6};
             this.player.dashTime=0;
             Object.assign(this.player,center);
             return;
@@ -454,15 +464,28 @@
     }
     findDrainCover(boss){
       const p=this.player;
-      for(const cover of this.nearbyCenters(p)){
+      const spots=this.nearbyCenters(p).filter(point=>separation(point,p)>=1.9);
+      spots.sort((a,b)=>Math.abs(separation(a,p)-4)-Math.abs(separation(b,p)-4));
+      for(const cover of spots){
         const length=separation(cover,boss);
-        if(separation(cover,p)<1.9||length<1.6||length>7.6||!this.lineOfSight(p,cover))continue;
+        if(length<1.6||length>7.6||!this.lineOfSight(p,cover))continue;
         const dx=(cover.x-boss.x)/length,dy=(cover.y-boss.y)/length;
         if(!this.nav.fits(cover.x+dx*1.35,cover.y+dy*1.35,.6))continue;
         if(!this.nav.fits(cover.x-dy*.95,cover.y+dx*.95,.28)&&!this.nav.fits(cover.x+dy*.95,cover.y-dx*.95,.28))continue;
         return {...cover,radius:.62};
       }
       return null;
+    }
+    findLightSpawns(boss){
+      const points=[];
+      for(let i=0;i<12&&points.length<2;i++){
+        const angle=boss.angle+i*Math.PI/6,dx=Math.cos(angle),dy=Math.sin(angle);
+        const length=this.clearDistance(boss,dx,dy,5.2);
+        const light={x:boss.x+dx*length,y:boss.y+dy*length};
+        if(length<2.1||separation(light,this.player)<1.2||points.some(point=>separation(point,light)<2.7))continue;
+        points.push(light);
+      }
+      return points;
     }
     blockedByGrave(from,to,grave){
       if(!grave)return false;
@@ -499,28 +522,20 @@
           this.spellEffect(skill.id,"impact",boss,{angle:boss.angle,ground:true});
           break;
         case "maraMirror":
-          this.startMaraPuzzle(boss);
+          this.startMaraPuzzle(boss,cast.maraClue);
           break;
         case "zombieDrain":
           boss.drain={cover:cast.cover,until:this.time+3.1,next:this.time+.3,power:boss.drainPower||0};
           boss.drainPower=0;
           break;
-        case "zombieLights": {
-          const points=[];
-          for(let i=0;i<12&&points.length<2;i++){
-            const angle=boss.angle+i*Math.PI/6,dx=Math.cos(angle),dy=Math.sin(angle);
-            const length=this.clearDistance(boss,dx,dy,5.2);
-            const light={x:boss.x+dx*length,y:boss.y+dy*length};
-            if(length<2.1||separation(light,p)<1.2||points.some(point=>separation(point,light)<2.7))continue;
-            points.push(light);
-          }
-          boss.lights=points;
+        case "zombieLights":
+          boss.lights=cast.lightSpawns.map(point=>({...point,born:this.time}));
           break;
-        }
         case "goblinBanner": {
+          if(boss.banner)break;
           const points=this.nearbyCenters(p).filter(point=>separation(point,p)>=2&&separation(point,boss)>=2&&this.lineOfSight(p,point));
           points.sort((a,b)=>Math.abs(separation(a,boss)-4.5)-Math.abs(separation(b,boss)-4.5));
-          boss.banner=points[0]||null;
+          boss.banner=points.length?{...points[0],clearProgress:0}:null;
           break;
         }
         case "torturerChain":
@@ -586,17 +601,21 @@
           return true;
         });
       }
-      if(boss.banner&&separation(boss.banner,p)<.82){
-        this.fx("burst",boss.banner.x,boss.banner.y,"#f1bb6f",.55,1.5);
-        boss.banner=null;
-        boss.echoImpact=null;
+      if(boss.banner){
+        const banner=boss.banner;
+        const nearby=separation(banner,p)<1.15;
+        banner.clearProgress=nearby?Math.min(1,banner.clearProgress+dt/1.25):0;
+        if(banner.clearProgress>=1){
+          this.fx("burst",banner.x,banner.y,"#f1bb6f",.55,1.5);
+          boss.banner=null;
+          boss.echoImpact=null;
+        }
       }
       if(boss.echoImpact&&this.time>=boss.echoImpact.at){
         const {shape,damage}=boss.echoImpact;
         this.spellEffect("goblinQuake","impact",shape,{radius:shape.radius,ground:true});
         if(this.shapeHits(shape,p))this.damagePlayer(damage);
         boss.echoImpact=null;
-        boss.banner=null;
       }
       if(boss.pullUntil>this.time){
         const distance=separation(boss,p);
@@ -639,6 +658,7 @@
         boss.cast=null;
         boss.skillIndex=boss.retryPuzzle?1:(boss.skillIndex+1)%boss.skills.length;
         boss.retryPuzzle=false;
+        if(boss.banner&&boss.skills[boss.skillIndex].id==="goblinBanner")boss.skillIndex=0;
         boss.nextCast=cast.end+boss.skills[boss.skillIndex].wait;
       }
       if(this.time>=boss.nextCast){
@@ -653,6 +673,7 @@
       if(boss.maraPuzzle)return {skill:bossSkills.mara[1],phase:"choice",remaining:Math.max(0,boss.maraPuzzle.until-this.time),total:6};
       if(boss.drain)return {skill:bossSkills.zombieking[0],phase:"channel",remaining:Math.max(0,boss.drain.until-this.time),total:3.1};
       const cast=boss.cast;
+      if(cast?.coverLead&&this.time<cast.start)return {skill:cast.skill,phase:"prepare",remaining:cast.start-this.time,total:cast.coverLead};
       if(cast)return {skill:cast.skill, phase:cast.resolved?"impact":"warning",
         remaining:Math.max(0,cast.impact-this.time), total:cast.skill.windup};
       const skill=boss.skills[boss.skillIndex];

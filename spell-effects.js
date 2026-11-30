@@ -100,7 +100,7 @@
             });
             return {t:emitter.t,blend:emitter.blend,worldSpace:emitter.worldSpace===true,buffer:renderer.buffer(array),ranges};
           });
-          this.clips[kind][stage]={count:clip.count,duration:clip.duration,layers,particles};
+          this.clips[kind][stage]={count:clip.count,duration:clip.duration,impactOffset:clip.impactOffset||0,layers,particles};
         }
       }
     }
@@ -116,7 +116,9 @@
     }
     clip(kind,stage,x,y,z,angle,age,scale=.043,trail=0,ground=false,basis=identityBasis){
       const clip=this.clips[kind]?.[stage];if(!clip)return;
-      if(age<0 || (stage!=="flight"&&age>=clip.duration))return;
+      if(age<0)return;
+      if(stage==="impact")age+=clip.impactOffset;
+      if(stage!=="flight"&&age>=clip.duration)return;
       const time=stage==="flight"?age%clip.duration:age;
       const frame=Math.min(clip.count-1,Math.round(time/clip.duration*(clip.count-1)));
       const gl=this.gl,l=this.loc,r=this.r,[sx,sy]=r.screen(x,y,z);
@@ -215,6 +217,15 @@
         const dx=s.target.x-x,dy=s.target.y-y;
         const angle=hunter?Math.atan2(dx,-dy)-r.cam.angle:Math.atan2(-dx,dy);
         this.clip(s.kind,"flight",x,y,z,angle,age,.043,hunter?-100:100);
+      }
+      if(!ground&&run.boss?.hp>0){
+        const boss=run.boss;
+        for(const light of boss.lights||[]){
+          this.clip("bossGraveLight","flight",light.x,light.y,.53,0,run.time-light.born+.68,.039);
+        }
+        if(boss.stunnedUntil>run.time&&boss.type==="torturerking"){
+          this.clip("bossHeadStun","flight",boss.x,boss.y,2.95,0,run.time-(boss.stunnedUntil-2.3),.10);
+        }
       }
       if(!ground&&run.boss?.drain){
         const {boss,player}=run;
