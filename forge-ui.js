@@ -32,8 +32,13 @@ window.mountForge = function mountForge(data, profile, storeGear, sound, getClas
     if(src&&(!images[iconId]||images[iconId].src!==src)){images[iconId]=new Image();images[iconId].src=src;images[iconId].onload=invalidation;}
     showSprite(images[iconId]?iconId:getClass()==="hunter"&&images.bow?"bow":"weapon",...data.slots[8]);
     const material = api.stone(gear().weapon);
-    if (busy || (gear().weapon<10 && profile.materials[material])) {
-      showSprite(busy ? board.dataset.material : material,...data.slots[slot],30);
+    if (busy || (gear().weapon<api.maxUpgrade && api.materialBag(profile,tier())[material])) {
+      const [x,y]=data.slots[slot];
+      showSprite(busy ? board.dataset.material : material,x,y,30);
+      ctx.save();ctx.font="bold 11px sans-serif";ctx.textAlign="right";ctx.textBaseline="bottom";
+      ctx.lineWidth=3;ctx.strokeStyle="#111";ctx.fillStyle="#fff";
+      const label=String(busy?board.dataset.tier:tier());
+      ctx.strokeText(label,x+14,y+14);ctx.fillText(label,x+14,y+14);ctx.restore();
     }
     if (active>=0) showSprite(stamp?"SlotBomb":"SlotOn",...data.slots[active],34);
   }
@@ -50,7 +55,7 @@ window.mountForge = function mountForge(data, profile, storeGear, sound, getClas
     $("forgeCost").textContent=n>=api.maxUpgrade?"Höchste Stufe erreicht":material+" T"+tier()+" × 1 · Vorrat "+quantity;
     $("enhance").disabled=busy || n>=api.maxUpgrade || !quantity || !rules;
     stoneSlots.forEach((b,i)=>{
-      b.disabled=busy || n>=api.maxUpgrade || !quantity;
+      b.disabled=busy || n>=api.maxUpgrade || !quantity || !rules;
       b.setAttribute("aria-pressed",String(i===slot));
       b.setAttribute("aria-label",material+" auf Feld "+(i+1)+" legen");
     });
