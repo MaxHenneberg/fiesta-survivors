@@ -19,7 +19,9 @@ Diese Karte wird bei jedem erfolgreichen Aufgabenabschluss gemeinsam mit [AGENTS
 
 Die Minimap verwendet Originalrahmen und Gebietskarten aus dem lokalen Client. Die Fähigkeitenleiste zeigt gelernte Fähigkeiten und bestehende Abklingzeiten aus dem Run an.
 
-Der Wellentimer rechts im HUD verwendet die vom Menü-Exporter aus `QuestTime.nif` gelesene Grafik. Wellenanzahl und Restzeit stammen aus `wave_scaling` in der `mob.json` des aktiven Gebiets.
+Der Wellentimer rechts im HUD verwendet die vom Menü-Exporter aus `QuestTime.nif` gelesene Grafik. Wellenanzahl und Restzeit stammen aus `wave_scaling` in der `mob.json` des aktiven Gebiets. Der Boss erscheint nach Ablauf der letzten Welle; im Schattenverlies zählt die Dauer des letzten Raums.
+
+Das Damage Meter unter dem Wellentimer erfasst Treffer einschließlich Flächen- und Zeitschaden je Fähigkeit. Schaden pro Sekunde verwendet die aktive Run-Zeit seit Start oder Rücksetzung; der Reset leert nur die Anzeige.
 
 Die Simulation würfelt kritische Treffer beim Einschlag pro Gegner aus. Die Basis und der Schadensfaktor stehen in `balancing/player.json`, der Waffenbonus richtet sich nach der Gegenstandsstufe im Schmiedekatalog. Der Renderer projiziert die Schadenszahlen über das getroffene Monster und zeichnet die beim Clientimport aus `reseffect/Number.nif` extrahierten Originalziffern.
 

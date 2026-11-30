@@ -64,6 +64,11 @@
     <div class="quest-timer" role="group" aria-label="Kingdom-Quest-Wellentimer">
       <span class="quest-wave">Welle <b id="wave"></b></span><strong id="time" role="timer" aria-label="Verbleibende Wellenzeit"></strong>
     </div>
+    <section id="damageMeter" aria-label="Schadensübersicht">
+      <div class="damage-meter-heading"><strong>Schaden</strong><button id="damageReset" type="button" title="Schadensübersicht zurücksetzen">Zurücksetzen</button></div>
+      <div class="damage-meter-columns" aria-hidden="true"><span>Fähigkeit</span><span>Schaden · DPS</span></div>
+      <div id="damageRows" role="list"></div><p id="damageEmpty">Noch kein Schaden verursacht</p>
+    </section>
     <div class="kill-count"><span aria-hidden="true">⚔</span> <b id="kills">0</b><small> BESIEGT</small></div>
     <div class="monster-target" hidden id="bossBar" role="group" aria-labelledby="bossName">
       <strong id="bossName"></strong>

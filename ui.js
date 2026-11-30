@@ -206,8 +206,24 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
     $("bossHP").style.setProperty('--hp-missing', (100 - clamp(boss.hp / boss.maxHP * 100, 0, 100)) + '%');
     displayHealth($("bossProgress"), $("bossHealthText"), boss.hp, boss.maxHP);
   }
+  const damageNames={bolt:"Magiegeschoss",hunter_arrow:"Pfeilschuss",...Object.fromEntries([...FiestaGame.upgrades,...FiestaGame.hunterUpgrades].map(skill=>[skill.id,skill.name]))};
+  const damageNumber=new Intl.NumberFormat('de-DE',{maximumFractionDigits:1});
+  function updateDamageMeter(){
+    const entries=Object.entries(run.damageMeter.totals).sort((a,b)=>b[1]-a[1]),max=entries[0]?.[1]||1,elapsed=Math.max(0,run.time-run.damageMeter.startedAt);
+    const rows=$("damageRows"),scrollTop=rows.scrollTop;rows.replaceChildren();$("damageEmpty").hidden=entries.length>0;
+    for(const [id,total] of entries){
+      const row=document.createElement('div'),label=document.createElement('span'),values=document.createElement('span');
+      row.className='damage-row';row.setAttribute('role','listitem');row.style.setProperty('--damage-width',(total/max*100)+'%');
+      label.textContent=damageNames[id]||id;label.title=label.textContent;
+      values.textContent=damageNumber.format(total)+' · '+damageNumber.format(elapsed>0?total/elapsed:0);
+      row.setAttribute('aria-label',label.textContent+': '+damageNumber.format(total)+' Schaden, '+damageNumber.format(elapsed>0?total/elapsed:0)+' Schaden pro Sekunde');
+      row.append(label,values);rows.append(row);
+    }
+    rows.scrollTop=scrollTop;
+  }
+  $("damageReset").onclick=()=>{run.resetDamageMeter();updateDamageMeter();};
   function hud(){
-    updateSkills();
+    updateSkills();updateDamageMeter();
     const p=run.player,hp=Math.max(0,Math.min(100,p.hp/p.maxHP*100)),xp=run.level>=Object.keys(FiestaBalance.character).length?100:Math.max(0,Math.min(100,run.xp/run.need*100));
     displayHealth($("hpProgress"), $("hpText"), p.hp, p.maxHP);
     $("hpBar").style.width=hp+"%";
