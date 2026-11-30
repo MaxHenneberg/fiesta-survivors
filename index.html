@@ -57,16 +57,24 @@
       <div class="hud-part hud-back" aria-hidden="true"></div><div class="hud-part hud-face-frame" aria-hidden="true"></div>
       <div class="hud-part hud-exp-ring" id="xpBar" role="progressbar" aria-label="Erfahrung"></div>
       <div id="hudExpOrbs" aria-hidden="true"><i hidden></i><i hidden></i><i hidden></i><i hidden></i><i hidden></i><i hidden></i><i hidden></i><i hidden></i><i hidden></i></div>
-      <div class="hud-hp-clip" role="progressbar" aria-label="Lebenspunkte" id="hpProgress"><i id="hpBar"></i></div>
-      <div class="stats-label hud-name"><span>MAGIER</span></div><strong id="hpText"></strong>
+      <div class="hud-hp-clip" role="progressbar" aria-label="Lebenspunkte" id="hpProgress" aria-valuemin="0"><i id="hpBar"></i><strong id="hpText" aria-hidden="true"></strong></div>
+      <div class="stats-label hud-name"><span>MAGIER</span></div>
       <span id="level"></span><span id="xpText"></span>
     </div>
-    <div class="clock-box"><div id="time">0:00</div><small id="wave">WELLE 1</small></div>
+    <div class="quest-timer" role="group" aria-label="Kingdom-Quest-Wellentimer">
+      <span class="quest-wave">Welle <b id="wave"></b></span><strong id="time" role="timer" aria-label="Verbleibende Wellenzeit"></strong>
+    </div>
     <div class="kill-count"><span aria-hidden="true">⚔</span> <b id="kills">0</b><small> BESIEGT</small></div>
-    <div class="boss-bar" hidden id="bossBar"><span>Schleimkönig</span><div class="track hp"><i id="bossHP"></i></div></div>
+    <div class="monster-target" hidden id="bossBar" role="group" aria-labelledby="bossName">
+      <strong id="bossName"></strong>
+      <div id="bossProgress" role="progressbar" aria-label="Boss-Lebenspunkte" aria-valuemin="0"><i id="bossHP"></i><span id="bossHealthText" aria-hidden="true"></span></div>
+      <img id="bossSprite" alt="" hidden>
+      <canvas id="bossMirror" width="128" height="128" aria-hidden="true" hidden></canvas>
+    </div>
   </section>
   <div id="toast" aria-live="polite"></div>
-  <div id="bottom" hidden><div class="mini"><canvas id="map" width="126" height="126" aria-label="Karte des Hafenmarkts"></canvas><span>ROUMEN</span></div>
+  <div id="bottom" hidden><div class="mini"><span>ROUMEN</span><canvas id="map" width="138" height="138" aria-label="Karte des Hafenmarkts"></canvas></div>
+    <div id="skillBar" class="skill-bar" role="list" aria-label="Gelernte Fähigkeiten"></div>
     <button id="dash" class="dash"><b aria-hidden="true">➶</b><span id="dashLabel">Spurt</span><kbd>LEER</kbd></button></div>
   <div id="stick" hidden><i></i></div>
   <section id="overlay" hidden><div role="dialog" aria-modal="true" aria-labelledby="dialogTitle" class="dialog">

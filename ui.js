@@ -6,7 +6,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
       document.documentElement.style.setProperty(`--fiesta-${name.replace(/[A-Z]/g, c=>'-'+c.toLowerCase())}`, `url("${url}")`);
     document.body.classList.add('native-menu');
   }
-  let nav=new Harbor(FIESTA_ASSETS.nav),area='roumen',selectedClass='mage';const run=new Run(nav);
+  let nav=new Harbor(FIESTA_ASSETS.nav),area='roumen',selectedClass='mage';const run=new Run(nav);run.hunterClips=FIESTA_ASSETS.hunterAttack?.skills;
   const forge=FiestaForge,profileKey="fiesta-survivors.gear.v2";
   let profile=forge.fresh(),settled=false;
   try{profile=forge.restore(JSON.parse(localStorage.getItem(profileKey)));}catch{}
@@ -78,7 +78,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
       upgrade:["STUFE "+run.level,"Wähle eine Fähigkeit","Eine dieser Fähigkeiten begleitet dich durch den restlichen Kampf."],
       paused:[location,"Pause","Gesammelte Beute: "+loot()],
       lost:[location,"Gefallen","Du hast "+clock(run.time)+" überlebt und "+run.kills+" Gegner besiegt. Beute: "+loot()+"."],
-      won:[location,area==='specialization'?"Schatten bezwungen":area==='bay'?"Bucht verteidigt":"Roumen ist gerettet",(area==='specialization'?"Dein dunkles Spiegelbild ist gefallen. ":area==='bay'?"Mara ist gefallen. ":"Der Schleimkönig ist gefallen. ")+run.kills+" besiegte Gegner in "+clock(run.time)+". Beute: "+loot()+"."+(run.bossWeapon?" Bosswaffe: "+run.bossWeapon+(run.bossWeaponNew?" erhalten.":" bereits vorhanden."):"")]
+      won:[location,area==='specialization'?"Schatten bezwungen":area==='bay'?"Bucht verteidigt":"Roumen ist gerettet",(bossDefinition().name+" ist gefallen. ")+run.kills+" besiegte Gegner in "+clock(run.time)+". Beute: "+loot()+"."+(run.bossWeapon?" Bosswaffe: "+run.bossWeapon+(run.bossWeaponNew?" erhalten.":" bereits vorhanden."):"")]
     }[phase];if(!info)return;
     [$("dialogEyebrow").textContent,$("dialogTitle").textContent,$("dialogBody").textContent]=info;
     if(phase==="upgrade"){
@@ -146,24 +146,108 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
   $("overlay").addEventListener("keydown",e=>{if(e.key!=="Tab")return;const b=[...$("options").querySelectorAll("button")];
     if(e.shiftKey&&document.activeElement===b[0]){e.preventDefault();b.at(-1).focus();}else if(!e.shiftKey&&document.activeElement===b.at(-1)){e.preventDefault();b[0].focus();}});
   const map=$("map").getContext("2d"),mapBase=document.createElement("canvas");
+  const mapImages={roumen:new Image(),bay:new Image()}, mapMarker=new Image();
+  mapImages.roumen.src=FIESTA_ASSETS.menu.minimapRoumen;
+  mapImages.bay.src=FIESTA_ASSETS.menu.minimapBay;
+  mapMarker.src=FIESTA_ASSETS.menu.minimapMarker;
   function drawMap(){mapBase.width=nav.w;mapBase.height=nav.h;const mc=mapBase.getContext("2d");mc.fillStyle="#153333";mc.fillRect(0,0,nav.w,nav.h);mc.fillStyle="#748b7b";
     for(const i of nav.walkable)mc.fillRect(i%nav.w,nav.h-1-Math.floor(i/nav.w),1,1);}
   drawMap();
+  const skillBar = $("skillBar"), skillSlots = new Map();
+  function updateSkills(){
+    const definitions = run.classId === "hunter" ? FiestaGame.hunterUpgrades : FiestaGame.upgrades;
+    const learned = definitions.filter(skill => run.ranks[skill.id] > 0);
+    const activeIds = new Set(learned.map(skill => skill.id));
+    for(const [id, slot] of skillSlots){
+      if(!activeIds.has(id)){slot.remove();skillSlots.delete(id);}
+    }
+    for(const skill of learned){
+      const id = skill.id, rank = run.ranks[id];
+      let slot = skillSlots.get(id);
+      if(!slot){
+        slot = document.createElement("div");
+        slot.className = "skill-bar-slot";
+        slot.setAttribute("role", "listitem");
+        slot.innerHTML = '<img alt=""><span class="skill-bar-cooldown" aria-hidden="true"></span><span class="skill-bar-time" aria-hidden="true"></span>';
+        skillBar.append(slot);
+        skillSlots.set(id, slot);
+      }
+      const icons = FIESTA_ASSETS.skillIcons?.[id];
+      const icon = icons?.[Math.min(rank, icons.length) - 1];
+      if(icon && slot.firstElementChild.src !== icon.image)slot.firstElementChild.src = icon.image;
+      const kind = id.startsWith("hunter_") ? id.slice(7) : id;
+      const configured = FiestaBalance.player.skills[run.classId]?.[kind]?.cooldown;
+      const duration = id === "power" ? run.player.interval : configured;
+      const remaining = id === "power" ? run.attackClock : id === "aura" ? run.pulseClock : run.spellClocks[id];
+      const seconds = duration > 0 ? Math.max(0, Math.min(duration, remaining || 0)) : 0;
+      slot.children[1].style.setProperty("--cooldown", (duration > 0 ? 100 * seconds / duration : 0) + "%");
+      slot.children[2].textContent = seconds > 0 ? String(Math.ceil(seconds)) : "";
+      slot.setAttribute("aria-label", skill.name + " Rang " + rank + (seconds > 0 ? ", Abklingzeit " + Math.ceil(seconds) + " Sekunden" : ""));
+      slot.title = skill.name + " · Rang " + rank;
+    }
+  }
+  const bossDefinition = () => {
+    const mobs = FiestaBalance.maps[run.area || 'roumen'].mob;
+    return mobs[run.boss?.type || mobs.spawn.boss];
+  };
+  const hpFormat = new Intl.NumberFormat('de-DE', {maximumFractionDigits:2, useGrouping:false});
+  function displayHealth(progress, label, hp, maxHP){
+    const current = Number(clamp(hp, 0, maxHP).toFixed(2)), total = Number(maxHP.toFixed(2));
+    const nowText = hpFormat.format(current), maxText = hpFormat.format(total);
+    label.textContent = nowText + ' / ' + maxText;
+    progress.setAttribute('aria-valuenow', current);
+    progress.setAttribute('aria-valuemax', total);
+    progress.setAttribute('aria-valuetext', nowText + ' von ' + maxText + ' Lebenspunkten');
+  }
+  let shownTarget;
+  function updateBossTarget(boss){
+    const bar = $("bossBar");
+    bar.hidden = !boss || boss.hp <= 0;
+    if(bar.hidden) return;
+    const target = bossDefinition();
+    if(shownTarget !== target){
+      shownTarget = target;
+      bar.dataset.boss = boss.type;
+      $("bossName").textContent = target.name;
+      const sprite = $("bossSprite"), mirror = target.portrait === 'player';
+      sprite.hidden = mirror;
+      if(!mirror) sprite.src = FIESTA_ASSETS.menu['mobPortrait' + target.portrait];
+      $("bossMirror").hidden = !mirror;
+    }
+    $("bossHP").style.setProperty('--hp-missing', (100 - clamp(boss.hp / boss.maxHP * 100, 0, 100)) + '%');
+    displayHealth($("bossProgress"), $("bossHealthText"), boss.hp, boss.maxHP);
+  }
   function hud(){
+    updateSkills();
     const p=run.player,hp=Math.max(0,Math.min(100,p.hp/p.maxHP*100)),xp=run.level>=Object.keys(FiestaBalance.character).length?100:Math.max(0,Math.min(100,run.xp/run.need*100));
-    $("hpText").textContent=p.hp+" / "+p.maxHP;$("hpBar").style.width=hp+"%";
-    $("hpProgress").setAttribute('aria-valuenow',String(Math.round(hp)));$("hpProgress").setAttribute('aria-valuemin','0');$("hpProgress").setAttribute('aria-valuemax','100');
+    displayHealth($("hpProgress"), $("hpText"), p.hp, p.maxHP);
+    $("hpBar").style.width=hp+"%";
     $("level").textContent=run.level;$("xpText").textContent=run.level>=20?'MAX':run.xp+" / "+run.need;
     const completed=Math.min(10,Math.floor((xp+1e-8)/10)),segment=completed===10?100:(xp-completed*10)*10;
     $("xpBar").style.setProperty('--experience',segment+'%');$("xpBar").setAttribute('aria-valuenow',String(Math.round(xp)));$("xpBar").setAttribute('aria-valuemin','0');$("xpBar").setAttribute('aria-valuemax','100');
     $("xpBar").setAttribute('aria-valuetext',run.level>=20?'Maximalstufe':`${run.xp} von ${run.need} Erfahrung`);
     [...$("hudExpOrbs").children].forEach((orb,i)=>orb.hidden=i>=completed);
-    $("time").textContent=clock(run.time);$("wave").textContent=run.bossSent?"ENDKAMPF":"WELLE "+run.wave;$("kills").textContent=run.kills;
+    const wave=run.waveProgress();
+    $("time").textContent=clock(Math.ceil(wave.secondsLeft));
+    $("wave").textContent=wave.index+"/"+wave.total;
+    $("kills").textContent=run.kills;
     $("dashLabel").textContent=p.dash>0?p.dash.toFixed(1).replace(".",",")+" s":"Spurt";$("dash").disabled=p.dash>0;
-    $("bossBar").hidden=!run.boss||run.boss.hp<=0;if(run.boss){$("bossBar").querySelector('span').textContent=run.boss.type==='mirror'?'Dunkles Spiegelbild':run.boss.type==='mara'?'Mara':'Schleimkönig';$("bossHP").style.width=clamp(run.boss.hp/run.boss.maxHP*100,0,100)+"%";}
-    map.drawImage(mapBase,0,0,126,126);const x=(p.x-nav.x)/nav.step/nav.w*126,y=126-(p.y-nav.y)/nav.step/nav.h*126;
-    map.fillStyle="#fff1ac";map.beginPath();map.arc(x,y,4,0,Math.PI*2);map.fill();
-    if(run.boss&&run.boss.hp>0){map.fillStyle="#ff9679";map.fillRect((run.boss.x-nav.x)/nav.step/nav.w*126-2,124-(run.boss.y-nav.y)/nav.step/nav.h*126,5,5);}
+    updateBossTarget(run.boss);
+    const nativeMap=mapImages[area],size=138;
+    if(nativeMap?.complete && nativeMap.naturalWidth){
+      const origin=area==='bay'?{x:170,y:296}:{x:184,y:56};
+      const scale=area==='roumen'?2:1;
+      const x=(origin.x+p.x)*scale,y=512-(origin.y+p.y)*scale;
+      map.clearRect(0,0,size,size);
+      map.drawImage(nativeMap,Math.round(x-size/2),Math.round(y-size/2),size,size,0,0,size,size);
+      if(mapMarker.complete && mapMarker.naturalWidth)map.drawImage(mapMarker,size/2-10,size/2-8.5,20,17);
+      if(run.boss&&run.boss.hp>0){map.fillStyle="#ff9679";map.fillRect(size/2+(run.boss.x-p.x)*scale-2,size/2-(run.boss.y-p.y)*scale-2,5,5);}
+    }else{
+      map.fillStyle="#000";map.fillRect(0,0,size,size);
+      const x=(p.x-nav.x)/nav.step/nav.w*size,y=size-(p.y-nav.y)/nav.step/nav.h*size;
+      map.fillStyle="#fff1ac";map.beginPath();map.arc(x,y,4,0,Math.PI*2);map.fill();
+      if(run.boss&&run.boss.hp>0){map.fillStyle="#ff9679";map.fillRect((run.boss.x-nav.x)/nav.step/nav.w*size-2,size-(run.boss.y-nav.y)/nav.step/nav.h*size-2,5,5);}
+    }
   }
   let hudClock=0;
   function frame(now){
@@ -172,7 +256,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
       const n=Math.ceil(dt/(1/50));for(let i=0;i<n;i++)run.tick(dt/n,controls());
       for(const event of run.events.splice(0)){
         if(event==="door")toast("Das Gitter öffnet sich! Entkomme dem Giftnebel.");
-        if(event==="wave")toast("Welle "+run.wave);if(event==="boss")toast(run.boss?.type==='mirror'?"Dein Spiegelbild erscheint!":run.boss?.type==='mara'?"Mara naht!":"Der Schleimkönig naht!");
+        if(event==="wave")toast("Welle "+run.wave);if(event==="boss")toast(bossDefinition().name+" erscheint!");
         if(event.startsWith("stone:"))toast("+1 "+event.slice(6),1.1);
         if(event.startsWith("armor:"))toast((forge.armorCatalog.items[event.slice(6)]?.name||"Rüstung")+" gefunden",1.5);
       }

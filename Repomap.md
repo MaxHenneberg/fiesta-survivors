@@ -1,4 +1,4 @@
-﻿# Repository-Karte · Fiesta Survivors
+# Repository-Karte · Fiesta Survivors
 
 Fiesta Survivors ist ein statisches WebGL-Browserspiel. Der Spieler wählt seinen lokal installierten Fiesta-Online-Sprachordner im Browser aus. Der Clientordner mit `reschar/` und `resmap/` dient als Datenquelle. Die Entwicklung erfolgt im separaten Git-Repository. Bedienung und Ersteinrichtung beschreibt die [README](README.md).
 
@@ -14,14 +14,18 @@ Diese Karte wird bei jedem erfolgreichen Aufgabenabschluss gemeinsam mit [AGENTS
 | [character.js](character.js), [worldmap.js](worldmap.js) | Charakterauswahl und Gebietsauswahl. Zugehörige Styles stehen in `character.css` und `worldmap.css`. |
 | [game.js](game.js), [balancing.js](balancing.js), [balancing/](balancing/) | Spielsimulation und Balance-Konfiguration. Spieler- und Charakterwerte stehen direkt in `balancing/`, Gegner und Beute in den Gebietsordnern. Format und Schemas sind unter [balancing/README.md](balancing/README.md) dokumentiert. |
 | [armor-data.js](armor-data.js), [forge.js](forge.js), [forge-ui.js](forge-ui.js), [pets.js](pets.js) | Rüstungsdaten, Schmiedelogik, Schmiedeoberfläche und Begleiter. |
-| [render.js](render.js), [spell-effects.js](spell-effects.js), [ui.js](ui.js) | Darstellung der Spielwelt, Zaubereffekte und Spieloberfläche. Allgemeine Styles liegen in `style.css`, spezialisierte unter anderem in `forge.css` und `welcome.css`. |
+| [render.js](render.js), [spell-effects.js](spell-effects.js), [ui.js](ui.js) | Darstellung der Spielwelt, Zaubereffekte und Spieloberfläche. Der Bossrahmen nutzt TargetWin.nif und den in mob.json hinterlegten Namen und Porträtverweis. Das Spiegelbild zeigt die ausgewählte Klasse mit dem Schatten-Shader. Allgemeine Styles liegen in `style.css`, spezialisierte unter anderem in `forge.css` und `welcome.css`. |
 | [assets/](assets/), [tests/](tests/) | Lokale Ressourcen für Entwicklung und Tests sowie Simulations-, Browser- und Exportprüfungen. Das Modellpaket `assets/roumen.js` lässt sich laut README mit `python tools/export_fiesta.py` erzeugen. |
 
-Das Schattenverlies verwendet die vier verbundenen Kammern in `Job1_Dn01.shbd`. Der Schatten-Exporter liefert ihre Schwellen, den Verlauf der drei Gänge, das native Fallgitter und den Partikeleffekt `FragranceofPoison_ground`. `game.js` steuert Raumwellen, Kollision der Gitter, Giftfront und Skelettwachen. Die vier Gegnermodelle verwenden ihre eigenen NIF- und KF-Dateien. Nach dem lokalen Asset-Export prüft `node --test tests/shadow-native.cjs` die Geometrie und Kollision der Originalkarte. `node tests/shadow-browser.cjs` prüft die drei Übergangszustände mit der tatsächlichen WebGL-Darstellung auf Desktop und Mobilgerät.
+Die Minimap verwendet Originalrahmen und Gebietskarten aus dem lokalen Client. Die Fähigkeitenleiste zeigt gelernte Fähigkeiten und bestehende Abklingzeiten aus dem Run an.
+
+Der Wellentimer rechts im HUD verwendet die vom Menü-Exporter aus `QuestTime.nif` gelesene Grafik. Wellenanzahl und Restzeit stammen aus `wave_scaling` in der `mob.json` des aktiven Gebiets.
+
+Die Simulation würfelt kritische Treffer beim Einschlag pro Gegner aus. Die Basis und der Schadensfaktor stehen in `balancing/player.json`, der Waffenbonus richtet sich nach der Gegenstandsstufe im Schmiedekatalog. Der Renderer projiziert die Schadenszahlen über das getroffene Monster und zeichnet die beim Clientimport aus `reseffect/Number.nif` extrahierten Originalziffern.
 
 Die Bucht der Gier wird in [tools/export_bay.py](tools/export_bay.py) aus `RouCos03` importiert. Der Referenzausschnitt beginnt auf der 512 × 512 Pixel großen Minikarte bei (120, 164) und misst 108 × 95 Pixel. Gelände und Laufhöhe verwenden dieselben HTD-Dreiecke. Materialschichten, Uferwasser und platzierte Objekte stammen aus INI, BMP, NIF und SHMD. Die begehbare Insel ergibt sich aus der SHBD-Kollision und den gesperrten Brückendecks.
 
-Die Simulation würfelt kritische Treffer beim Einschlag pro Gegner aus. Die Basis und der Schadensfaktor stehen in `balancing/player.json`, der Waffenbonus richtet sich nach der Gegenstandsstufe im Schmiedekatalog. Der Renderer projiziert die Schadenszahlen über das getroffene Monster und zeichnet die beim Clientimport aus `reseffect/Number.nif` extrahierten Originalziffern.
+Das Schattenverlies verwendet die vier verbundenen Kammern in `Job1_Dn01.shbd`. Der Schatten-Exporter liefert ihre Schwellen, den Verlauf der drei Gänge, das native Fallgitter und den Partikeleffekt `FragranceofPoison_ground`. `game.js` steuert Raumwellen, Kollision der Gitter, Giftfront und Skelettwachen. Die vier Gegnermodelle verwenden ihre eigenen NIF- und KF-Dateien. Nach dem lokalen Asset-Export prüft `node --test tests/shadow-native.cjs` die Geometrie und Kollision der Originalkarte. `node tests/shadow-browser.cjs` prüft die drei Übergangszustände mit der tatsächlichen WebGL-Darstellung auf Desktop und Mobilgerät.
 
 ## Lokal prüfen
 

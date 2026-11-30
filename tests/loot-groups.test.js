@@ -1,5 +1,6 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const config=require('../balancing'),{Run,Harbor}=require('../game');
+Object.assign(config,structuredClone(require('./fixtures/game-balance.json')));
 function run(){const w=80,h=80,r=new Run(new Harbor({x:-40,y:-40,w,h,step:1,bits:Buffer.alloc(w*h/8).toString('base64'),spawn:{x:0,y:0}}));r.area='roumen';r.start();r.enemies=[];return r;}
 test('groups apply chance, weights, boss restriction and availability',()=>{
  const map=config.maps.roumen,original=map.loot,oldWave=structuredClone(map.mob.wave_scaling[0]);

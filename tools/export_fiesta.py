@@ -78,8 +78,10 @@ def local_dds(path, namespace=None):
     return name
 
 
-def texture(src):
+def texture(src, namespace=None):
     name = src.file_name.decode("latin1").split("\\")[-1].lower()
+    if namespace:
+        name = namespace + "/" + name
     if name in textures:
         return name
     return save_texture(name, embedded_image(src))
@@ -570,6 +572,11 @@ def convert():
     effects=spell_effects()
     weaponEffects=weapon_effects()
     weaponTextures=weapon_textures()
+    # ItemViewInfo maps bows and crossbows to UpEffect rows 50 and 60.
+    # Both rows start particles at +5 and select texture 02 for +9.
+    hunterWeaponEffects = {str(level):native_effect(f"ItemEffect{level+35:03d}", scoped=True)
+                          for level in range(5,11)}
+    hunterWeaponTextures = {**weaponTextures, "9":weaponTextures["4"]}
     character=character_art()
     armorIcons=armor_art()
     dropIcons=drop_icons()
@@ -577,7 +584,7 @@ def convert():
     dropEffect=native_effect('GrdItemEffect_Loop01','resitem/GroundItem')
     worldmap=worldmap_art()
     menu=menu_art()
-    return dict(actors=characters, spells=spells,hunterAttack=hunterAttack, selectionClips=selection_animations, selectionSlots=selectionSlots, spellEffects=effects, weaponEffects=weaponEffects,weaponTextures=weaponTextures, forge=forge, character=character, worldmap=worldmap, menu=menu,scene=scene, maps={'bay':{'scene':bayScene,'nav':bayNav},'specialization':shadow},room=room,backdrop=backdrop,drops=drops,pets=pets,armorTextures=armorTextures,hunterArmorTextures=hunterArmorTextures,armorIcons=armorIcons,dropIcons=dropIcons,skillIcons=skillIcons,dropEffect=dropEffect,textures=textures, nav=nav, sources=sorted(sources))
+    return dict(actors=characters, spells=spells,hunterAttack=hunterAttack, selectionClips=selection_animations, selectionSlots=selectionSlots, spellEffects=effects, weaponEffects=weaponEffects,hunterWeaponEffects=hunterWeaponEffects,weaponTextures=weaponTextures,hunterWeaponTextures=hunterWeaponTextures, forge=forge, character=character, worldmap=worldmap, menu=menu,scene=scene, maps={'bay':{'scene':bayScene,'nav':bayNav},'specialization':shadow},room=room,backdrop=backdrop,drops=drops,pets=pets,armorTextures=armorTextures,hunterArmorTextures=hunterArmorTextures,armorIcons=armorIcons,dropIcons=dropIcons,skillIcons=skillIcons,dropEffect=dropEffect,textures=textures, nav=nav, sources=sorted(sources))
 
 
 def main():

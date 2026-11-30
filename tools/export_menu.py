@@ -4,6 +4,28 @@ import export_fiesta as game
 from export_forge import raster, png
 
 
+def boss_art(sprites, base):
+    target = sprites('TargetWin.nif', ['Frame', 'Panel01', 'Panel02', 'SPground',
+                     'TargetMark_Boss', 'Fill_HP_01', 'Fill_HP_02', 'Fill_HP_03'])
+    frame = Image.new('RGBA', (405, 116))
+    for name in ('Frame', 'Panel01', 'Panel02', 'SPground', 'TargetMark_Boss'):
+        position, image = target[name]
+        frame.alpha_composite(image, position)
+    health = Image.new('RGBA', (155, 16))
+    for name in ('Fill_HP_01', 'Fill_HP_02', 'Fill_HP_03'):
+        (x, y), image = target[name]
+        health.alpha_composite(image, (x - 4, y - 27))
+    result = {'bossFrame': png(frame), 'bossHealth': png(health)}
+    for actor, _, _ in game.ACTORS.values():
+        if actor == 'Mage-m':
+            continue
+        path = base / 'MobPortrait' / (actor + '.png')
+        game.sources.add(path.relative_to(game.CLIENT).as_posix())
+        with Image.open(path) as image:
+            # Native portraits occupy the top-left 38 pixels of a 64px texture.
+            result['mobPortrait' + actor] = png(image.convert('RGBA').crop((0, 0, 38, 38)))
+    return result
+
 def damage_font():
     data = game.read(game.CLIENT / 'reseffect/Number.nif')
     nodes = {node.name.decode(): node for node in data.blocks
@@ -41,6 +63,22 @@ def menu_art():
                     atlases[key] = image.convert('RGBA')
             result[name] = raster(node, data.roots[0], atlases[key])
         return result
+    minimap = sprites('MiniMap.nif', ['Frame', 'Plane01', 'Me01'])
+    minimap_frame = Image.new('RGBA', (178, 200))
+    for name in ('Frame', 'Plane01'):
+        (x, y), image = minimap[name]
+        minimap_frame.alpha_composite(image, (x - 26, y))
+    maps = {}
+    for area, filename in (('Roumen', 'Rou.DDS'), ('Bay', 'RouCos03.DDS')):
+        path = game.CLIENT / 'resmenu/minimap' / filename
+        game.sources.add(path.relative_to(game.CLIENT).as_posix())
+        with Image.open(path) as image:
+            maps['minimap' + area] = png(image.convert('RGBA'))
+    timer = sprites('QuestTime.nif', ['Panel01'])
+    slots = sprites('QuickSlot.nif', ['QSlot01_1', 'QSlot01_2', 'QSlot01_3'])
+    slot = Image.new('RGBA', (37, 40))
+    for position, image in slots.values():
+        slot.alpha_composite(image, position)
     icons = sprites('Menu.nif', ['InventoryNor', 'QuestNor'])
     dialog = sprites('RevivalMenu.nif', ['Theme', 'Panel01', 'Frame', 'Btn01Nor', 'Btn01Over'])
     gauge = sprites('MainGauge.nif', ['Panel01', 'Panel02', 'Panel04', 'Frame',
@@ -54,9 +92,12 @@ def menu_art():
     for name in ('Theme', 'Panel01', 'Frame'):
         position, image = dialog[name]
         panel.alpha_composite(image, position)
-    return {'damageFont': damage_font(), 'inventory': png(icons['InventoryNor'][1]), 'quest': png(icons['QuestNor'][1]),
+    return {'damageFont': damage_font(), 'quickSlot': png(slot), 'inventory': png(icons['InventoryNor'][1]), 'quest': png(icons['QuestNor'][1]),
             'panel': png(panel), 'button': png(dialog['Btn01Nor'][1]),
             'buttonHover': png(dialog['Btn01Over'][1]),
+            'questTimer': png(timer['Panel01'][1]),
+            'minimapFrame': png(minimap_frame), 'minimapMarker': png(minimap['Me01'][1]), **maps,
+            **boss_art(sprites, base),
             'hudPortraitFrame': png(gauge['Panel01'][1]),
             'hudHealthPanel': png(gauge['Panel04'][1]),
             'hudHealthBack': png(gauge['Panel02'][1]),

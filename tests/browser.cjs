@@ -74,10 +74,19 @@ const media=["ressound/Field_BRIGHT02.mp3",...["SFX_Click.wav","SFX_LearnSkill.w
 
     await page.waitForTimeout(700);await page.screenshot({path:path.join(dir,"mage.jpg")});
     assert(await page.locator('#start').isDisabled());
+    await require("./minimap-browser.cjs")(page);
     await page.locator('#selectHunter').click();assert.equal(await page.locator('#className').innerText(),'Jäger');
     assert.equal(await page.locator('#selectHunter').getAttribute('aria-pressed'),'true');
     await page.locator("#selectMage").click();assert.equal(await page.locator('#className').innerText(),'Magier');await page.locator("#start").click();await page.locator('[data-area="roumen"]').click();await page.locator('#worldmapGo').click();
     await page.locator("#hpText:visible").waitFor();await page.waitForTimeout(500);
+    await require("./skill-bar-browser.cjs")(page);
+    assert.match(await page.locator('.mini').evaluate(e=>getComputedStyle(e).backgroundImage),/^url\("data:image\/png/);
+    assert(await page.evaluate(()=>window.__testAssets.menu.minimapRoumen.startsWith('data:image/png') && window.__testAssets.menu.minimapBay.startsWith('data:image/png')));
+    const firstMap=await page.locator('#map').evaluate(e=>e.toDataURL());
+    await page.evaluate(()=>{window.__testRun.player.x+=12;window.__testRun.player.y+=8;window.__testRun.phase='paused';});
+    await page.waitForFunction(previous=>document.querySelector('#map').toDataURL()!==previous,firstMap);
+    await page.screenshot({path:path.join(dir,'native-minimap-desktop.png')});
+    await page.evaluate(()=>{window.__testRun.phase='playing';});
     // Observe actual canvas draws from the imported Number.nif, including a lethal hit.
     const damageFeedback=await page.evaluate(async()=>{
       const run=window.__testRun,font=window.__testAssets.menu.damageFont;
@@ -106,6 +115,28 @@ const media=["ressound/Field_BRIGHT02.mp3",...["SFX_Click.wav","SFX_LearnSkill.w
     };
     const small=glyphRow(damageFeedback.normal),large=glyphRow(damageFeedback.critical),fourDigits=glyphRow(damageFeedback.fourthDigit);
     assert(large.bottom+2<=small.top && fourDigits.bottom+2<=large.top,'three simultaneous damage numbers occupy separate rows');
+    assert.match(await page.locator('.quest-timer').evaluate(e=>getComputedStyle(e).backgroundImage),/^url\("data:image\/png/);
+    const durations=await page.evaluate(()=>FiestaBalance.maps.roumen.mob.wave_scaling.map(w=>w.duration));
+    const total=durations.reduce((a,b)=>a+b,0);
+    for(const [time,index,seconds] of [[0,1,durations[0]],[durations[0]-.1,1,1],[durations[0],2,durations[1]],[total+1,durations.length,0]]){
+      await page.evaluate(t=>{window.__testRun.phase='paused';window.__testRun.time=t;},time);
+      const label=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+      await page.waitForFunction(([label,wave])=>document.querySelector('#time').textContent===label&&document.querySelector('#wave').textContent===wave,[label,index+'/'+durations.length]);
+    }
+    const mob=await page.evaluate(()=>structuredClone(FiestaBalance.maps.roumen.mob));
+    const route='**/balancing/roumen/mob.json';
+    mob.wave_scaling=[3,9,15].map(duration=>({...mob.wave_scaling[0],duration}));
+    mob.spawn.boss_time=1;
+    await page.route(route,r=>r.fulfill({json:mob}));
+    await page.evaluate(async()=>{await FiestaBalanceReload();window.__testRun.time=4;});
+    await page.waitForFunction(()=>document.querySelector('#time').textContent==='0:08'&&document.querySelector('#wave').textContent==='2/3');
+    for(const invalid of [[],[{duration:0}]]){
+      mob.wave_scaling=invalid;
+      await assert.rejects(page.evaluate(()=>FiestaBalanceReload()),/Wellendauer/);
+      assert.equal(await page.evaluate(()=>FiestaBalance.maps.roumen.mob.wave_scaling.length),3);
+    }
+    await page.unroute(route);
+    await page.evaluate(async()=>{await FiestaBalanceReload();window.__testRun.time=0;});
     // The deployed HUD must use the original MainGauge artwork and render the actual character.
     assert.match(await page.locator('.hud-face-frame').evaluate(e=>getComputedStyle(e).backgroundImage),/^url\("data:image\/png/);
     assert.match(await page.locator('#hpBar').evaluate(e=>getComputedStyle(e).backgroundImage),/^url\("data:image\/png/);
@@ -114,6 +145,7 @@ const media=["ressound/Field_BRIGHT02.mp3",...["SFX_Click.wav","SFX_LearnSkill.w
       await page.waitForFunction(p=>document.querySelector('#hpProgress').getAttribute('aria-valuenow')===String(p)&&document.querySelector('#xpBar').getAttribute('aria-valuenow')===String(p),percent,{timeout:10000});
       assert.equal(await page.locator('#hpProgress').getAttribute('aria-valuenow'),String(percent));
       assert.equal(await page.locator('#xpBar').getAttribute('aria-valuenow'),String(percent));
+      assert.equal(await page.locator('#hpText').textContent(),percent+' / 100');
     }
     for(const classId of ['mage','hunter'])for(const [percent,orbs,ring] of [[0,0,0],[9,0,90],[10,1,0],[15,1,50],[20,2,0],[99,9,90],[100,9,100]]){
       await page.evaluate(({cls,p})=>{const r=window.__testRun;r.classId=cls;r.need=100;r.xp=p;r.level=5;r.phase='paused';},{cls:classId,p:percent});
@@ -146,6 +178,7 @@ const media=["ressound/Field_BRIGHT02.mp3",...["SFX_Click.wav","SFX_LearnSkill.w
       await page.locator('#overlay .choice').first().click();
     }
     fs.writeFileSync(path.join(dir,'balance-nav.json'),JSON.stringify(await page.evaluate(()=>({roumen:window.__testAssets.nav,bay:window.__testAssets.maps.bay.nav,specialization:window.__testAssets.maps.specialization.nav}))));
+    const mirrorPortraits = {};
     // Exercise real imported navigation masks and the real UI reward callback for each boss.
     for(const [area,type] of [['roumen','kingslime'],['bay','mara'],['specialization','mirror']])for(const cls of ['mage','hunter']){
       const result=await page.evaluate(({area,type,cls})=>{
@@ -188,14 +221,65 @@ const media=["ressound/Field_BRIGHT02.mp3",...["SFX_Click.wav","SFX_LearnSkill.w
         if(r.boss)return {error:'boss appeared early'};
         r.time=299.99;r.tick(.02);
         if(!r.boss||r.boss.type!==type)return {error:'wrong or missing boss',type:r.boss?.type};
-        const bossClass=r.boss.classId;r.hurt(r.boss,r.boss.hp);
-        return {phase:r.phase,bossClass,profile:JSON.parse(localStorage.getItem('fiesta-survivors.gear.v2'))};
+        return {bossClass:r.boss.classId,maxHP:r.boss.maxHP};
       },{area,type,cls});
       assert.equal(result.error,undefined,`${area}/${cls}: ${JSON.stringify(result)}`);
-      assert.equal(result.phase,'won');if(type==='mirror')assert.equal(result.bossClass,cls);
+      const target = page.locator('#bossBar');
+      await target.waitFor({state:'visible'});
+      await page.waitForFunction(t=>document.querySelector('#bossBar').dataset.boss===t,type);
+      assert.match(await target.evaluate(e=>getComputedStyle(e).backgroundImage),/^url\("data:image\/png/);
+      assert.equal(await page.locator('#bossName').textContent(),{kingslime:'Schleimkönig',mara:'Mara',mirror:'Dunkles Spiegelbild'}[type]);
+      if(type==='mirror'){
+        assert.equal(result.bossClass,cls);
+        await page.waitForFunction(()=>window.__testRun.boss===window.__testRun.enemies.find(e=>e.type==='mirror') && document.querySelector('#bossMirror').getContext('2d').getImageData(0,0,128,128).data.some(v=>v));
+        mirrorPortraits[cls]=await page.locator('#bossMirror').evaluate(e=>e.toDataURL());
+      }else{
+        assert(await page.locator('#bossSprite').evaluate((e,k)=>e.src===window.__testAssets.menu[k]&&e.naturalWidth===38,type==='mara'?'mobPortraitMara':'mobPortraitKingSlime'));
+      }
+      await page.evaluate(()=>{const r=window.__testRun;r.hurt(r.boss,r.boss.maxHP/2);});
+      await page.waitForFunction(max=>document.querySelector('#bossProgress').getAttribute('aria-valuenow')===String(Math.ceil(max/2)),result.maxHP);
+      assert.equal(await page.locator('#bossProgress #bossHealthText').textContent(),result.maxHP/2+' / '+result.maxHP);
+      if(cls==='mage') await target.screenshot({path:path.join(dir,'boss-'+type+'.png')});
+      const profile=await page.evaluate(()=>{const r=window.__testRun;r.hurt(r.boss,r.boss.hp);return JSON.parse(localStorage.getItem('fiesta-survivors.gear.v2'));});
+      await target.waitFor({state:'hidden'});
+      assert.equal(await page.evaluate(()=>window.__testRun.phase),'won');
       const reward=area==='roumen'?(cls==='mage'?'longstaff':'longbow'):area==='bay'?(cls==='mage'?'magicstaff':'lightbow'):(cls==='mage'?'roumenstaff':'crossbow');
-      assert((cls==='mage'?result.profile.staffs:result.profile.hunter.bows).includes(reward),`${area}/${cls} did not persist ${reward}`);
+      assert((cls==='mage'?profile.staffs:profile.hunter.bows).includes(reward),`${area}/${cls} did not persist ${reward}`);
     }
+    assert.notEqual(mirrorPortraits.hunter,mirrorPortraits.mage);
+    // A balance reload can replace the boss, its visible name, portrait and HP.
+    const configPath='**/balancing/roumen/mob.json';
+    await page.route(configPath,async route=>{
+      const original=await route.fetch(), config=await original.json();
+      config.spawn.boss='kebing';
+      Object.assign(config.kebing,{name:'Kebing der Hafenwache',portrait:'Bat',base_hp:1777});
+      await route.fulfill({json:config});
+    });
+    await page.evaluate(async()=>{
+      await window.FiestaBalanceReload();
+      const r=window.__testRun;
+      r.nav=new FiestaGame.Harbor(window.__testAssets.nav);r.area='roumen';r.start();
+      r.time=FiestaBalance.maps.roumen.mob.spawn.boss_time;r.tick(.01);
+      r.player.inv=30;
+    });
+    await page.waitForFunction(()=>document.querySelector('#bossName').textContent==='Kebing der Hafenwache');
+    assert.equal(await page.locator('#bossProgress').getAttribute('aria-valuemax'),'1777');
+    assert.equal(await page.locator('#bossHealthText').textContent(),'1777 / 1777');
+    await page.evaluate(()=>{const r=window.__testRun;r.player.maxHP=120.1+0.2;r.player.hp=30.1+0.2;});
+    await page.waitForFunction(()=>document.querySelector('#hpText').textContent==='30,3 / 120,3');
+    assert.equal(await page.locator('#hpProgress').getAttribute('aria-valuetext'),'30,3 von 120,3 Lebenspunkten');
+    assert(await page.locator('#bossSprite').evaluate(e=>e.src===window.__testAssets.menu.mobPortraitBat));
+    for(const viewport of [{width:390,height:844},{width:667,height:375},{width:1100,height:720}]){
+      await page.setViewportSize(viewport);
+      for(const [bar, label] of [['#bossProgress','#bossHealthText'],['#hpProgress','#hpText']]){
+        const bounds=await page.locator(bar).boundingBox(), text=await page.locator(label).boundingBox();
+        assert(Math.abs(bounds.x-text.x)<1 && Math.abs(bounds.y-text.y)<1 && Math.abs(bounds.width-text.width)<1 && Math.abs(bounds.height-text.height)<1,'HP text must overlay the full red gauge');
+      }
+      const target=await page.locator('#bossBar').boundingBox(),toast=await page.locator('#toast').boundingBox();
+      assert(target.x>=0 && target.x+target.width<=viewport.width && target.y+target.height<=toast.y,'boss and announcement must fit separately');
+    }
+    await page.unroute(configPath);
+    await page.evaluate(()=>window.FiestaBalanceReload());
     await page.evaluate(()=>{const r=window.__testRun;r.nav=new FiestaGame.Harbor(window.__testAssets.nav);r.area='roumen';r.start();});
     await page.screenshot({path:path.join(dir,"magegame.jpg")});
     await page.keyboard.down("KeyD");await page.waitForTimeout(200);await page.keyboard.up("KeyD");
@@ -207,6 +291,7 @@ const media=["ressound/Field_BRIGHT02.mp3",...["SFX_Click.wav","SFX_LearnSkill.w
     await page.setViewportSize({width:390,height:844});await page.waitForTimeout(150);await page.screenshot({path:path.join(dir,"mage-mobile.jpg")});
     await page.locator("#selectHunter").click();assert.equal(await page.locator("#className").innerText(),"Jäger");await page.locator("#start").click();await page.locator('[data-area="bay"]').click();await page.locator('#worldmapGo').click();await page.evaluate(()=>{const r=window.__testRun;r.need=100;r.xp=15;r.level=5;});await page.waitForTimeout(350);await page.screenshot({path:path.join(dir,'hud-progress-hunter-mobile.png')});await page.mouse.move(100,500);await page.mouse.down();await page.mouse.move(160,475);
     await page.locator("#stick:visible").waitFor();await page.mouse.up();await page.locator("#pause").click();assert.equal(await page.locator("#dialogTitle").innerText(),"Pause");
+    await require("./hunter-effects-browser.cjs")(page);
     await require("./spell-browser.cjs")(page,dir);
     await require("./forge-browser.cjs")(page,dir);
     assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.deepEqual(gameRequests,[]);

@@ -56,6 +56,7 @@
   class SpellEffects {
     constructor(renderer,data,decode){
       this.r=renderer;
+      this.shotOrigins=new WeakMap();
       const gl=this.gl=renderer.gl;
       const program=this.program=gl.createProgram();
       for(const [type,source] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]){
@@ -153,7 +154,13 @@
           continue;
         }
         // Keep the character readable: cast cues use only their native ground rune.
-        if(f.stage==="cast")continue;
+        if(f.stage==="cast"){
+          if(f.kind.startsWith("hunter_")){
+            const kind=f.kind==="hunter_poison"&&run.weaponType==="crossbow"?"hunter_poison_crossbow":f.kind;
+            this.clip(kind,"cast",run.player.x,run.player.y,.09,(run.player.cast?.angle||0)-r.cam.angle,age,.035);
+          }
+          continue;
+        }
         if(f.stage==="flight"){
           const progress=age/.17;if(progress>=1)continue;
           const dx=f.toX-f.x,dy=f.toY-f.y;
@@ -161,7 +168,7 @@
         }else{
           const cast=f.stage==="cast",p=cast?run.player:f;
           const scale=f.radius?f.radius/135:.043;
-          this.clip(f.kind,f.stage,p.x,p.y,cast||f.kind==="aura"?0:.6,cast?run.player.angle:0,age,scale);
+          this.clip(f.kind,f.stage,p.x,p.y,cast||f.kind==="aura"||f.kind==="hunter_multi"?0:.6,cast?run.player.angle:0,age,scale);
         }
       }
       if(ground&&run.dungeon && this.clips.fog){
@@ -178,12 +185,29 @@
         }
       }
       if(!ground)for(const s of run.shots){
-        const dx=s.target.x-s.x,dy=s.target.y-s.y;
-        this.clip(s.kind,"flight",s.x,s.y,.95,Math.atan2(-dx,dy),run.time-s.start,.043,100);
+        const age=run.time-s.start;
+        if(age<0)continue;
+        const hunter=s.kind?.startsWith("hunter_");
+        let x=s.x,y=s.y,z=.95;
+        if(hunter&&weapon?.length===2){
+          let origin=this.shotOrigins.get(s);
+          const distance=Math.hypot(s.target.x-s.x,s.target.y-s.y);
+          if(!origin){
+            const [a,b]=weapon;
+            origin={dx:(a.x+b.x)/2-x,dy:(a.y+b.y)/2-y,dz:(a.z+b.z)/2-z,range:distance};
+            this.shotOrigins.set(s,origin);
+          }
+          const weight=Math.min(1,distance/Math.max(.01,origin.range));
+          x+=origin.dx*weight;y+=origin.dy*weight;z+=origin.dz*weight;
+        }
+        const dx=s.target.x-x,dy=s.target.y-y;
+        const angle=hunter?Math.atan2(dx,-dy)-r.cam.angle:Math.atan2(-dx,dy);
+        this.clip(s.kind,"flight",x,y,z,angle,age,.043,hunter?-100:100);
       }
-      if(!ground&&weapon&&this.clips["weapon"+run.weaponLevel]){
-        const basis=weapon.axis?staffBasis(weapon.axis):identityBasis;
-        this.clip("weapon"+run.weaponLevel,"flight",weapon.x,weapon.y,weapon.z,basis===identityBasis?weapon.angle:0,r.step,.035,0,false,basis);
+      const weaponClip=(run.classId==="hunter"?"hunterWeapon":"weapon")+run.weaponLevel;
+      if(!ground&&this.clips[weaponClip])for(const socket of weapon||[]){
+        const basis=socket.axis?staffBasis(socket.axis):identityBasis;
+        this.clip(weaponClip,"flight",socket.x,socket.y,socket.z,(basis===identityBasis?socket.angle:0)-r.cam.angle,r.step,.035,0,false,basis);
       }
       if(!ground&&this.clips.drop)for(const g of run.gems){
         // Native ground-item particles are scaled to the survivors camera;

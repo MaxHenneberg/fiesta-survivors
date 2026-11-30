@@ -14,13 +14,13 @@
   "additionalProperties": false,
   "$defs": {
     "mob": {"type": "object", "description": "Grundwerte eines Gegnertyps. Der Schlüssel ist seine interne Mob-ID.", "properties": {
-      "name": {"type": "string", "minLength": 1},
-      "portrait": {"type": "string", "minLength": 1},
+      "name": {"type": "string", "minLength": 1, "description": "Anzeigename im Monster-Zielfenster."},
+      "portrait": {"type": "string", "minLength": 1, "description": "Dateiname eines importierten MobPortrait ohne .png, oder player für das dunkle Abbild der gewählten Klasse."},
       "base_hp": {"type": "number", "exclusiveMinimum": 0, "description": "Lebenspunkte vor Wellenmultiplikator. Bosse werden nicht durch Wellen skaliert."},
       "base_dmg": {"type": "number", "minimum": 0, "description": "Angriffsschaden vor Wellenmultiplikator und Spieler-Verteidigung."},
       "speed": {"type": "number", "minimum": 0, "description": "Grundbewegungsgeschwindigkeit vor speed_modifier der aktuellen Welle."},
       "xp": {"type": "number", "minimum": 0, "description": "Erfahrungspunkte dieses Gegners vor xp_multiplier der Karte."}
-    }, "required": ["base_hp", "base_dmg", "speed", "xp"], "additionalProperties": false},
+    }, "required": ["name", "portrait", "base_hp", "base_dmg", "speed", "xp"], "additionalProperties": false},
     "wave": {"type": "object", "description": "Zeitphase. Werte mit Endfeld werden während duration linear vom Start- zum Endwert interpoliert.", "properties": {
       "duration": {"type": "number", "exclusiveMinimum": 0, "description": "Länge der Welle in Sekunden."},
       "hp_modifer_end": {"type": "number", "minimum": 0, "description": "HP-Multiplikator, den diese Welle am Ende erreicht. Die erste Welle startet bei 1; jede weitere startet mit hp_modifer_end der Vorgängerwelle. Die Werte werden innerhalb der Welle interpoliert. Die bestehende Schreibweise modifer ist Teil des Dateiformats."},

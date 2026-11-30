@@ -1,29 +1,39 @@
 {
   "slime": {
+    "name": "Schleim",
+    "portrait": "Slime",
     "base_hp": 12,
     "base_dmg": 7,
     "speed": 1.72,
     "xp": 1
   },
   "kebing": {
+    "name": "Kebing",
+    "portrait": "Kebing",
     "base_hp": 27,
     "base_dmg": 9,
     "speed": 2.12,
     "xp": 2
   },
   "bat": {
+    "name": "Fledermaus",
+    "portrait": "Bat",
     "base_hp": 15,
     "base_dmg": 6,
     "speed": 3.3,
     "xp": 2
   },
   "mushroom": {
+    "name": "Pilz",
+    "portrait": "Mushroom",
     "base_hp": 55,
     "base_dmg": 14,
     "speed": 1.46,
     "xp": 4
   },
   "kingslime": {
+    "name": "Schleimkönig",
+    "portrait": "KingSlime",
     "base_hp": 1240,
     "base_dmg": 21,
     "speed": 1.95,
@@ -31,7 +41,7 @@
   },
   "wave_scaling": [
     {
-      "duration": 45,
+      "duration": 1,
       "hp_modifer_end": 1.2,
       "dmg_modifer_end": 1.0975,
       "loot_modifier_end": 1,
@@ -39,7 +49,7 @@
       "loot_progress_end": 0.15
     },
     {
-      "duration": 45,
+      "duration": 1,
       "hp_modifer_end": 1.5,
       "dmg_modifer_end": 1.195,
       "loot_modifier_end": 1,
@@ -47,7 +57,7 @@
       "loot_progress_end": 0.3
     },
     {
-      "duration": 45,
+      "duration": 1,
       "hp_modifer_end": 2,
       "dmg_modifer_end": 1.2925,
       "loot_modifier_end": 1,
@@ -55,7 +65,7 @@
       "loot_progress_end": 0.45
     },
     {
-      "duration": 45,
+      "duration": 1,
       "hp_modifer_end": 2.5,
       "dmg_modifer_end": 1.39,
       "loot_modifier_end": 1,
@@ -63,7 +73,7 @@
       "loot_progress_end": 0.6
     },
     {
-      "duration": 120,
+      "duration": 5,
       "hp_modifer_end": 4,
       "dmg_modifer_end": 1.65,
       "loot_modifier_end": 1,

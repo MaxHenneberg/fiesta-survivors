@@ -196,6 +196,7 @@
       this.shadowDoor=shadow?.door?this.mesh(shadow.door):null;
       const fogClip=shadow?.fog?{fog:{flight:shadow.fog}}:{};
       const weaponClips=Object.fromEntries(Object.entries(assets.weaponEffects||{}).map(([level,clip])=>["weapon"+level,{flight:clip}]));
+      for(const [level,clip] of Object.entries(assets.hunterWeaponEffects||{}))weaponClips["hunterWeapon"+level]={flight:clip};
       this.spellEffects=new FiestaSpellEffects(this,{...assets.spellEffects,...fogClip,...weaponClips,...(assets.dropEffect?{drop:{flight:assets.dropEffect}}:{})},binary);
       this.scene=assets.scene.map(m=>this.mesh(m));
       this.scenes={roumen:this.scene,...Object.fromEntries(Object.entries(assets.maps||{}).map(([id,map])=>[id,map.scene.map(m=>this.mesh(m))]))};
@@ -221,7 +222,7 @@
     mesh(m){
       const gl=this.gl,indices=binary(m.i,Uint16Array);
       const mesh={p:this.buffer(binary(m.p,Float32Array)),n:this.buffer(binary(m.n,Int8Array)),
-        uv:this.buffer(binary(m.uv,Float32Array)),i:this.buffer(indices,gl.ELEMENT_ARRAY_BUFFER),count:indices.length,t:m.t,bounds:m.bounds,water:m.water,opacity:m.opacity?this.buffer(binary(m.opacity,Uint8Array)):null,terrain:m.t?.startsWith("roucos03/terrain-"),effectAnchors:m.effectAnchors,effectAxes:m.effectAxes,weaponId:m.weaponId,armorSlot:m.armorSlot,armorSet:m.armorSet};
+        uv:this.buffer(binary(m.uv,Float32Array)),i:this.buffer(indices,gl.ELEMENT_ARRAY_BUFFER),count:indices.length,t:m.t,bounds:m.bounds,water:m.water,opacity:m.opacity?this.buffer(binary(m.opacity,Uint8Array)):null,terrain:m.t?.startsWith("roucos03/terrain-"),effectAnchors:m.effectAnchors,effectAxes:m.effectAxes,weaponId:m.weaponId,weaponSockets:m.weaponSockets,armorSlot:m.armorSlot,armorSet:m.armorSet};
       if(m.frames)mesh.frames=m.frames.map(f=>this.buffer(Float32Array.from(binary(f,Int16Array),n=>n/4096)));
       return mesh;
     }
@@ -251,7 +252,7 @@
       attr("aNormal",m.n,3,gl.BYTE,true);attr("aUV",m.uv,2,gl.FLOAT);
       gl.uniform4f(l.uObject,x,y,z+(this.drawOnTerrain?this.groundHeight(x,y):0),angle);gl.uniform3f(l.uAnim,f[2],scale,mode===3?1:0);
       gl.uniform4f(l.uSurface,mode,hit,this.step,occlude?1:0);
-      const glow=m.effectAnchors&&this.assets.weaponTextures?.[this.weaponLevel];
+      const glow=m.effectAnchors?this.assets.weaponTextures?.[this.weaponLevel]:m.weaponId&&this.assets.hunterWeaponTextures?.[this.weaponLevel];
       gl.uniform1f(l.uWeaponGlow,glow?1:0);
       if(glow){gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,this.textures[glow]);gl.activeTexture(gl.TEXTURE0);}
       const armorName=this.armorLevel>15?"enchanter":this.armorLevel>10?"wizardly":this.armorLevel>5?"silk":"magic";
@@ -272,7 +273,16 @@
       const count=idle||seated?6:10,base=seated?16:cross?(idle?44:34):idle?10:0,f=((phase%1)+1)%1*count;
       const frame=selectionFrame||[base+Math.floor(f),base+(Math.floor(f)+1)%count,f%1];
       if(cast){
-        const clip=key==='hunter'?(cross?this.assets.hunterAttack?.crossbow:this.assets.hunterAttack):this.assets.spells[cast.kind],elapsed=cast.elapsed;
+        const skill=key==='hunter'&&this.assets.hunterAttack?.skills?.[cross?'crossbow':'bow']?.[cast.kind];
+        let elapsed=cast.elapsed,phase;
+        if(skill){
+          elapsed*=skill.duration/cast.duration;
+          for(const candidate of skill.phases){
+            if(elapsed<candidate.duration){phase=candidate;break;}
+            elapsed-=candidate.duration;
+          }
+        }
+        const clip=skill?phase:key==='hunter'?(cross?this.assets.hunterAttack?.crossbow:this.assets.hunterAttack):this.assets.spells[cast.kind];
         if(clip&&elapsed<clip.duration){
           const sample=elapsed/clip.duration*(clip.count-1);
           const i=Math.floor(sample);
@@ -288,18 +298,21 @@
         if(seated&&part.weaponId)continue;
         if(part.weaponId&&part.weaponId!==(this.currentWeapon||'longbow'))continue;
         if(seated&&part.t==="shotstaff.dds")continue;
-        if(key==="mage"&&!seated&&part.effectAnchors){
-          const a=part.effectAnchors[frame[0]],b=part.effectAnchors[frame[1]],t=frame[2];
+        if(!seated&&(part.effectAnchors||part.weaponSockets)){
+          const sockets=part.weaponSockets||[{points:part.effectAnchors,axes:part.effectAxes}];
+          this.weaponAnchor=sockets.map(socket=>{
+          const a=socket.points[frame[0]],b=socket.points[frame[1]],t=frame[2];
           const point=a.map((v,i)=>(v+(b[i]-v)*t)*height),co=Math.cos(angle),si=Math.sin(angle);
-          const axes=part.effectAxes,axis=axes&&axes[frame[0]].map((v,i)=>v+(axes[frame[1]][i]-v)*t);
-          this.weaponAnchor={x:x+co*point[0]-si*point[1],y:y+si*point[0]+co*point[1],z:z+point[2],angle,
+          const axes=socket.axes,axis=axes&&axes[frame[0]].map((v,i)=>v+(axes[frame[1]][i]-v)*t);
+          return {x:x+co*point[0]-si*point[1],y:y+si*point[0]+co*point[1],z:z+point[2],angle,
             axis:axis?[co*axis[0]-si*axis[1],si*axis[0]+co*axis[1],axis[2]]:null};
+          });
         }
         this.drawMesh(part,x,y,z,height,angle,0,hit,frame);
       }
     }
-    portrait(run){
-      const canvas=document.getElementById('hudPortrait');if(!canvas)return;
+    portrait(classId, canvas, mirror=false){
+      if(!canvas)return;
       const gl=this.gl,l=this.locations,size=128;
       if(!this.portraitBuffer){
         const frame=this.portraitBuffer=gl.createFramebuffer(),texture=gl.createTexture(),depth=gl.createRenderbuffer();
@@ -312,9 +325,10 @@
       }
       gl.bindFramebuffer(gl.FRAMEBUFFER,this.portraitBuffer);gl.viewport(0,0,size,size);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       gl.uniform4f(l.uCamera,0,0,1.83,0);gl.uniform4f(l.uView,1.8,1.8,0,1);gl.uniform2f(l.uViewport,size,size);
-      gl.uniform1f(l.uDungeon,0);gl.uniform1f(l.uMirror,0);gl.activeTexture(gl.TEXTURE0);
+      gl.uniform1f(l.uDungeon,0);gl.uniform1f(l.uMirror,mirror?1:0);gl.activeTexture(gl.TEXTURE0);
       const weaponAnchor=this.weaponAnchor;
-      this.actor(run.classId==='hunter'?'hunter':'mage',0,0,0,2.18,0,0,true);
+      this.actor(classId==='hunter'?'hunter':'mage',0,0,0,2.18,0,0,true);
+      gl.uniform1f(l.uMirror,0);
       this.weaponAnchor=weaponAnchor;
       const pixels=new Uint8Array(size*size*4),image=canvas.getContext('2d').createImageData(size,size);gl.readPixels(0,0,size,size,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
       for(let y=0;y<size;y++)image.data.set(pixels.subarray((size-1-y)*size*4,(size-y)*size*4),y*size*4);
@@ -334,7 +348,7 @@
         gl.uniform4fv(l["uFogRoom[0]"],run.nav.rooms.slice(0,3).flatMap(room=>room.bounds));
         gl.uniform3fv(l.uFogDepth,[0,1,2].map(i=>i<state.cleared.length?Math.max(0,run.time-state.cleared[i]-.8)*1.35:-1));
       }
-      this.weaponLevel=title||run.classId==='hunter'?0:run.weaponLevel;this.currentWeapon=title?'longbow':run.weaponId||(run.classId==='hunter'?'shortbow':'shortstaff');this.armorLevel=run.armorLevel||0;this.armorEquipment=run.armorEquipment||{};
+      this.weaponLevel=title?0:run.weaponLevel;this.currentWeapon=title?'longbow':run.weaponId||(run.classId==='hunter'?'shortbow':'shortstaff');this.armorLevel=run.armorLevel||0;this.armorEquipment=run.armorEquipment||{};
       if(title||run.phase==="playing")this.step+=dt;
       if(title){
         const portrait=this.w<=700&&this.h>520;
@@ -428,9 +442,37 @@
         gl.uniform1f(l.uMirror,0);
       }
       if(run.pet)for(const mesh of this.petMeshes[run.pet.id]||[])this.drawMesh(mesh,run.pet.x,run.pet.y,.35+.12*Math.sin(this.step*5),.9,run.pet.angle);
-      if((this.portraitClock=(this.portraitClock||0)-dt)<=0){this.portraitClock=.25;this.drawOnTerrain=false;this.portrait(run);}
+      this.drawOnTerrain=false;
+      if((this.portraitClock=(this.portraitClock||0)-dt)<=0){this.portraitClock=.25;this.portrait(run.classId,document.getElementById('hudPortrait'));}
       this.ctx.clearRect(0,0,this.w,this.h);
+      if(run.boss?.hp>0 && FiestaBalance.maps[run.area || 'roumen'].mob[run.boss.type].portrait==='player' && this.lastMirrorPortrait!==run.boss){
+        this.portrait(run.boss.classId || run.classId,document.getElementById('bossMirror'),true);
+        this.lastMirrorPortrait=run.boss;
+      }
       this.spellEffects.draw(run,false,this.weaponAnchor);this.effects(run);
+    }
+    drawDamage(hit){
+      const c=this.ctx,age=1-hit.life/hit.max;
+      const [anchorX,anchorY]=this.screen(hit.x,hit.y,hit.height+.22);
+      const height=Math.min(hit.critical?38:29,Math.max(hit.critical?27:21,this.px*(hit.critical?.82:.64)));
+      const maxHeight=Math.min(38,Math.max(27,this.px*.82));
+      const rise=maxHeight*.35;
+      const rowHeight=maxHeight+rise+4;
+      const y=anchorY-height-hit.lane*rowHeight-age*rise;
+      const digits=this.assets.menu.damageFont[hit.critical?"critical":"normal"];
+      const rects=Array.from(String(hit.amount),digit=>digits[Number(digit)]);
+      const width=rect=>height*rect[2]/rect[3];
+      const gap=1;
+      let left=anchorX-(rects.reduce((sum,rect)=>sum+width(rect),0)+gap*(rects.length-1))/2;
+      c.save();
+      c.globalAlpha=Math.min(1,hit.life/.22);
+      c.shadowColor="rgba(0,0,0,.95)";c.shadowBlur=2;c.shadowOffsetY=1;
+      for(const rect of rects){
+        const w=width(rect);
+        c.drawImage(this.damageAtlas,...rect,Math.round(left),Math.round(y),w,height);
+        left+=w+gap;
+      }
+      c.restore();
     }
     dungeonPassages(run,radius){
       const gl=this.gl,state=run.dungeon;
@@ -463,29 +505,6 @@
         gl.disable(gl.BLEND);gl.depthMask(true);gl.enable(gl.DEPTH_TEST);
       }
     }
-    drawDamage(hit){
-      const c=this.ctx,age=1-hit.life/hit.max;
-      const [anchorX,anchorY]=this.screen(hit.x,hit.y,hit.height+.22);
-      const height=Math.min(hit.critical?38:29,Math.max(hit.critical?27:21,this.px*(hit.critical?.82:.64)));
-      const maxHeight=Math.min(38,Math.max(27,this.px*.82));
-      const rise=maxHeight*.35;
-      const rowHeight=maxHeight+rise+4;
-      const y=anchorY-height-hit.lane*rowHeight-age*rise;
-      const digits=this.assets.menu.damageFont[hit.critical?"critical":"normal"];
-      const rects=Array.from(String(hit.amount),digit=>digits[Number(digit)]);
-      const width=rect=>height*rect[2]/rect[3];
-      const gap=1;
-      let left=anchorX-(rects.reduce((sum,rect)=>sum+width(rect),0)+gap*(rects.length-1))/2;
-      c.save();
-      c.globalAlpha=Math.min(1,hit.life/.22);
-      c.shadowColor="rgba(0,0,0,.95)";c.shadowBlur=2;c.shadowOffsetY=1;
-      for(const rect of rects){
-        const w=width(rect);
-        c.drawImage(this.damageAtlas,...rect,Math.round(left),Math.round(y),w,height);
-        left+=w+gap;
-      }
-      c.restore();
-    }
     effects(run){
       const c=this.ctx,scale=this.px,p=run.player;
       const ring=(x,y,z,r,color,width=1.5)=>{const a=this.screen(x,y,z);
@@ -498,7 +517,6 @@
         const [x,y]=this.screen(g.x,g.y,.32+.09*Math.sin(g.age*5)),size=Math.max(20,scale*.7),icon=this.dropIcons[g.material];
         if(icon)c.drawImage(icon,x-size/2,y-size/2,size,size);
       }
-      for(const shot of run.shots){if(!shot.kind?.startsWith('hunter_'))continue;const [x,y]=this.screen(shot.x,shot.y,.95),[tx,ty]=this.screen(shot.target.x,shot.target.y,.95),angle=Math.atan2(ty-y,tx-x);c.save();c.translate(x,y);c.rotate(angle);c.strokeStyle='#fff1c1';c.lineWidth=2;c.beginPath();c.moveTo(-11,0);c.lineTo(8,0);c.lineTo(4,-3);c.moveTo(8,0);c.lineTo(4,3);c.stroke();c.restore();}
       c.save();c.globalCompositeOperation="lighter";
       for(const f of run.effects){if(f.type==="spell"||f.type==="damage")continue;const age=1-f.life/f.max;c.globalAlpha=Math.max(0,1-age);
         if(f.type==="ring"){ring(f.x,f.y,.12,Math.max(.05,f.size*age),f.color,2.2);continue;}

@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const $=id=>document.getElementById(id), cacheKey="roumen-v26-native-bay-shadow-rooms";
+  const $=id=>document.getElementById(id), cacheKey="roumen-hunter-v26-native-bay-shadow-rooms";
   const media={forgeSlot:"ressound/Interface/SFX_SlotOne.WAV",forgesuccess:"ressound/Interface/SFX_UpGood.wav",
     forgedouble:"ressound/Interface/SFX_UpBest.wav",forgefailure:"ressound/Interface/SFX_UpWorst.wav",music:"ressound/Field_BRIGHT02.mp3",start:"ressound/Interface/SFX_Click.wav",
     upgrade:"ressound/Interface/SFX_LearnSkill.wav",won:"ressound/Interface/KDSUCCESS.wav",lost:"ressound/Interface/KDFAIL.wav"};
@@ -76,7 +76,7 @@
   };
   (async()=>{if(location.protocol==="file:"){status("Für den lokalen Start bitte Start.cmd im Projektordner öffnen.");return;}
     try{
-      db=await connect();const value=await load();if(value?.pack?.spells && value.pack.forge?.flashes && value.pack.menu?.damageFont && job===0)open(value);
+      db=await connect();const value=await load();if(value?.pack?.spells && value.pack.forge?.flashes && value.pack.menu?.mobPortraitKingSlime && value.pack.menu?.questTimer && value.pack.menu?.damageFont && value.pack.menu?.minimapFrame && value.pack.menu?.quickSlot && job===0)open(value);
     }catch(e){console.warn("Lokaler Spielstand",e);}
   })();
 })();

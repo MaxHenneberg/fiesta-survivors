@@ -32,6 +32,8 @@
     "xp": 4
   },
   "mirror": {
+    "name": "Dunkles Spiegelbild",
+    "portrait": "player",
     "base_hp": 260,
     "base_dmg": 12,
     "speed": 2.45,

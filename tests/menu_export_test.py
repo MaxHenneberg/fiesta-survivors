@@ -17,4 +17,6 @@ assert size('panel') == (248, 192)
 assert size('button') == (160, 18)
 assert 'resmenu/game/Menu.nif' in game.sources
 assert 'resmenu/game/RevivalMenu.nif' in game.sources
+assert size('questTimer') == (202, 34)
+assert 'resmenu/game/QuestTime.nif' in game.sources
 print('Native menu artwork and sources passed')
