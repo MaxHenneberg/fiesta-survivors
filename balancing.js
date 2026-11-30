@@ -10,6 +10,7 @@
       if(!map.mob.wave_scaling.length||map.mob.wave_scaling.some(w=>!Number.isFinite(w?.duration)||w.duration<=0))throw Error('Ungültige Wellendauer für '+area+'.');
       const spawn=map.mob.spawn;
       if(!Number.isFinite(spawn?.speed_multiplier)||spawn.speed_multiplier<=0||!Array.isArray(spawn.pool)||!spawn.pool.length||spawn.pool.some(e=>!Number.isFinite(e.weight)||e.weight<0||!Number.isFinite(e.after)||e.after<0||!map.mob[e.mob]))throw Error('Ungültige Spawnregeln für '+area+'.');
+      if(map.mob.wave_scaling.some(w=>(w.spawn_speed_multiplier!==undefined&&(!Number.isFinite(w.spawn_speed_multiplier)||w.spawn_speed_multiplier<=0))||(w.spawn_rarity!==undefined&&(!w.spawn_rarity||typeof w.spawn_rarity!=='object'||Array.isArray(w.spawn_rarity)||Object.entries(w.spawn_rarity).some(([id,value])=>!spawn.pool.some(e=>e.mob===id)||!Number.isFinite(value)||value<0)))))throw Error('Ungültige Wellen-Spawnregeln für '+area+'.');
       const boss = map.mob[map.mob.spawn?.boss];
       if(typeof boss?.name !== 'string' || !boss.name.trim() || typeof boss.portrait !== 'string' || !boss.portrait.trim())
         throw Error('Boss-Name oder Porträt fehlt für '+area+'.');

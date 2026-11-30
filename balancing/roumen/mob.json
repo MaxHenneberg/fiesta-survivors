@@ -46,7 +46,14 @@
       "dmg_modifer_end": 1.0975,
       "loot_modifier_end": 1,
       "speed_modifier": 1,
-      "loot_progress_end": 0.15
+      "loot_progress_end": 0.15,
+      "spawn_speed_multiplier": 1,
+      "spawn_rarity": {
+        "mushroom": 1,
+        "bat": 1,
+        "kebing": 1,
+        "slime": 1
+      }
     },
     {
       "duration": 1,
@@ -54,7 +61,14 @@
       "dmg_modifer_end": 1.195,
       "loot_modifier_end": 1,
       "speed_modifier": 1.045,
-      "loot_progress_end": 0.3
+      "loot_progress_end": 0.3,
+      "spawn_speed_multiplier": 1,
+      "spawn_rarity": {
+        "mushroom": 1,
+        "bat": 1,
+        "kebing": 1,
+        "slime": 1
+      }
     },
     {
       "duration": 1,
@@ -62,7 +76,14 @@
       "dmg_modifer_end": 1.2925,
       "loot_modifier_end": 1,
       "speed_modifier": 1.09,
-      "loot_progress_end": 0.45
+      "loot_progress_end": 0.45,
+      "spawn_speed_multiplier": 1,
+      "spawn_rarity": {
+        "mushroom": 1,
+        "bat": 1,
+        "kebing": 1,
+        "slime": 1
+      }
     },
     {
       "duration": 1,
@@ -70,7 +91,14 @@
       "dmg_modifer_end": 1.39,
       "loot_modifier_end": 1,
       "speed_modifier": 1.135,
-      "loot_progress_end": 0.6
+      "loot_progress_end": 0.6,
+      "spawn_speed_multiplier": 1,
+      "spawn_rarity": {
+        "mushroom": 1,
+        "bat": 1,
+        "kebing": 1,
+        "slime": 1
+      }
     },
     {
       "duration": 5,
@@ -78,7 +106,14 @@
       "dmg_modifer_end": 1.65,
       "loot_modifier_end": 1,
       "speed_modifier": 1.18,
-      "loot_progress_end": 1
+      "loot_progress_end": 1,
+      "spawn_speed_multiplier": 1,
+      "spawn_rarity": {
+        "mushroom": 1,
+        "bat": 1,
+        "kebing": 1,
+        "slime": 1
+      }
     }
   ],
   "spawn": {

@@ -46,7 +46,14 @@
       "dmg_modifer_end": 1.371875,
       "loot_modifier_end": 1,
       "speed_modifier": 1,
-      "loot_progress_end": 0.25
+      "loot_progress_end": 0.25,
+      "spawn_speed_multiplier": 1,
+      "spawn_rarity": {
+        "skelknight": 1,
+        "skelarcher": 1,
+        "skelwarrior": 1,
+        "skeleton": 1
+      }
     },
     {
       "duration": 75,
@@ -54,7 +61,14 @@
       "dmg_modifer_end": 1.49375,
       "loot_modifier_end": 1,
       "speed_modifier": 1.045,
-      "loot_progress_end": 0.5
+      "loot_progress_end": 0.5,
+      "spawn_speed_multiplier": 1,
+      "spawn_rarity": {
+        "skelknight": 1,
+        "skelarcher": 1,
+        "skelwarrior": 1,
+        "skeleton": 1
+      }
     },
     {
       "duration": 75,
@@ -62,7 +76,14 @@
       "dmg_modifer_end": 1.7375,
       "loot_modifier_end": 1,
       "speed_modifier": 1.135,
-      "loot_progress_end": 0.75
+      "loot_progress_end": 0.75,
+      "spawn_speed_multiplier": 1,
+      "spawn_rarity": {
+        "skelknight": 1,
+        "skelarcher": 1,
+        "skelwarrior": 1,
+        "skeleton": 1
+      }
     },
     {
       "duration": 75,
@@ -70,7 +91,14 @@
       "dmg_modifer_end": 2.0625,
       "loot_modifier_end": 1,
       "speed_modifier": 1.18,
-      "loot_progress_end": 1
+      "loot_progress_end": 1,
+      "spawn_speed_multiplier": 1,
+      "spawn_rarity": {
+        "skelknight": 1,
+        "skelarcher": 1,
+        "skelwarrior": 1,
+        "skeleton": 1
+      }
     }
   ],
   "spawn": {

@@ -38,7 +38,13 @@
       "dmg_modifer_end": 1.20725,
       "loot_modifier_end": 1,
       "speed_modifier": 1,
-      "loot_progress_end": 0.15
+      "loot_progress_end": 0.15,
+      "spawn_speed_multiplier": 1,
+      "spawn_rarity": {
+        "maraelite": 1,
+        "marasailor": 1,
+        "maracrew": 1
+      }
     },
     {
       "duration": 45,
@@ -46,7 +52,13 @@
       "dmg_modifer_end": 1.3145,
       "loot_modifier_end": 1,
       "speed_modifier": 1.045,
-      "loot_progress_end": 0.3
+      "loot_progress_end": 0.3,
+      "spawn_speed_multiplier": 1,
+      "spawn_rarity": {
+        "maraelite": 1,
+        "marasailor": 1,
+        "maracrew": 1
+      }
     },
     {
       "duration": 45,
@@ -54,7 +66,13 @@
       "dmg_modifer_end": 1.42175,
       "loot_modifier_end": 1,
       "speed_modifier": 1.09,
-      "loot_progress_end": 0.45
+      "loot_progress_end": 0.45,
+      "spawn_speed_multiplier": 1,
+      "spawn_rarity": {
+        "maraelite": 1,
+        "marasailor": 1,
+        "maracrew": 1
+      }
     },
     {
       "duration": 45,
@@ -62,7 +80,13 @@
       "dmg_modifer_end": 1.529,
       "loot_modifier_end": 1,
       "speed_modifier": 1.135,
-      "loot_progress_end": 0.6
+      "loot_progress_end": 0.6,
+      "spawn_speed_multiplier": 1,
+      "spawn_rarity": {
+        "maraelite": 1,
+        "marasailor": 1,
+        "maracrew": 1
+      }
     },
     {
       "duration": 120,
@@ -70,7 +94,13 @@
       "dmg_modifer_end": 1.815,
       "loot_modifier_end": 1,
       "speed_modifier": 1.18,
-      "loot_progress_end": 1
+      "loot_progress_end": 1,
+      "spawn_speed_multiplier": 1,
+      "spawn_rarity": {
+        "maraelite": 1,
+        "marasailor": 1,
+        "maracrew": 1
+      }
     }
   ],
   "spawn": {
