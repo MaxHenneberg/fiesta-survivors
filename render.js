@@ -282,7 +282,7 @@
           elapsed*=skill.duration/cast.duration;
           for(const candidate of skill.phases){
             if(elapsed<candidate.duration){phase=candidate;break;}
-            if(candidate!==clip.phases.at(-1))elapsed-=candidate.duration;
+            elapsed-=candidate.duration;
           }
         }
         const clip=skill?phase:key==='hunter'?(cross?this.assets.hunterAttack?.crossbow:this.assets.hunterAttack):this.assets.spells[cast.kind];
