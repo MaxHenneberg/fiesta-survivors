@@ -29,14 +29,19 @@ def terrain(api, field, heights, view):
             return image.convert(mode)
 
     layers = []
+    x0, y0, x1, y1 = view
+    # Bilinear sampling can reach one pixel beyond the visible crop.
+    mask_box = (x0-1, 512-y1-1, x1+1, 512-y0+1)
     for block in re.findall(r'#Layer\s*\{([^}]+)\}', settings):
         diffuse, mask = re.findall(r'#(?:Diffuse|Blend)FileName\s*:\s*"([^"]+)"', block)
         scale = float(re.search(r'#UVScaleDiffuse\s*:\s*([\d.]+)', block)[1])
-        layers.append((np.asarray(load(diffuse, 'RGB')), load(mask, 'L') if layers else None, scale))
+        coverage = load(mask, 'L') if layers else None
+        if coverage is not None and not coverage.crop(mask_box).getbbox():
+            continue
+        layers.append((np.asarray(load(diffuse, 'RGB')), coverage, scale))
     colors = load(re.search(r'#VerTexColorTexture\s*:\s*"([^"]+)"', settings)[1], 'RGB')
     scene = []
     gradient_y, gradient_x = np.gradient(heights / UNIT)
-    x0, y0, x1, y1 = view
     for y in range(y0, y1, 32):
         for x in range(x0, x1, 32):
             w, h = min(32, x1-x), min(32, y1-y)

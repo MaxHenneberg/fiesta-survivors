@@ -46,7 +46,7 @@ class BayExportTest(unittest.TestCase):
         self.assertGreater(np.ptp(foam['frames'],axis=0)[0],.95)
         self.assertIn('resmap/field/RouCos03/RouCos03_BigShip01.nif',game.sources)
         required = json.loads((game.PROJECT/'import-files.json').read_text())
-        self.assertTrue(game.sources.issubset(required))
+        self.assertTrue(game.sources.issubset(required['world']))
 
     def test_island_paths_and_native_bridge_decks(self):
         self.assertEqual(self.nav['spawn'],{'x':22,'y':14})

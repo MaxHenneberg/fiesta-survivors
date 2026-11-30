@@ -10,11 +10,11 @@ const media=["ressound/Field_BRIGHT02.mp3",...["SFX_Click.wav","SFX_LearnSkill.w
   let server,browser;
   try{
     fs.mkdirSync(site,{recursive:true});
-    for(const name of ["balancing","balancing.js","index.html","armor-data.js","style.css","welcome.css","character.css","character.js","worldmap.css","worldmap.js","pets.js","game.js","spell-effects.js","render.js","ui.js","boot.js","forge.js","forge-ui.js","forge.css","import-worker.js","import-files.json","tools","vendor","server.cjs"]){
+    for(const name of ["balancing","balancing.js","index.html","armor-data.js","style.css","welcome.css","character.css","character.js","worldmap.css","worldmap.js","pets.js","game.js","spell-effects.js","render.js","ui.js","boot.js","forge.js","forge-ui.js","forge.css","import-worker.js","import-loader.js","import-files.json","tools","vendor","server.cjs"]){
       fs.cpSync(path.join(app,name),path.join(site,name),{recursive:true});
     }
     server=spawn(process.execPath,[path.join(site,"server.cjs")],{env:{...process.env,FIESTA_PORT:String(port)},windowsHide:true});
-    for(const rel of [...require("../import-files.json"),...media]){
+    for(const rel of [...Object.values(require("../import-files.json")).flat(),...media]){
       const destination=path.join(folder,rel);fs.mkdirSync(path.dirname(destination),{recursive:true});fs.copyFileSync(path.join(client,rel),destination);
     }
     browser=await chromium.launch({channel:"chrome",headless:true,args:["--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
@@ -35,6 +35,10 @@ const media=["ressound/Field_BRIGHT02.mp3",...["SFX_Click.wav","SFX_LearnSkill.w
       if(r.method()!=="GET"||/\/(?:api|reschar|resmap|ressound|assets)\//i.test(r.url()))gameRequests.push(r.url());
     });
     const dir=path.join(__dirname,".screens");fs.mkdirSync(dir,{recursive:true});
+    // A real Windows client requires the classic directory picker for RouCos03.ini.
+    if (process.platform === "win32") await page.addInitScript(() => {
+      window.showDirectoryPicker = () => { throw Error("Unexpected native picker on Windows"); };
+    });
     await page.goto("http://127.0.0.1:"+port);
     assert(await page.locator("#chooseFolder").isVisible());
     await page.screenshot({path:path.join(dir,"welcome.jpg")});
@@ -45,9 +49,38 @@ const media=["ressound/Field_BRIGHT02.mp3",...["SFX_Click.wav","SFX_LearnSkill.w
     };
     const wrong=path.join(temp,"wrong");
     fs.mkdirSync(wrong);fs.writeFileSync(path.join(wrong,"readme.txt"),"");
-    await selectFolder(wrong);
+    if (process.platform === "win32") await selectFolder(wrong);
+    else await page.locator("#folderInput").setInputFiles(wrong);
     await page.getByText(/Datei fehlt:/).waitFor();
-    await selectFolder(folder);
+    if (process.platform === "win32") {
+      await selectFolder(folder);
+    } else {
+      // Give the native picker path an actual browser directory handle backed by the fixture.
+      await page.evaluate(() => {
+        const input = document.createElement("input");
+        input.type = "file"; input.webkitdirectory = true; input.id = "clientFixture"; input.hidden = true;
+        document.body.append(input);
+      });
+      await page.locator("#clientFixture").setInputFiles(folder);
+      await page.evaluate(async () => {
+        const input = document.querySelector("#clientFixture");
+        const root = await navigator.storage.getDirectory();
+        for (const file of input.files) {
+          const parts = file.webkitRelativePath.split("/").slice(1);
+          let dir = root;
+          for (const part of parts.slice(0,-1)) dir = await dir.getDirectoryHandle(part, {create: true});
+          const handle = await dir.getFileHandle(parts.at(-1), {create: true});
+          const stream = await handle.createWritable();
+          await stream.write(file); await stream.close();
+        }
+        input.remove();
+        Object.defineProperty(window, "showDirectoryPicker", {value: async ({mode}) => {
+          if (mode !== "read") throw Error("Import requested write access");
+          return root;
+        }});
+      });
+      await page.locator("#chooseFolder").click();
+    }
     let last="";
     for(let i=0;i<250;i++){
       await page.waitForTimeout(1000);const status=await page.locator("#importStatus").innerText();

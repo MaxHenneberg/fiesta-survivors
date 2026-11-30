@@ -6,6 +6,7 @@ import base64
 import io
 import json
 import math
+import os
 import re
 import sys
 import time
@@ -16,7 +17,7 @@ import numpy as np
 from PIL import Image
 
 PROJECT = Path(__file__).resolve().parents[1]
-CLIENT = PROJECT.parent
+CLIENT = Path(os.environ.get("FIESTA_CLIENT_DIR", "/client" if sys.platform == "emscripten" else r"C:\Program Files (x86)\Glyph\Games\FiestaOnline\DE"))
 sys.path.insert(0, str(PROJECT / ".build-tools"))
 time.clock = time.perf_counter  # PyFFI predates Python 3.8.
 from pyffi.formats.nif import NifFormat as N
@@ -188,6 +189,7 @@ def poses(data, sequence, count, loop=True):
         keys = [np.array(list(getattr(i, "get_"+k)())) if hasattr(i, "get_"+k) else []
                 for k in ("translations", "rotations", "scales")]
         tracks[link.get_node_name().lower()] = (base, keys, getattr(i,"data",None))
+    bind_matrices = {node: matrix(node) for node in nodes}
     for f in range(count):
         phase = f / (count if loop else count-1)
         world = {}
@@ -195,7 +197,7 @@ def poses(data, sequence, count, loop=True):
         def visit(node):
             if node in world:
                 return world[node]
-            local = matrix(node)
+            local = bind_matrices[node].copy()
             if node.name.lower() in tracks:
                 base, keys, data = tracks[node.name.lower()]
                 tr, rot, scale = [sample_controls(k, phase) if len(k) else v
@@ -235,6 +237,22 @@ def selection_clips(data, prefix, clips):
     return result
 
 
+def skinned_frames(vertices, clips, skin, bones=None):
+    bindings = []
+    for bone, offset in zip(skin.bones, skin.data.bone_list):
+        ids = np.array([w.index for w in offset.vertex_weights], dtype=int)
+        weights = np.array([w.weight for w in offset.vertex_weights])[:, None]
+        bindings.append((bones[bone.name] if bones is not None else bone, ids, weights,
+                         vertices[ids], np.array(offset.get_transform().as_list())))
+    frames = []
+    for pose in clips:
+        positions = np.zeros((len(vertices), 3))
+        for bone, ids, weights, points, bind in bindings:
+            positions[ids] += (points @ (bind @ pose[bone]))[:, :3] * weights
+        frames.append(positions)
+    return frames
+
+
 def armor_geometry(data, clips, folder, expected):
     """Skin the client's MSetNo=2 armor using the character's own animated bones."""
     path = CLIENT / 'reschar' / folder / 'set002.nif'
@@ -253,15 +271,7 @@ def armor_geometry(data, clips, folder, expected):
         skin = g.skin_instance
         if not skin:
             raise ValueError('Armor mesh has no skin: ' + filename)
-        frames = []
-        for pose in clips:
-            pos = np.zeros((len(v), 3))
-            for bone, offset in zip(skin.bones, skin.data.bone_list):
-                ids = np.array([w.index for w in offset.vertex_weights], dtype=int)
-                weights = np.array([w.weight for w in offset.vertex_weights])[:, None]
-                transform = np.array(offset.get_transform().as_list()) @ pose[bones[bone.name]]
-                pos[ids] += (v[ids] @ transform)[:, :3] * weights
-            frames.append(pos)
+        frames = skinned_frames(v, clips, skin, bones)
         matches = [p for p in path.parent.iterdir() if p.name.lower() == filename]
         if not matches:
             raise FileNotFoundError(filename)
@@ -295,19 +305,8 @@ def actors():
         armor_parts = {}
         for g in gs:
             v, normal, uv, idx = raw_geometry(g)
-            frames = []
-            skin = g.skin_instance
-            for pose in clips:
-                if skin:
-                    pos = np.zeros((len(v), 3))
-                    for bone, offset in zip(skin.bones, skin.data.bone_list):
-                        ids = np.array([w.index for w in offset.vertex_weights], dtype=int)
-                        weights = np.array([w.weight for w in offset.vertex_weights])[:, None]
-                        transform = np.array(offset.get_transform().as_list()) @ pose[bone]
-                        pos[ids] += (v[ids] @ transform)[:, :3]*weights
-                else:
-                    pos = (v @ pose[g])[:, :3]
-                frames.append(pos)
+            frames = skinned_frames(v, clips, g.skin_instance) if g.skin_instance else [
+                (v @ pose[g])[:, :3] for pose in clips]
             if key=="mage":
                 slot={"body.dds":"body","leg.dds":"legs","shoes.dds":"feet"}[source(g).file_name.decode().lower()]
                 armor_parts[len(chunks)] = (slot, 0)
@@ -543,22 +542,34 @@ def weapon_effects():
     return {str(level): native_effect(f"ItemEffect{level+15:03d}") for level in range(5, 11)}
 
 
-def convert():
+def convert_part(group):
+    sources.clear()
+    textures.clear()
+    selection_animations.clear()
+    if group == "world":
+        from export_shadow import shadow_arena
+        scene, nav = arena()
+        bay_scene, bay_nav = bay_arena()
+        data = dict(scene=scene, nav=nav, maps={
+            'bay': {'scene': bay_scene, 'nav': bay_nav}, 'specialization': shadow_arena()})
+    elif group == "game":
+        data = game_art()
+    else:
+        raise ValueError(f"Unknown conversion group: {group}")
+    return dict(**data, textures=dict(textures), sources=sorted(sources))
+
+
+def game_art():
     from export_menu import menu_art
     from export_character import character_art
     from export_worldmap import worldmap_art
     from export_hunter import hunter
-    from export_shadow import shadow_arena
     from export_armor import armor_art, drop_icons, skill_art
     from export_spells import native_effect
     from export_forge import forge_art
     from export_spells import spell_effects
-    sources.clear();textures.clear()
     characters, spells = actors()
     characters['hunter'],hunterAttack=hunter()
-    scene, nav = arena()
-    bayScene, bayNav = bay_arena()
-    shadow=shadow_arena()
     print("Charakterauswahl",flush=True)
     room, backdrop, selectionSlots=selection()
     drops=drop_models()
@@ -584,16 +595,27 @@ def convert():
     dropEffect=native_effect('GrdItemEffect_Loop01','resitem/GroundItem')
     worldmap=worldmap_art()
     menu=menu_art()
-    return dict(actors=characters, spells=spells,hunterAttack=hunterAttack, selectionClips=selection_animations, selectionSlots=selectionSlots, spellEffects=effects, weaponEffects=weaponEffects,hunterWeaponEffects=hunterWeaponEffects,weaponTextures=weaponTextures,hunterWeaponTextures=hunterWeaponTextures, forge=forge, character=character, worldmap=worldmap, menu=menu,scene=scene, maps={'bay':{'scene':bayScene,'nav':bayNav},'specialization':shadow},room=room,backdrop=backdrop,drops=drops,pets=pets,armorTextures=armorTextures,hunterArmorTextures=hunterArmorTextures,armorIcons=armorIcons,dropIcons=dropIcons,skillIcons=skillIcons,dropEffect=dropEffect,textures=textures, nav=nav, sources=sorted(sources))
+    return dict(actors=characters, spells=spells,hunterAttack=hunterAttack, selectionClips=dict(selection_animations), selectionSlots=selectionSlots, spellEffects=effects, weaponEffects=weaponEffects,hunterWeaponEffects=hunterWeaponEffects,weaponTextures=weaponTextures,hunterWeaponTextures=hunterWeaponTextures, forge=forge, character=character, worldmap=worldmap, menu=menu,room=room,backdrop=backdrop,drops=drops,pets=pets,armorTextures=armorTextures,hunterArmorTextures=hunterArmorTextures,armorIcons=armorIcons,dropIcons=dropIcons,skillIcons=skillIcons,dropEffect=dropEffect)
+
+
+def convert(manifest=None):
+    world = convert_part("world")
+    game = convert_part("game")
+    groups = {"world": world.pop("sources"), "game": game.pop("sources")}
+    if manifest is not None:
+        manifest.update(groups)
+    materials = {**world.pop("textures"), **game.pop("textures")}
+    return dict(**world, **game, sources=sorted(set().union(*groups.values())), textures=materials)
 
 
 def main():
-    data=convert()
+    manifest = {}
+    data = convert(manifest)
     dest = PROJECT/"assets/roumen.js"
     dest.parent.mkdir(exist_ok=True)
     dest.write_text("window.FIESTA_ASSETS="+json.dumps(data,separators=(",",":"))+";\n",encoding="utf8")
-    (PROJECT/"import-files.json").write_text(json.dumps(data["sources"],indent=2)+"\n",encoding="utf8")
-    print(f"{len(data['scene'])} scene batches, {len(textures)} materials, {dest.stat().st_size:,} bytes")
+    (PROJECT/"import-files.json").write_text(json.dumps(manifest,indent=2)+"\n",encoding="utf8")
+    print(f"{len(data['scene'])} scene batches, {len(data['textures'])} materials, {dest.stat().st_size:,} bytes")
 
 
 if __name__ == "__main__":

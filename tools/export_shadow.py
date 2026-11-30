@@ -14,8 +14,7 @@ def floor_height(x,y):
     return 34+139*north*east*south
 
 def shadow_arena():
-    field=game.CLIENT/'resmap/field/Job1_Dn01';shmd=field/'Job1_Dn01.shmd'
-    game.sources.add(shmd.relative_to(game.CLIENT).as_posix())
+    field=game.CLIENT/'resmap/field/Job1_Dn01'
     from export_spells import native_effect
     fog = native_effect("FragranceofPoison_ground")
     door = None
