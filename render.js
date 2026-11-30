@@ -25,14 +25,37 @@
   const fragment = `
     precision highp float;
     uniform sampler2D uTex,uTown,uShip,uWater,uFoliage,uWeaponTex;
-    uniform float uWeaponGlow,uDungeon,uMirror;
+    uniform float uWeaponGlow,uDungeon,uMirror,uDarkness;
+    uniform vec4 uFogRoom[3],uThreshold[6];
+    uniform vec3 uFogDepth;
     uniform vec4 uSurface;
     uniform vec3 uPlayer;
     uniform vec2 uViewport;
     varying vec2 vUV;
     varying vec3 vNormal,vWorld;
     float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+    float noise(vec2 p){
+      vec2 cell=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+      return mix(mix(hash(cell),hash(cell+vec2(1.,0.)),f.x),
+        mix(hash(cell+vec2(0.,1.)),hash(cell+vec2(1.)),f.x),f.y);
+    }
     void main(){
+      if(uSurface.x>4.5){
+        vec2 uv=(vUV-.5)*2.;
+        float plume=exp(-3.8*dot(uv,uv));
+        float shimmer=noise(vWorld.xy*.48+vec2(uSurface.z*.16,-uSurface.z*.1));
+        vec3 light=mix(vec3(.08,.23,.65),vec3(.17,.58,.95),shimmer);
+        gl_FragColor=vec4(light,plume*(.32+.28*shimmer));return;
+      }
+      if(uSurface.x>3.5){
+        vec2 uv=(vUV-.5)*2.;
+        float r=length(uv),halo=exp(-3.6*r*r);
+        float arrow=1.-smoothstep(.08,.17,abs(abs(uv.x)*.88+uv.y-.15));
+        arrow*=1.-smoothstep(.45,.57,abs(uv.x));
+        vec3 tint=mix(vec3(.78,.57,.23),vec3(.13,.62,1.),uSurface.y);
+        gl_FragColor=vec4(tint*(.65+arrow*.48),halo*(.35+.55*arrow));
+        return;
+      }
       if(uSurface.x>2.5){
         vec2 screen=vec2(vUV.x,1.-vUV.y);
         float horizon=.35,aspect=uViewport.x/uViewport.y;
@@ -85,7 +108,26 @@
       }
       c*=vec3(1.04,1.025,.99);
       c=mix(c,vec3(.91,1.,.89),uSurface.y*.69);
-      c*=mix(vec3(1.),vec3(.48,.50,.62),uDungeon);
+      if(uDungeon>.5 && uSurface.w>.5){
+        if(vWorld.z>1.3){
+          for(int i=0;i<6;i++){
+            vec4 threshold=uThreshold[i];
+            if(all(lessThan(abs(vWorld.xy-threshold.xy),threshold.zw)))discard;
+          }
+        }
+        c*=mix(vec3(.73,.71,.8),vec3(.065,.085,.17),uDarkness);
+        for(int i=0;i<3;i++){
+          vec4 box=uFogRoom[i];vec2 edge=min(vWorld.xy-box.xy,box.zw-vWorld.xy);
+          float depth=uFogDepth[i],distance=min(edge.x,edge.y);
+          if(depth>=0. && distance>=0.){
+            vec2 air=vWorld.xy*.42+vec2(uSurface.z*.18,-uSurface.z*.12);
+            float billow=.72*noise(air)+.28*noise(air*2.15);
+            float density=(1.-smoothstep(-1.4,1.4,distance-depth+(billow-.5)*3.8))
+              *smoothstep(0.,.75,distance)*(.13+.54*billow);
+            c=mix(c,vec3(.36,.66,.23),density*(1.-smoothstep(.7,3.5,vWorld.z)));
+          }
+        }
+      }
       c=mix(c,c*vec3(.32,.22,.52),uMirror*.8);
       gl_FragColor=vec4(c,1.);
     }`;
@@ -105,7 +147,7 @@
       gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
       gl.useProgram(program);
       this.locations={};
-      for(const n of ["uObject","uCamera","uView","uAnim","uTex","uTown","uShip","uWater","uFoliage","uWeaponTex","uWeaponGlow","uDungeon","uMirror","uSurface","uPlayer","uViewport"])
+      for(const n of ["uObject","uCamera","uView","uAnim","uTex","uTown","uShip","uWater","uFoliage","uWeaponTex","uWeaponGlow","uDungeon","uDarkness","uFogRoom[0]","uThreshold[0]","uFogDepth","uMirror","uSurface","uPlayer","uViewport"])
         this.locations[n]=gl.getUniformLocation(program,n);
       for(const n of ["aPos","aNext","aNormal","aUV"]){this.locations[n]=gl.getAttribLocation(program,n);gl.enableVertexAttribArray(this.locations[n]);}
       this.textures={};this.ready=Promise.all(Object.entries(assets.textures).map(([id,url])=>{
@@ -130,8 +172,16 @@
       }))]);
       this.itemDropIcons={};
       this.ready=Promise.all([this.ready,...Object.entries({...assets.armorIcons,...assets.dropIcons}).map(([id,url])=>new Promise((resolve,reject)=>{const icon=this.itemDropIcons[id]=new Image();icon.onload=resolve;icon.onerror=()=>reject(Error('Gegenstandssymbol konnte nicht geladen werden: '+id));icon.src=url;}))]);
+      const shadow=assets.maps?.specialization;
+      this.thresholds=shadow?.nav?.passages?.flatMap(points=>[0,points.length-1].flatMap(i=>{
+        const [x,y]=points[i],next=points[i===0?1:i-1];
+        const vertical=Math.abs(next[1]-y)>Math.abs(next[0]-x);
+        return [x,y,vertical?2.2:1.8,vertical?1.8:2.2];
+      }));
+      this.shadowDoor=shadow?.door?this.mesh(shadow.door):null;
+      const fogClip=shadow?.fog?{fog:{flight:shadow.fog}}:{};
       const weaponClips=Object.fromEntries(Object.entries(assets.weaponEffects||{}).map(([level,clip])=>["weapon"+level,{flight:clip}]));
-      this.spellEffects=new FiestaSpellEffects(this,{...assets.spellEffects,...weaponClips,...(assets.dropEffect?{drop:{flight:assets.dropEffect}}:{})},binary);
+      this.spellEffects=new FiestaSpellEffects(this,{...assets.spellEffects,...fogClip,...weaponClips,...(assets.dropEffect?{drop:{flight:assets.dropEffect}}:{})},binary);
       this.scene=assets.scene.map(m=>this.mesh(m));
       this.scenes={roumen:this.scene,...Object.fromEntries(Object.entries(assets.maps||{}).map(([id,map])=>[id,map.scene.map(m=>this.mesh(m))]))};
       this.room=assets.room.map(m=>this.mesh(m));
@@ -248,6 +298,13 @@
       this.resize();if(!this.w||!this.h)return;
       const gl=this.gl,l=this.locations,p=run.player,c=this.cam;
       const dungeon=!title&&run.area==='specialization';gl.clearColor(dungeon?.025:.14,dungeon?.02:.37,dungeon?.055:.40,1);gl.uniform1f(l.uDungeon,dungeon?1:0);gl.uniform1f(l.uMirror,0);
+      const state=dungeon&&run.dungeon;
+      gl.uniform1f(l.uDarkness,state?.darkness||0);
+      if(state){
+        gl.uniform4fv(l["uThreshold[0]"],this.thresholds);
+        gl.uniform4fv(l["uFogRoom[0]"],run.nav.rooms.slice(0,3).flatMap(room=>room.bounds));
+        gl.uniform3fv(l.uFogDepth,[0,1,2].map(i=>i<state.cleared.length?Math.max(0,run.time-state.cleared[i]-.8)*1.35:-1));
+      }
       this.weaponLevel=title||run.classId==='hunter'?0:run.weaponLevel;this.currentWeapon=title?'longbow':run.weaponId||(run.classId==='hunter'?'shortbow':'shortstaff');this.armorLevel=run.armorLevel||0;this.armorEquipment=run.armorEquipment||{};
       if(title||run.phase==="playing")this.step+=dt;
       if(title){
@@ -304,6 +361,7 @@
         if(x1<c.x-radius||y1<c.y-radius||x0>c.x+radius||y0>c.y+radius)continue;
         this.drawMesh(m,0,0,0,1,0,0,0,null,!title);
       }
+      if(state)this.dungeonPassages(run,radius);
       for(const g of run.gems){
         if(g.pet){for(const mesh of this.petMeshes[g.pet]||[])this.drawMesh(mesh,g.x,g.y,.3+.08*Math.sin(g.age*4),.7,g.age);continue;}
         if(g.material||g.armor||g.weapon)continue;
@@ -313,6 +371,9 @@
       this.spellEffects.draw(run,true);
       const actors=title?[]:run.enemies.map(e=>({...e,z:e.type==="bat"?.68:0,h:FiestaGame.creatures[e.type].size}));
       if(!title)actors.push({type:run.classId==='hunter'?'hunter':'mage',x:p.x,y:p.y,z:0,h:2.18,angle:p.angle,hit:0,seed:0});
+      // The original corridor vaults can sit between the overhead camera and
+      // a fighter. Preserve character depth against other actors in the dark.
+      if(state?.darkness>.1)gl.clear(gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
       for(const a of actors)this.drawMesh(this.shadow,a.x,a.y,.16,a.h*.40,0,2);
       gl.disable(gl.BLEND);gl.depthMask(true);
@@ -328,6 +389,37 @@
       if((this.portraitClock=(this.portraitClock||0)-dt)<=0){this.portraitClock=.25;this.portrait(run);}
       this.ctx.clearRect(0,0,this.w,this.h);
       this.spellEffects.draw(run,false,this.weaponAnchor);this.effects(run);
+    }
+    dungeonPassages(run,radius){
+      const gl=this.gl,state=run.dungeon;
+      for(const [i,points] of run.nav.passages.entries()){
+        const [x,y,dx,dy]=run.nav.rooms[i].exit;
+        const opened=state.cleared[i],rise=opened===undefined?0:Math.min(1,(run.time-opened)/.7);
+        if(this.shadowDoor&&rise<1)this.drawMesh(this.shadowDoor,x,y,-.1+rise*4,1,dy?Math.PI/2:0);
+        if(i!==state.room&&!(i===state.room-1 && !state.crossing))continue;
+        let traveled=0;
+        gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE);
+        if(state.crossing&&i===state.room&&run.nav.insideRoom(run.nav.rooms[i],run.player)){
+          const vx=x-run.player.x,vy=y-run.player.y,length=Math.hypot(vx,vy);
+          if(length>3){
+            this.drawMesh(this.shadow,run.player.x+2*vx/length,run.player.y+2*vy/length,.14,1.15,Math.atan2(-vx,vy),4,i===2?1:0);
+          }
+        }
+        for(let j=1;j<points.length;j++){
+          const [ax,ay]=points[j-1],[bx,by]=points[j],vx=bx-ax,vy=by-ay,length=Math.hypot(vx,vy);
+          const active=i===state.room&&state.crossing;
+          const blueTrail=active&&i===2;
+          for(let k=0;k<length;k+=blueTrail?3.2:3.8){
+            if(!active && traveled+k>3 && !(j===points.length-1&&length-k<3))continue;
+            const px=ax+vx*k/length,py=ay+vy*k/length;
+            if(Math.hypot(px-run.player.x,py-run.player.y)>radius)continue;
+            const pulse=.93+.12*Math.sin(this.step*2.8-(traveled+k)*.43);
+            this.drawMesh(this.shadow,px,py,.12,pulse*(blueTrail?3.2:.7),Math.atan2(-vx,vy),blueTrail?5:4,0);
+          }
+          traveled+=length;
+        }
+        gl.disable(gl.BLEND);gl.depthMask(true);gl.enable(gl.DEPTH_TEST);
+      }
     }
     effects(run){
       const c=this.ctx,scale=this.px,p=run.player;

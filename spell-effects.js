@@ -131,7 +131,7 @@
       }
       if(ground)return;
       gl.uniformMatrix4fv(l.uNode,false,identity);
-      gl.uniform4f(l.uObject,co,si,scale,1);gl.uniform1f(l.uTrail,trail);
+      gl.uniform4f(l.uObject,co,si,scale,kind==="fog"?.19:1);gl.uniform1f(l.uTrail,trail);
       gl.disableVertexAttribArray(l.aUV);gl.vertexAttrib2f(l.aUV,0,0);
       for(const em of clip.particles){
         const [start,count]=em.ranges[frame];if(!count)continue;
@@ -162,6 +162,19 @@
           const cast=f.stage==="cast",p=cast?run.player:f;
           const scale=f.radius?f.radius/135:.043;
           this.clip(f.kind,f.stage,p.x,p.y,cast||f.kind==="aura"?0:.6,cast?run.player.angle:0,age,scale);
+        }
+      }
+      if(ground&&run.dungeon && this.clips.fog){
+        for(let i=0;i<run.dungeon.cleared.length;i++){
+          const [left,bottom,right,top]=run.nav.rooms[i].bounds;
+          const spanX=r.w/(2*r.px)+4,spanY=r.h/(2*r.px*r.sin)+4;
+          for(let col=left+1.6;col<right;col+=4.6)for(let row=bottom+1.6;row<top;row+=4.2){
+            const seed=col*78.51+row*132.83;
+            const x=col+1.4*Math.sin(seed),y=row+1.45*Math.cos(seed*3.71);
+            if(Math.abs(x-r.cam.x)>spanX||Math.abs(y-r.cam.y)>spanY)continue;
+            if(run.fogDistance(i,x,y)>0||run.nav.wall(run.nav.cell(x,y)))continue;
+            this.clip('fog','flight',x,y,.1,0,run.time+x*.29+y*.16,.038);
+          }
         }
       }
       if(!ground)for(const s of run.shots){

@@ -217,5 +217,14 @@
   "ressystem/ActiveSkillView.shn",
   "ressystem/PassiveSkillView.shn",
   "resmenu/Icon/MageSk00.dds",
-  "resmenu/Icon/ArcherSk00.dds"
+  "resmenu/Icon/ArcherSk00.dds",
+  "reseffect/FragranceofPoison_ground.nif",
+  "reschar/Skeleton/Skeleton.nif",
+  "reschar/Skeleton/Skeleton_Bip01_Run.kf",
+  "reschar/SkelArcher/SkelArcher.nif",
+  "reschar/SkelArcher/SkelArcher_Bip01_Run.kf",
+  "reschar/SkelKnight/SkelKnight.nif",
+  "reschar/SkelKnight/SkelKnight_Bip01_Run.kf",
+  "reschar/SkelWarrior/SkelWarrior.nif",
+  "reschar/SkelWarrior/SkelWarrior_Bip01_Run.kf"
 ]

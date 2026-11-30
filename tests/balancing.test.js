@@ -66,16 +66,33 @@ test('a moving player with each area\'s recommended gear can survive the full bo
   global.window={};require('../assets/roumen');
   for(const area of ['roumen','bay','specialization'])for(const cls of ['mage','hunter']){
     let seed=1;const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
-    const r=new Run(new Harbor(window.FIESTA_ASSETS.nav),random);r.area=area;
+    const navData=area==='specialization'?window.FIESTA_ASSETS.maps.specialization.nav:window.FIESTA_ASSETS.nav;
+    const r=new Run(new Harbor(navData),random);r.area=area;
+    let route=[],destinationRoom=0;
     const bonus=area==='roumen'?0:area==='bay'?6:14,defense=area==='roumen'?8:area==='bay'?10:16;
     r.start(bonus,area==='bay'?3:area==='specialization'?6:0,defense,cls);
-    for(let frame=0;frame<18000;frame++){
+    for(let frame=0;frame<(r.dungeon?28000:18000);frame++){
       while(r.phase==='upgrade'){
         const priority=cls==='mage'?['aura','ice','fire','power','lightning']:['hunter_multi','hunter_aimed','hunter_power','hunter_bow','hunter_poison','hunter_dodge','hunter_bone','hunter_aim','hunter_protection'];
         const index=priority.map(id=>r.choices.findIndex(c=>c.id===id)).find(i=>i>=0);r.choose(index);
       }
       if(r.phase!=='playing')break;
-      const angle=r.time*1.4;r.tick(.02,{x:Math.cos(angle),y:Math.sin(angle)});
+      const angle=r.time*1.4;
+      if(r.dungeon?.crossing && destinationRoom===r.dungeon.room){
+        const [x0,y0,x1,y1]=r.nav.rooms[++destinationRoom].bounds;
+        const goal=r.nav.nearest((x0+x1)/2,(y0+y1)/2);
+        r.nav.route(goal);
+        let cell=r.nav.cell(r.player.x,r.player.y);
+        assert(r.nav.distance[cell]>=0,'cleared rooms must connect');
+        while(cell!==goal){
+          cell=[cell+1,cell-1,cell+r.nav.w,cell-r.nav.w].find(n=>r.nav.distance[n]===r.nav.distance[cell]-1);
+          route.push(r.nav.point(cell));
+        }
+        r.routeClock=0;
+      }
+      while(route.length && Math.hypot(route[0].x-r.player.x,route[0].y-r.player.y)<.12)route.shift();
+      const input=route.length?{x:route[0].x-r.player.x,y:route[0].y-r.player.y}:{x:Math.cos(angle),y:Math.sin(angle)};
+      r.tick(.02,input);
     }
     assert.equal(r.phase,'won',`${area}/${cls} ended at ${r.time.toFixed(1)} seconds`);
     assert(r.time>=300);assert(r.bossSent);

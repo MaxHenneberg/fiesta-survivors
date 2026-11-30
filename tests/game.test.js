@@ -15,7 +15,10 @@ function pick(run){
   run.choose(priority.map(id=>run.choices.findIndex(item=>item.id===id)).find(i=>i>=0));
 }
 test("converted Roumen meshes have valid indices, UVs, current materials and distinct KF poses",()=>{
-  assert.equal(Object.keys(assets.actors).length,6);
+  assert.deepEqual(Object.keys(assets.actors).sort(),[
+    'mage','hunter','slime','kebing','bat','mushroom','kingslime',
+    'maracrew','marasailor','maraelite','mara','skeleton','skelarcher','skelknight','skelwarrior'
+  ].sort());
   assert(assets.sources.includes("resmap/field/Rou/Rou.shmd"));
   assert(assets.sources.includes("resmap/field/Rou/rou_market.nif"));
   const actors=Object.values(assets.actors).flat();
@@ -49,6 +52,9 @@ test("the original male mage has novice clothing, a staff, head, hair and seated
     assert(clip.duration>0&&clip.count>=2);
     next+=clip.count;
     assert(assets.actors.mage.some(part=>new Set(part.frames.slice(clip.start,next)).size>=5));
+  }
+  for(const slot of assets.selectionClips.mage)for(const stage of ['idle','select','selected']){
+    const clip=slot[stage];assert.equal(clip.start,next);assert(clip.count>=2);next+=clip.count;
   }
   assert(assets.actors.mage.every(m=>m.frames.length===next));
   assert(assets.actors.mage.some(m=>m.frames[0]!==m.frames[16]));

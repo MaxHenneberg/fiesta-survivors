@@ -17,6 +17,8 @@ Diese Karte wird bei jedem erfolgreichen Aufgabenabschluss gemeinsam mit [AGENTS
 | [render.js](render.js), [spell-effects.js](spell-effects.js), [ui.js](ui.js) | Darstellung der Spielwelt, Zaubereffekte und Spieloberfläche. Allgemeine Styles liegen in `style.css`, spezialisierte unter anderem in `forge.css` und `welcome.css`. |
 | [assets/](assets/), [tests/](tests/) | Lokale Ressourcen für Entwicklung und Tests sowie Simulations-, Browser- und Exportprüfungen. Das Modellpaket `assets/roumen.js` lässt sich laut README mit `python tools/export_fiesta.py` erzeugen. |
 
+Das Schattenverlies verwendet die vier verbundenen Kammern in `Job1_Dn01.shbd`. Der Schatten-Exporter liefert ihre Schwellen, den Verlauf der drei Gänge, das native Fallgitter und den Partikeleffekt `FragranceofPoison_ground`. `game.js` steuert Raumwellen, Kollision der Gitter, Giftfront und Skelettwachen. Die vier Gegnermodelle verwenden ihre eigenen NIF- und KF-Dateien. Nach dem lokalen Asset-Export prüft `node tests/shadow-browser.cjs` die drei Übergangszustände mit der tatsächlichen WebGL-Darstellung auf Desktop und Mobilgerät.
+
 ## Lokal prüfen
 
 Kommandos aus dem Repository-Stamm ausführen. Für den Browserimport eine Fiesta-Installation bereithalten.

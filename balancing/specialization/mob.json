@@ -1,23 +1,31 @@
 {
-  "slime": {
+  "skeleton": {
+    "name": "Skelett",
+    "portrait": "Skeleton",
     "base_hp": 12,
     "base_dmg": 7,
     "speed": 1.72,
     "xp": 1
   },
-  "kebing": {
+  "skelwarrior": {
+    "name": "Skelettkrieger",
+    "portrait": "SkelWarrior",
     "base_hp": 27,
     "base_dmg": 9,
     "speed": 2.12,
     "xp": 2
   },
-  "bat": {
+  "skelarcher": {
+    "name": "Skelettbogenschütze",
+    "portrait": "SkelArcher",
     "base_hp": 15,
     "base_dmg": 6,
     "speed": 3.3,
     "xp": 2
   },
-  "mushroom": {
+  "skelknight": {
+    "name": "Skelettritter",
+    "portrait": "SkelKnight",
     "base_hp": 55,
     "base_dmg": 14,
     "speed": 1.46,
@@ -31,44 +39,36 @@
   },
   "wave_scaling": [
     {
-      "duration": 45,
+      "duration": 75,
       "hp_modifer_end": 1.371875,
       "dmg_modifer_end": 1.371875,
       "loot_modifier_end": 1,
       "speed_modifier": 1,
-      "loot_progress_end": 0.15
+      "loot_progress_end": 0.25
     },
     {
-      "duration": 45,
+      "duration": 75,
       "hp_modifer_end": 1.49375,
       "dmg_modifer_end": 1.49375,
       "loot_modifier_end": 1,
       "speed_modifier": 1.045,
-      "loot_progress_end": 0.3
+      "loot_progress_end": 0.5
     },
     {
-      "duration": 45,
-      "hp_modifer_end": 1.615625,
-      "dmg_modifer_end": 1.615625,
-      "loot_modifier_end": 1,
-      "speed_modifier": 1.09,
-      "loot_progress_end": 0.45
-    },
-    {
-      "duration": 45,
+      "duration": 75,
       "hp_modifer_end": 1.7375,
       "dmg_modifer_end": 1.7375,
       "loot_modifier_end": 1,
       "speed_modifier": 1.135,
-      "loot_progress_end": 0.6
+      "loot_progress_end": 0.75
     },
     {
-      "duration": 120,
+      "duration": 75,
       "hp_modifer_end": 2.0625,
       "dmg_modifer_end": 2.0625,
       "loot_modifier_end": 1,
       "speed_modifier": 1.18,
-      "loot_progress_end": 1
+      "loot_progress_end": 1.0
     }
   ],
   "spawn": {
@@ -84,22 +84,22 @@
       {
         "after": 58,
         "below": 0.17,
-        "mob": "mushroom"
+        "mob": "skelknight"
       },
       {
         "after": 33,
         "below": 0.39,
-        "mob": "bat"
+        "mob": "skelarcher"
       },
       {
         "after": 12,
         "below": 0.66,
-        "mob": "kebing"
+        "mob": "skelwarrior"
       },
       {
         "after": 0,
         "below": 1,
-        "mob": "slime"
+        "mob": "skeleton"
       }
     ]
   },

@@ -171,6 +171,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
     if(run.phase==="playing"){
       const n=Math.ceil(dt/(1/50));for(let i=0;i<n;i++)run.tick(dt/n,controls());
       for(const event of run.events.splice(0)){
+        if(event==="door")toast("Das Gitter öffnet sich! Entkomme dem Giftnebel.");
         if(event==="wave")toast("Welle "+run.wave);if(event==="boss")toast(run.boss?.type==='mirror'?"Dein Spiegelbild erscheint!":run.boss?.type==='mara'?"Mara naht!":"Der Schleimkönig naht!");
         if(event.startsWith("stone:"))toast("+1 "+event.slice(6),1.1);
         if(event.startsWith("armor:"))toast((forge.armorCatalog.items[event.slice(6)]?.name||"Rüstung")+" gefunden",1.5);

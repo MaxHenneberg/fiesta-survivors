@@ -108,7 +108,40 @@ const media=["ressound/Field_BRIGHT02.mp3",...["SFX_Click.wav","SFX_LearnSkill.w
       const result=await page.evaluate(({area,type,cls})=>{
         const r=window.__testRun,a=window.__testAssets;
         r.nav=new FiestaGame.Harbor(area==='roumen'?a.nav:a.maps[area].nav);r.area=area;r.start(0,0,0,cls);
-        r.enemies=[];r.spawnClock=999;r.attackClock=999;r.time=299.98;r.tick(.01);
+        r.enemies=[];r.spawnClock=999;r.attackClock=999;
+        if(area==='specialization'){
+          const map=a.maps.specialization,rooms=r.nav.rooms;
+          if(!map.door||map.fog?.source!=='FragranceofPoison_ground'||!map.fog.particles.length)return {error:'missing native dungeon art'};
+          for(const id of ['skeleton','skelwarrior','skelarcher','skelknight']){
+            if(!a.actors[id]?.every(mesh=>mesh.frames.length===10))return {error:'missing skeleton animation',id};
+          }
+          for(let i=0;i<rooms.length-1;i++){
+            const [x,y,dx,dy]=rooms[i].exit,gate=r.nav.cell(x,y);
+            if(!r.nav.wall(gate))return {error:'gate open before room cleared',i};
+            const duration=FiestaBalance.maps.specialization.mob.wave_scaling[i].duration;
+            r.time+=duration;r.dungeon.elapsed=duration-.005;r.tick(.01);
+            if(r.nav.wall(gate)||!r.dungeon.crossing)return {error:'gate did not open',i};
+            if(i===2 && !r.enemies.some(e=>e.type==='skelwarrior'))return {error:'unlit passage is unguarded'};
+            const points=r.nav.passages[i],last=points.at(-1);
+            // Trace a walkable route through both thresholds using normal movement collision.
+            const goal=r.nav.nearest(last[0]+(last[0]-points.at(-2)[0])*.6,last[1]+(last[1]-points.at(-2)[1])*.6);
+            r.nav.route(goal);
+            let cell=r.nav.cell(r.player.x,r.player.y);
+            if(r.nav.distance[cell]<0)return {error:'rooms disconnected',i};
+            while(cell!==goal){
+              const neighbor=[cell+1,cell-1,cell+r.nav.w,cell-r.nav.w].find(n=>r.nav.distance[n]===r.nav.distance[cell]-1);
+              const to=r.nav.point(neighbor);r.nav.move(r.player,to.x-r.player.x,to.y-r.player.y);
+              cell=r.nav.cell(r.player.x,r.player.y);
+              if(cell!==neighbor)return {error:'threshold collision',i};
+              r.updateDungeon(.03);
+            }
+            if(r.dungeon.room!==i+1)return {error:'next room did not activate',i};
+            for(const guard of r.enemies)r.hurt(guard,guard.hp);
+            r.enemies=[];r.gems=[];r.spawnClock=999;
+          }
+          r.dungeon.elapsed=FiestaBalance.maps.specialization.mob.wave_scaling.at(-1).duration-.025;
+        }
+        r.time=299.98;r.tick(.01);
         if(r.boss)return {error:'boss appeared early'};
         r.time=299.99;r.tick(.02);
         if(!r.boss||r.boss.type!==type)return {error:'wrong or missing boss',type:r.boss?.type};

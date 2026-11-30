@@ -9,7 +9,8 @@ module.exports = async function verifyForge(page, screenshots) {
     },{weapon,material});
     await page.setViewportSize({width,height:800});
     await page.reload();await page.locator("#forgeOpen:visible").click();
-    assert.match(await page.locator("#forgeStats").innerText(),/100 % Chance/);
+    const chance=await page.evaluate(level=>FiestaBalance.player.enhancement.success_rate[level],weapon);
+    assert.match(await page.locator("#forgeStats").innerText(),new RegExp(Math.round(chance*100)+" % Chance"));
     const board=page.locator("#forgeBoard");
     assert((await board.boundingBox()).width<=width);
     await page.locator("#forgeWeaponSlot").hover();
@@ -18,10 +19,14 @@ module.exports = async function verifyForge(page, screenshots) {
     assert.match(await page.locator("#tooltipBonus").innerText(),/Zauberstärke/);
     await page.locator(".forgeSlot").nth(2).click();
     assert.equal(await page.locator(".forgeSlot").nth(2).getAttribute("aria-pressed"),"true");
-    await page.evaluate(value=>{
-      const original=Math.random;let remaining=1;
-      Math.random=()=>{if(--remaining===0)Math.random=original;return value;};
-    },roll);
+    await page.evaluate(values=>{
+      const original=Math.random;
+      Math.random=()=>{
+        const value=values.shift();
+        if(!values.length)Math.random=original;
+        return value;
+      };
+    },chance<1?[0,roll]:[roll]);
     await page.locator("#enhance").click();
     assert(await page.locator("#enhance").isDisabled());
     await page.waitForFunction(()=>["success","double"].includes(document.querySelector("#forgeBoard").dataset.phase));
