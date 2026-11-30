@@ -223,9 +223,17 @@
         for(const light of boss.lights||[]){
           this.clip("bossGraveLight","flight",light.x,light.y,.53,0,run.time-light.born+.68,.039);
         }
-        if(boss.stunnedUntil>run.time&&boss.type==="torturerking"){
-          this.clip("bossHeadStun","flight",boss.x,boss.y,2.95,0,run.time-(boss.stunnedUntil-2.3),.10);
+        const {cast}=boss,spawn=this.clips.bossGraveSpawn?.impact;
+        if(spawn&&cast?.lightSpawns&&!cast.resolved){
+          const progress=(run.time-cast.start)/(cast.impact-cast.start);
+          for(const point of cast.lightSpawns)this.clip("bossGraveSpawn","impact",point.x,point.y,.15,0,progress*spawn.duration,.027);
         }
+      }
+      if(!ground)for(const enemy of run.enemies){
+        if(enemy.hp<=0||enemy.maraPuzzle||!(enemy.stunnedUntil>run.time))continue;
+        const height=FiestaGame.creatures[enemy.type].size;
+        const head=height*.9+(enemy.type==="bat"?.68:0);
+        this.clip("bossHeadStun","flight",enemy.x,enemy.y,head,0,run.time-(enemy.stunnedSince??run.time),Math.max(.05,height*.03));
       }
       if(!ground&&run.boss?.drain){
         const {boss,player}=run;

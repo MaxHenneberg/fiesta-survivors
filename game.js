@@ -343,10 +343,16 @@
       }
       return length;
     }
+    stun(actor,duration){
+      if(actor.hp<=0||duration<=0)return;
+      if(!(actor.stunnedUntil>this.time))actor.stunnedSince=this.time;
+      actor.stunnedUntil=Math.max(actor.stunnedUntil||0,this.time+duration);
+    }
     startBoss(type){
       this.boss=this.spawn(type,6,12)||this.spawn(type,0,0,[this.player.x,this.player.y]);
       const boss=this.boss;
       if(type==="mirror")boss.classId=this.classId;
+      if(type==="goblinking"){boss.banners=[];boss.echoImpacts=[];}
       boss.skills=bossSkills[type];
       boss.skillIndex=0;
       if(boss.skills)boss.nextCast=this.time+boss.skills[0].wait;
@@ -395,6 +401,23 @@
     }
     shapeHits(shape,target){
       return shape&&inBossShape(shape,target)&&this.lineOfSight(shape,target);
+    }
+    gateBetween(from,to){
+      return this.boss?.gates?.find(gate=>{
+        let enter=0,exit=1;
+        for(const axis of ["x","y"]){
+          const half=(axis==="x")===gate.horizontal?gate.half+.16:.38;
+          const start=from[axis]-gate[axis],distance=to[axis]-from[axis];
+          if(Math.abs(distance)<1e-8){
+            if(Math.abs(start)>=half)return false;
+            continue;
+          }
+          const a=(-half-start)/distance,b=(half-start)/distance;
+          enter=Math.max(enter,Math.min(a,b));exit=Math.min(exit,Math.max(a,b));
+          if(enter>=exit)return false;
+        }
+        return true;
+      });
     }
     gateAllows(gates,x,y){
       return !gates?.some(gate=>{
@@ -513,10 +536,10 @@
         case "slimeWave":
         case "goblinQuake":
           this.spellEffect(skill.id,"impact",shape,{radius:shape.radius,ground:true});
-          if(skill.id==="goblinQuake"&&boss.banner){
-            const echo={...shape,x:boss.banner.x,y:boss.banner.y};
-            boss.echoImpact={shape:echo,at:this.time+1.25,damage:stats.base_dmg};
-          }
+          if(skill.id==="goblinQuake")boss.banners.forEach((banner,index)=>{
+            const delay=1.25+index*.45;
+            boss.echoImpacts.push({banner,shape:{...shape,x:banner.x,y:banner.y},at:this.time+delay,damage:stats.base_dmg});
+          });
           break;
         case "maraSlash":
           this.spellEffect(skill.id,"impact",boss,{angle:boss.angle,ground:true});
@@ -532,22 +555,22 @@
           boss.lights=cast.lightSpawns.map(point=>({...point,born:this.time}));
           break;
         case "goblinBanner": {
-          if(boss.banner)break;
-          const points=this.nearbyCenters(p).filter(point=>separation(point,p)>=2&&separation(point,boss)>=2&&this.lineOfSight(p,point));
+          const points=this.nearbyCenters(p).filter(point=>separation(point,p)>=2&&separation(point,boss)>=2
+            &&this.lineOfSight(p,point)&&boss.banners.every(banner=>separation(point,banner)>=2.6));
           points.sort((a,b)=>Math.abs(separation(a,boss)-4.5)-Math.abs(separation(b,boss)-4.5));
-          boss.banner=points.length?{...points[0],clearProgress:0}:null;
+          if(points.length)boss.banners.push({...points[0],clearProgress:0});
           break;
         }
         case "torturerChain":
           this.spellEffect(skill.id,"impact",boss,{angle:boss.angle,ground:true});
-          if(this.shapeHits(shape,p))boss.pullUntil=this.time+.35;
+          if(this.shapeHits(shape,p)&&!this.gateBetween(boss,p))boss.pullUntil=this.time+.35;
           break;
         case "torturerBlow": {
           this.spellEffect(skill.id,"impact",boss,{angle:boss.angle,ground:true});
           const gate=boss.gates?.find(candidate=>this.shapeHits(shape,candidate));
           if(gate){
             boss.gates=boss.gates.filter(candidate=>candidate!==gate);
-            boss.stunnedUntil=this.time+2.3;
+            this.stun(boss,2.3);
             this.fx("burst",gate.x,gate.y,"#ffc673",.75,2);
           }
           break;
@@ -570,7 +593,7 @@
           boss.skillIndex=0;
           boss.nextCast=this.time+(correct?3.5:2.5);
           if(correct){
-            boss.stunnedUntil=this.time+2.2;
+            this.stun(boss,2.2);
             this.fx("burst",puzzle.center.x,puzzle.center.y,puzzle.copies[puzzle.correct].color,.75,2.4);
           }else this.damagePlayer(stats.base_dmg*.65,true);
         }
@@ -601,22 +624,20 @@
           return true;
         });
       }
-      if(boss.banner){
-        const banner=boss.banner;
-        const nearby=separation(banner,p)<1.15;
-        banner.clearProgress=nearby?Math.min(1,banner.clearProgress+dt/1.25):0;
-        if(banner.clearProgress>=1){
-          this.fx("burst",banner.x,banner.y,"#f1bb6f",.55,1.5);
-          boss.banner=null;
-          boss.echoImpact=null;
-        }
-      }
-      if(boss.echoImpact&&this.time>=boss.echoImpact.at){
-        const {shape,damage}=boss.echoImpact;
+      if(boss.banners?.length)boss.banners=boss.banners.filter(banner=>{
+        banner.clearProgress=separation(banner,p)<1.15?Math.min(1,banner.clearProgress+dt/1.25):0;
+        if(banner.clearProgress<1)return true;
+        this.fx("burst",banner.x,banner.y,"#f1bb6f",.55,1.5);
+        return false;
+      });
+      if(boss.echoImpacts?.length)boss.echoImpacts=boss.echoImpacts.filter(echo=>{
+        if(echo.banner.clearProgress>=1)return false;
+        if(this.time<echo.at)return true;
+        const {shape,damage}=echo;
         this.spellEffect("goblinQuake","impact",shape,{radius:shape.radius,ground:true});
         if(this.shapeHits(shape,p))this.damagePlayer(damage);
-        boss.echoImpact=null;
-      }
+        return false;
+      });
       if(boss.pullUntil>this.time){
         const distance=separation(boss,p);
         if(distance>.85){
@@ -635,7 +656,7 @@
         if(!cast.resolved&&this.time>=cast.impact){
           cast.resolved=true;
           const {skill,shape}=cast,p=this.player;
-          if(shape&&!skill.leap&&skill.id!=="torturerChain"&&this.shapeHits(shape,p)){
+          if(shape&&!skill.leap&&skill.id!=="torturerChain"&&this.shapeHits(shape,p)&&!this.gateBetween(boss,p)){
             this.damagePlayer(stats.base_dmg*skill.damage);
           }
           this.resolveBossSkill(boss,cast,stats);
@@ -658,7 +679,6 @@
         boss.cast=null;
         boss.skillIndex=boss.retryPuzzle?1:(boss.skillIndex+1)%boss.skills.length;
         boss.retryPuzzle=false;
-        if(boss.banner&&boss.skills[boss.skillIndex].id==="goblinBanner")boss.skillIndex=0;
         boss.nextCast=cast.end+boss.skills[boss.skillIndex].wait;
       }
       if(this.time>=boss.nextCast){
@@ -687,8 +707,8 @@
       return Math.min(1,base+Math.min(skill.critical_max,skill.critical_chance+skill.critical_rank*(this.player.hunter_aim-1)));
     }
     resetDamageMeter(){this.damageMeter={startedAt:this.time,totals:{}};}
-    hit(e,baseDamage,arrow=false,source=null){
-      if(e.hp<=0||baseDamage<=0||e.maraPuzzle)return;
+    hit(e,baseDamage,arrow=false,source=null,from=this.player){
+      if(e.hp<=0||baseDamage<=0||e.maraPuzzle||this.gateBetween(from,e))return false;
       const critical=this.random()<this.criticalChance(arrow);
       const damage=Math.max(1,Math.round(baseDamage*(critical?balance().player.critical.multiplier:1)));
       if(source)this.damageMeter.totals[source]=(this.damageMeter.totals[source]||0)+damage;
@@ -700,6 +720,7 @@
       this.effects.push({type:"damage",x:e.x,y:e.y,height:creatures[e.type].size+(e.type==="bat"?.68:0),
         amount:damage,critical,lane,life,max:life});
       this.hurt(e,damage);
+      return true;
     }
     hurt(e,damage){
       if(e.hp<=0||e.maraPuzzle)return;
@@ -789,8 +810,8 @@
             const delay=i*.09;
             this.spellEffect(kind,"flight",from,{toX:e.x,toY:e.y,delay});
             this.spellEffect(kind,"impact",e,{delay:delay+.17});
-            this.hit(e,balance().player.skills.mage.lightning.base_damage+p.lightning*balance().player.skills.mage.lightning.rank_damage+this.weaponDamage()*balance().player.skills.mage.lightning.weapon_modifier,false,"lightning");struck.add(e);from=e;
-            e=nearby.map(n=>n.e).filter(other=>!struck.has(other)&&other.hp>0&&Math.hypot(other.x-from.x,other.y-from.y)<balance().player.skills.mage.lightning.range)
+            this.hit(e,balance().player.skills.mage.lightning.base_damage+p.lightning*balance().player.skills.mage.lightning.rank_damage+this.weaponDamage()*balance().player.skills.mage.lightning.weapon_modifier,false,"lightning",from);struck.add(e);from=e;
+            e=nearby.map(n=>n.e).filter(other=>!struck.has(other)&&other.hp>0&&!this.gateBetween(from,other)&&Math.hypot(other.x-from.x,other.y-from.y)<balance().player.skills.mage.lightning.range)
               .sort((a,b)=>Math.hypot(a.x-from.x,a.y-from.y)-Math.hypot(b.x-from.x,b.y-from.y))[0];
           }
         }else this.shots.push({x:p.x,y:p.y,oldX:p.x,oldY:p.y,target,life:1,start:this.time,kind,damage:balance().player.skills.mage[kind].base_damage+p[kind]*balance().player.skills.mage[kind].rank_damage+this.weaponDamage()*balance().player.skills.mage[kind].weapon_modifier});
@@ -873,7 +894,7 @@
         if(e.hp<=0)continue;
         if(e.hunterDots){for(const dot of e.hunterDots){dot.left-=dt;dot.clock-=dt;while(dot.clock<=0&&dot.left>0&&e.hp>0){dot.clock+=1;this.hit(e,dot.damage,false,dot.kind);}}e.hunterDots=e.hunterDots.filter(dot=>dot.left>0);if(e.hp<=0)continue;}
         const stats=mobOf(this.area,e.type),dist=Math.hypot(e.x-p.x,e.y-p.y);
-        if(!e.maraPuzzle&&dist<balance().player.enemy_detection_range)nearby.push({e,dist});
+        if(!e.maraPuzzle&&dist<balance().player.enemy_detection_range&&!this.gateBetween(p,e))nearby.push({e,dist});
         e.hit=Math.max(0,e.hit-dt);
         if(e===this.boss){
           e.moving=false;
@@ -881,11 +902,12 @@
           if(this.phase!=="playing")return;
           if(casting)continue;
         }
+        if(e.stunnedUntil>this.time)continue;
         const rangedAttack=ranged[e.type];
         if(rangedAttack){
           e.shotClock=(e.shotClock??.8)-dt;
           if(e.shotClock<=0&&dist<rangedAttack.range&&dist>.01){
-            const steps=Math.max(1,Math.ceil(dist/this.nav.step));let visible=true;
+            const steps=Math.max(1,Math.ceil(dist/this.nav.step));let visible=!this.gateBetween(e,p);
             for(let i=1;i<steps;i++){const t=i/steps;if(!this.nav.fits(e.x+(p.x-e.x)*t,e.y+(p.y-e.y)*t,.05)){visible=false;break;}}
             if(visible){const dx=(p.x-e.x)/dist,dy=(p.y-e.y)/dist;e.shotClock=rangedAttack.interval;e.attackStart=this.time;e.angle=Math.atan2(dx,-dy);this.enemyShots.push({owner:e,kind:rangedAttack.kind,x:e.x,y:e.y,dx,dy,speed:rangedAttack.speed,life:4,start:this.time,damage:stats.base_dmg*(e.strength||1)*balance().player.enemy_damage_multiplier});}
           }
@@ -911,7 +933,7 @@
           if(e===this.boss)e.moving=x!==e.x||y!==e.y;
           e.angle=Math.atan2(dx,-dy);
         }
-        if(!rangedAttack&&dist<(e.type==="kingslime"?balance().player.slime_hit_radius:balance().player.enemy_hit_radius)){
+        if(!rangedAttack&&dist<(e.type==="kingslime"?balance().player.slime_hit_radius:balance().player.enemy_hit_radius)&&!this.gateBetween(e,p)){
           const multiplier=e.type===spawn.boss?1:balance().player.enemy_damage_multiplier;
           this.damagePlayer(stats.base_dmg*(e.strength||1)*multiplier);
           if(this.phase!=="playing")return;
@@ -924,7 +946,7 @@
         const steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)/this.nav.step));
         for(let i=1;i<=steps&&shot.life>0;i++){
           const x=ox+dx*i/steps,y=oy+dy*i/steps;
-          if(!this.nav.fits(x,y,.05)){shot.life=0;break;}
+          if(!this.nav.fits(x,y,.05)||this.gateBetween(shot,{x,y})){shot.life=0;break;}
           shot.x=x;shot.y=y;
           if(Math.hypot(p.x-x,p.y-y)<.45){
             shot.life=0;
@@ -958,14 +980,19 @@
         const dx=s.target.x-s.x,dy=s.target.y-s.y,dl=Math.hypot(dx,dy),step=dt*balance().player.boss_abilities.projectile_speed;
         s.oldX=s.x;s.oldY=s.y;
         if(s.kind==="hunter_multi"||dl<step+balance().player.projectile_collision_radius){
-          this.hit(s.target,s.damage,s.kind?.startsWith("hunter_"),s.kind);s.life=0;
+          s.life=0;
+          if(!this.hit(s.target,s.damage,s.kind?.startsWith("hunter_"),s.kind,s))continue;
           if(s.kind!=="hunter_multi")this.spellEffect(s.kind,"impact",s.target);
           if((s.kind==="hunter_poison"||s.kind==="hunter_bone")&&s.target.hp>0){s.target.hunterDots ||= [];s.target.hunterDots=s.target.hunterDots.filter(dot=>dot.kind!==s.kind);s.target.hunterDots.push({kind:s.kind,left:balance().player.skills.hunter.dot_duration,clock:1,damage:balance().player.skills.hunter[s.kind.slice(7)].dot_damage+this.weaponDamage()*balance().player.skills.hunter[s.kind.slice(7)].weapon_modifier});}
           if(s.kind==="ice")s.target.slow=balance().player.skills.mage.ice.slow_duration+p.ice*balance().player.skills.mage.ice.slow_duration_rank;
           if(s.kind==="fire"){const radius=balance().player.skills.mage.fire.splash_radius+p.fire*balance().player.skills.mage.fire.splash_radius_rank;
-            for(const e of this.enemies)if(e!==s.target&&Math.hypot(e.x-s.target.x,e.y-s.target.y)<radius)this.hit(e,s.damage*balance().player.skills.mage.fire.splash_damage,false,"fire");}
+            for(const e of this.enemies)if(e!==s.target&&Math.hypot(e.x-s.target.x,e.y-s.target.y)<radius)this.hit(e,s.damage*balance().player.skills.mage.fire.splash_damage,false,"fire",s.target);}
         }
-        else{s.x+=dx/dl*step;s.y+=dy/dl*step;}
+        else{
+          const next={x:s.x+dx/dl*step,y:s.y+dy/dl*step};
+          if(this.gateBetween(s,next))s.life=0;
+          else Object.assign(s,next);
+        }
       }
       this.shots=this.shots.filter(s=>s.life>0);this.enemies=this.enemies.filter(e=>e.hp>0);
       this.petSystem?.tick(this,dt);

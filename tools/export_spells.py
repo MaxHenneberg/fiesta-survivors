@@ -12,6 +12,7 @@ FILES = {
     "maraSlash": (None, None, "Mara_Attackskill_Complate_g"),
     "zombieDrain": (None, "DrainMind", None),
     "zombieDrainTarget": (None, "DrainMindTarget", None),
+    "bossGraveSpawn": (None, None, "SpritFogLEA"),
     "bossGraveLight": (None, "KQ_SoulCrystal", None),
     "bossHeadStun": (None, "StaStun", None),
     "goblinQuake": (None, None, "GobleKing_AtkSkill1"),
@@ -102,6 +103,14 @@ def native_effect(name, directory="reseffect", scoped=False):
         prop = next((p for p in n.properties if isinstance(p,N.NiAlphaProperty)),None)
         return [(prop.flags>>1)&15,(prop.flags>>5)&15] if prop else [6,7]
 
+    ground_origin = np.zeros(3)
+    if name == "GobleKing_AtkSkill1":
+        # The discarded target marker in this NIF offsets the entire ground hit.
+        ring = next(n for n in nodes if isinstance(n, N.NiParticleSystem)
+                    and game.source(n) and game.source(n).file_name.lower().endswith(b"ring01greenw.dds"))
+        emitter = next(m for m in ring.modifiers if isinstance(m, N.NiPSysBoxEmitter))
+        ground_origin = world(emitter.emitter_object, 0)[3, :3]
+
     layers=[]
     particles=[]
     rng=np.random.default_rng(41)
@@ -143,6 +152,7 @@ def native_effect(name, directory="reseffect", scoped=False):
                         size=max(.01,emitter.initial_radius+rng.uniform(-1,1)*emitter.radius_variation)
                         pt=cloud[rng.integers(len(cloud))] if cloud is not None else rng.uniform(-.5,.5,3)*spread
                         position=(np.append(pt,1)@transform)[:3]
+                        position -= ground_origin
                         theta=emitter.declination+rng.uniform(-1,1)*emitter.declination_variation
                         phi=emitter.planar_angle+rng.uniform(-1,1)*emitter.planar_angle_variation
                         speed=emitter.speed+rng.uniform(-1,1)*emitter.speed_variation
@@ -187,6 +197,7 @@ def native_effect(name, directory="reseffect", scoped=False):
                 m=m.copy();m[3,:3]=(np.append(center,1)@m)[:3];matrices[f]=m
             verts[:,:2]=(uv-[.5,.5])*dims*[1,-1]
         matrices=np.array(matrices,dtype="<f4")
+        matrices[:,3,:3] -= ground_origin
         if np.all(matrices==matrices[0]):matrices=matrices[:1]
         layers.append(dict(p=game.pack(verts[:,:3],"<f4"),uv=game.pack(uv,"<f4"),i=game.pack(idx,"<u2"),
                            textures=art,blend=blend(node),tint=tint,billboard=billboard,frames=frames,m=game.pack(matrices,"<f4")))

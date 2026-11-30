@@ -442,9 +442,9 @@
         for(const mesh of this.bossProps.gate||[])this.drawMesh(mesh,gate.x,gate.y,.02,gate.half/this.bossGateHalf,gate.horizontal?0:Math.PI/2);
       }
       if(!title&&run.boss){
-        const {banner,cast,drain}=run.boss;
+        const {banners,cast,drain}=run.boss;
         const grave=drain?.cover||(!cast?.resolved&&cast?.cover);
-        if(banner)for(const mesh of this.bossProps.banner||[])this.drawMesh(mesh,banner.x,banner.y,.02,2.4,.15);
+        for(const banner of banners||[])for(const mesh of this.bossProps.banner||[])this.drawMesh(mesh,banner.x,banner.y,.02,2.4,.15);
         if(grave)for(const mesh of this.bossProps.grave||[])this.drawMesh(mesh,grave.x,grave.y,.02,1.4,0);
       }
       const actors=title?[]:run.enemies.filter(e=>!e.maraPuzzle).map(e=>({...e,z:e.type==="bat"?.68:0,h:FiestaGame.creatures[e.type].size}));
@@ -463,13 +463,14 @@
         const player=a.type==="mage"||a.type==="hunter";
         const cast=player&&p.cast?{...p.cast,elapsed:run.time-p.cast.start}:null;
         const attack=this.assets.enemyAttacks?.[a.type],elapsed=run.time-(a.attackStart??-Infinity);
-        let attackFrame=null;
-        if(attack&&elapsed>=0&&elapsed<attack.duration){
+        const stunned=a.stunnedUntil>run.time;
+        let attackFrame=stunned&&!a.skills?[0,0,0]:null;
+        if(!stunned&&attack&&elapsed>=0&&elapsed<attack.duration){
           const sample=elapsed/attack.duration*(attack.count-1),index=Math.floor(sample);
           attackFrame=[attack.start+index,attack.start+Math.min(index+1,attack.count-1),sample-index];
         }
-        if(!player&&a.cast)attackFrame=this.bossAttackFrame(a,run.time);
-        const idle=player?!p.move:Boolean(a.stationary||a.skills&&!a.moving);
+        if(!stunned&&!player&&a.cast)attackFrame=this.bossAttackFrame(a,run.time);
+        const idle=player?!p.move:Boolean(stunned||a.stationary||a.skills&&!a.moving);
         const tint=a.stationary?a.color.match(/[a-f0-9]{2}/gi).map(hex=>parseInt(hex,16)/255):[0,0,0];
         gl.uniform3f(l.uEchoTint,...tint);
         gl.uniform1f(l.uMirror,a.type==="mirror"?1:0);
@@ -621,9 +622,9 @@
       if(cast?.shape&&!cast.resolved){
         this.drawBossWarning(cast.shape,(run.time-cast.start)/(cast.impact-cast.start));
       }
-      if(boss.echoImpact)this.drawBossWarning(boss.echoImpact.shape,1-(boss.echoImpact.at-run.time)/1.25);
-      if(cast?.lightSpawns&&!cast.resolved)for(const point of cast.lightSpawns){
-        this.drawBossWarning({...point,type:"circle",radius:.65},(run.time-cast.start)/(cast.impact-cast.start));
+      for(const echo of boss.echoImpacts||[]){
+        const warning=1-(echo.at-run.time)/1.25;
+        if(warning>=0)this.drawBossWarning(echo.shape,warning);
       }
       c.save();
       if(cast?.maraClue&&!cast.resolved){
@@ -661,8 +662,7 @@
           this.bossMarker(drain.cover,"Grabstein","#b8e4ba",1.85);
         }
       }
-      if(boss.banner){
-        const banner=boss.banner;
+      for(const banner of boss.banners||[]){
         ring(banner.x,banner.y,.13,1.15,"#ffe7a2",2);
         this.bossMarker(banner,banner.clearProgress>0?"Umstoßen":"⚑","#ffe7a2",2);
         if(banner.clearProgress>0){

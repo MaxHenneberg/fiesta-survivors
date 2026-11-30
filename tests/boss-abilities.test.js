@@ -199,38 +199,66 @@ test('zombie lights are interceptable and strengthen the next interruptible drai
   assert.equal(boss.drain,null);
 });
 
-test('only an unbroken standarte echoes the native Goblin quake',()=>{
+test('standing banners persist, echo at their own positions, and are cleared individually',()=>{
   const run=setup('goblin');
   run.tick(.02);
   const boss=run.boss;
   Object.assign(boss,{x:0,y:0});
   Object.assign(run.player,{x:4,y:0,hp:9999,maxHP:9999});
-  let cast=windup(run,'goblinBanner');
-  advanceTo(run,cast.impact+.002);
-  const banner=boss.banner;
-  assert(banner);
-  Object.assign(run.player,{x:boss.x-8,y:boss.y-8});
   for(let i=0;i<2;i++){
-    cast=windup(run,'goblinQuake');
+    const cast=windup(run,'goblinBanner');
     advanceTo(run,cast.impact+.002);
-    assert.equal(boss.echoImpact.shape.x,banner.x);
-    advanceTo(run,boss.echoImpact.at+.002);
-    assert.equal(boss.banner,banner,'the standarte survives every echo');
-    assert.equal(boss.echoImpact,null);
   }
-  Object.assign(run.player,banner);
+  assert.equal(boss.banners.length,2);
+  const [first,second]=boss.banners;
+  assert(separationForTest(first,second)>=2.6);
+  Object.assign(run.player,{x:boss.x-8,y:boss.y-8});
+  let cast=windup(run,'goblinQuake');
+  advanceTo(run,cast.impact+.002);
+  const echoes=boss.echoImpacts;
+  assert.equal(echoes.length,2);
+  assert(echoes[0].at<echoes[1].at);
+  for(const [index,banner] of boss.banners.entries()){
+    const {shape}=echoes[index];
+    assert.deepEqual([shape.x,shape.y],[banner.x,banner.y]);
+  }
+  assert(run.effects.some(effect=>effect.kind==='goblinQuake'&&effect.x===cast.shape.x&&effect.y===cast.shape.y));
+  advanceTo(run,echoes[1].at+.002);
+  assert.deepEqual(boss.banners,[first,second]);
+  assert.deepEqual(boss.echoImpacts,[]);
+
+  Object.assign(run.player,first);
   advanceTo(run,run.time+.65);
-  assert.equal(boss.banner,banner);
-  assert(banner.clearProgress>.45&&banner.clearProgress<.6);
-  Object.assign(run.player,{x:banner.x+2,y:banner.y});
+  assert(first.clearProgress>.45&&first.clearProgress<.6);
+  assert.equal(second.clearProgress,0);
+  Object.assign(run.player,{x:first.x+2,y:first.y});
   run.tick(.02);
-  assert.equal(banner.clearProgress,0);
-  Object.assign(run.player,banner);
+  assert.equal(first.clearProgress,0);
+  Object.assign(run.player,first);
   advanceTo(run,run.time+1.3);
-  assert.equal(boss.banner,null);
+  assert.deepEqual(boss.banners,[second]);
   cast=windup(run,'goblinQuake');
   advanceTo(run,cast.impact+.002);
-  assert.equal(boss.echoImpact,null);
+  assert.equal(boss.echoImpacts.length,1);
+  assert.equal(boss.echoImpacts[0].banner,second);
+});
+
+test('common stuns stop ordinary enemies, keep them targetable, and expire',()=>{
+  const run=setup('bay');
+  run.tick(.02);
+  const enemy=run.spawn(balance.maps.bay.mob.spawn.pool[0].mob,0,0,[4,0]);
+  const {x,y,hp}=enemy;
+  run.stun(enemy,.35);
+  assert.equal(enemy.stunnedSince,run.time);
+  advanceTo(run,run.time+.25);
+  assert.deepEqual([enemy.x,enemy.y],[x,y]);
+  assert(run.hit(enemy,10,false));
+  assert(enemy.hp<hp);
+  const expires=enemy.stunnedUntil;
+  run.stun(enemy,.05);
+  assert.equal(enemy.stunnedUntil,expires);
+  advanceTo(run,enemy.stunnedUntil+.15);
+  assert(separationForTest(enemy,{x,y})>0);
 });
 
 test('the Folterkönig gates block walking and luring his blow into a bolt breaks a gate',()=>{
@@ -255,4 +283,34 @@ test('the Folterkönig gates block walking and luring his blow into a bolt break
   advanceTo(run,cast.impact+.002);
   assert.equal(boss.gates.length,1);
   assert(boss.stunnedUntil>run.time);
+});
+
+test('the Foltergitter blocks lock-on, projectiles, bursts, and damage over time across cover',()=>{
+  const run=setup('scaffold');
+  run.tick(.02);
+  const {boss,player}=run;
+  Object.assign(boss,{x:-1.1,y:0,nextCast:Infinity});
+  Object.assign(player,{x:1.1,y:0,lightning:5,aura:5,hp:10000,maxHP:10000});
+  boss.gates=[{x:0,y:0,half:2,horizontal:false}];
+  run.stun(boss,2);
+  run.attackClock=0;
+  run.spellClocks.lightning=0;
+  assert.equal(run.gateBetween(player,boss),boss.gates[0]);
+  assert.equal(run.gateBetween(boss,player),boss.gates[0]);
+  const hp=boss.hp;
+  boss.hunterDots=[{kind:'hunter_poison',left:2,clock:0,damage:100}];
+  run.shots.push({x:.5,y:0,oldX:.5,oldY:0,target:boss,life:1,start:run.time,kind:'fire',damage:100});
+  run.enemyShots.push({owner:boss,x:-.5,y:0,dx:1,dy:0,speed:30,life:1,start:run.time,damage:100});
+  advanceTo(run,run.time+.12);
+  assert.equal(boss.hp,hp);
+  assert.equal(player.hp,10000);
+  assert.equal(run.shots.length,0);
+  assert.equal(run.enemyShots.length,0);
+  assert(run.spellClocks.lightning<=0,'locked out lightning must stay ready');
+  Object.assign(boss,{x:-1.1,y:2.6});
+  Object.assign(player,{x:1.1,y:2.6});
+  assert.equal(run.gateBetween(player,boss),undefined);
+  run.tick(.02);
+  assert(boss.hp<hp,'stepping around the gate restores damage');
+  assert(run.spellClocks.lightning>0);
 });
