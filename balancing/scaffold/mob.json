@@ -1,0 +1,135 @@
+{
+  "wave_scaling": [
+    {
+      "duration": 30,
+      "hp_modifer_end": 1.20725,
+      "dmg_modifer_end": 1.20725,
+      "loot_modifier_end": 1,
+      "speed_modifier": 1,
+      "loot_progress_end": 0.15,
+      "spawn_speed_multiplier": 1,
+      "spawn_rarity": {
+        "prisoner": 1,
+        "torturer": 1,
+        "karatempler": 1
+      }
+    },
+    {
+      "duration": 30,
+      "hp_modifer_end": 1.3145,
+      "dmg_modifer_end": 1.3145,
+      "loot_modifier_end": 1,
+      "speed_modifier": 1.045,
+      "loot_progress_end": 0.3,
+      "spawn_speed_multiplier": 1,
+      "spawn_rarity": {
+        "prisoner": 1,
+        "torturer": 1,
+        "karatempler": 1
+      }
+    },
+    {
+      "duration": 30,
+      "hp_modifer_end": 1.42175,
+      "dmg_modifer_end": 1.42175,
+      "loot_modifier_end": 1,
+      "speed_modifier": 1.09,
+      "loot_progress_end": 0.45,
+      "spawn_speed_multiplier": 1,
+      "spawn_rarity": {
+        "prisoner": 1,
+        "torturer": 1,
+        "karatempler": 1
+      }
+    },
+    {
+      "duration": 30,
+      "hp_modifer_end": 1.529,
+      "dmg_modifer_end": 1.529,
+      "loot_modifier_end": 1,
+      "speed_modifier": 1.135,
+      "loot_progress_end": 0.6,
+      "spawn_speed_multiplier": 1,
+      "spawn_rarity": {
+        "prisoner": 1,
+        "torturer": 1,
+        "karatempler": 1
+      }
+    },
+    {
+      "duration": 30,
+      "hp_modifer_end": 1.815,
+      "dmg_modifer_end": 1.815,
+      "loot_modifier_end": 1,
+      "speed_modifier": 1.18,
+      "loot_progress_end": 1,
+      "spawn_speed_multiplier": 1,
+      "spawn_rarity": {
+        "prisoner": 1,
+        "torturer": 1,
+        "karatempler": 1
+      }
+    }
+  ],
+  "spawn": {
+    "boss": "torturerking",
+    "initial_count": 5,
+    "interval_start": 1.25,
+    "interval_per_second": 0.0018,
+    "interval_min": 0.7,
+    "boss_interval_modifier": 1.75,
+    "max_enemies": 65,
+    "pool": [
+      {
+        "after": 0,
+        "mob": "prisoner",
+        "weight": 45
+      },
+      {
+        "after": 12,
+        "mob": "torturer",
+        "weight": 28
+      },
+      {
+        "after": 58,
+        "mob": "karatempler",
+        "weight": 27
+      }
+    ],
+    "initial_type": "prisoner",
+    "speed_multiplier": 1
+  },
+  "xp_multiplier": 1.5,
+  "prisoner": {
+    "name": "Gefangener",
+    "portrait": "Prisoner",
+    "base_hp": 60,
+    "base_dmg": 16,
+    "speed": 1.8,
+    "xp": 1
+  },
+  "torturer": {
+    "name": "Folterer",
+    "portrait": "Torturer",
+    "base_hp": 85,
+    "base_dmg": 21,
+    "speed": 1.75,
+    "xp": 3
+  },
+  "torturerking": {
+    "name": "Folterkönig",
+    "portrait": "Torturer",
+    "base_hp": 1800,
+    "base_dmg": 37,
+    "speed": 1.7,
+    "xp": 0
+  },
+  "karatempler": {
+    "name": "Karazan-Templer",
+    "portrait": "KaraTempler",
+    "base_hp": 80,
+    "base_dmg": 19,
+    "speed": 1.9,
+    "xp": 2
+  }
+}

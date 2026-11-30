@@ -1,0 +1,101 @@
+{
+  "Elrue": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "material",
+    "group": "material",
+    "available_after": 0,
+    "tier": 2
+  },
+  "Lix": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "material",
+    "group": "material",
+    "available_after": 60,
+    "tier": 2
+  },
+  "Xir": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "material",
+    "group": "material",
+    "available_after": 120,
+    "tier": 2
+  },
+  "Karis": {
+    "base_chance": 0.5,
+    "boss_only": true,
+    "category": "material",
+    "tier": 2
+  },
+  "honeying": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "pet",
+    "group": "pet"
+  },
+  "puppet": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "pet",
+    "group": "pet"
+  },
+  "_groups": {
+    "armor": {
+      "base_chance": 0.015
+    },
+    "material": {
+      "base_chance": 0.12
+    },
+    "pet": {
+      "base_chance": 0.025
+    }
+  },
+  "experience": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "experience"
+  },
+  "1512": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "mage",
+    "group": "armor"
+  },
+  "1513": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "mage",
+    "group": "armor"
+  },
+  "1514": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "mage",
+    "group": "armor"
+  },
+  "1515": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "mage",
+    "group": "armor"
+  },
+  "powerstaff": {
+    "base_chance": 1,
+    "boss_only": true,
+    "category": "weapon",
+    "class": "mage"
+  },
+  "spiritwand": {
+    "base_chance": 0.1,
+    "boss_only": true,
+    "category": "weapon",
+    "class": "mage",
+    "boss_weapon": true
+  }
+}

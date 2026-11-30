@@ -8,7 +8,11 @@
   const staffs={shortstaff:{name:"Kurzstab",get power(){return balance().player.weapon_power.shortstaff},level:1},longstaff:{name:"Langstab",get power(){return balance().player.weapon_power.longstaff},level:8},magicstaff:{name:"Magierstab",get power(){return balance().player.weapon_power.magicstaff},level:15},roumenstaff:{name:"Roumenstab",get power(){return balance().player.weapon_power.roumenstaff},level:20}};
   Object.assign(staffs,{
     zeststaff:{name:"Reizender Stab",tier:2,level:30,get power(){return balance().player.weapon_power.zeststaff}},
-    powerwand:{name:"Zepter der Macht des Zombiekönigs",tier:2,level:40,get power(){return balance().player.weapon_power.powerwand}}
+    powerwand:{name:"Zepter der Macht des Zombiekönigs",tier:2,level:40,get power(){return balance().player.weapon_power.powerwand}},
+    powerstaff:{name:"Stab der Macht",tier:2,level:40,get power(){return balance().player.weapon_power.powerstaff}},
+    spiritwand:{name:"Zepter des Geistes des Goblinkönigs",tier:2,level:50,get power(){return balance().player.weapon_power.spiritwand}},
+    spiritstaff:{name:"Stab des Geistes",tier:2,level:50,get power(){return balance().player.weapon_power.spiritstaff}},
+    fairywand:{name:"Feenzepter",tier:2,level:60,get power(){return balance().player.weapon_power.fairywand}}
   });
   const fresh=()=>({version:1,shadowCleared:false,weapon:0,staff:'shortstaff',staffs:['shortstaff'],staffUpgrades:{shortstaff:0,longstaff:0,magicstaff:0,roumenstaff:0},runs:0,armor:[],equippedArmor:0,armorItems:[],armorUpgrades:{},equippedArmorSlots:{},pets:[],pet:null,hunter:{weapon:0,upgrades:{longbow:0,shortbow:0,lightbow:0,battlebow:0,crossbow:0},bows:['shortbow'],bow:'shortbow',armor:[],equippedArmor:0,armorItems:[],armorUpgrades:{},equippedArmorSlots:{}},materials:Object.fromEntries(names.map(n=>[n,0])),materialsByTier:{}});
   const count=n=>Number.isFinite(n)?Math.max(0,Math.min(999999,Math.floor(n))):0;

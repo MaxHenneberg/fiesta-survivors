@@ -35,6 +35,13 @@ ACTORS = {
     "skelarcher": ("SkelArcher", "SkelArcher_Bip01_Run.kf", None),
     "skelknight": ("SkelKnight", "SkelKnight_Bip01_Run.kf", None),
     "kingslime": ("KingSlime", "KingSlime_Base_Run.kf", None),
+    "goblin": ("Goblin", "Goblin_run_Bip01_Run.kf", None),
+    "goblinmage": ("GoblinMage", "GoblinMage_Bip01_Run.kf", None),
+    "werebear": ("WereBear", "WereBear_Bip01_Run.kf", None),
+    "goblinking": ("GobleKing", "GobleKing_Bip01_Run.kf", None),
+    "prisoner": ("Prisoner", "Prisoner_Bip01_Run.kf", None),
+    "karatempler": ("KaraTempler", "KaraTempler_Bip01_Run.kf", None),
+    "torturer": ("Torturer", "Torturer_Bip01_Run.kf", None),
     "zombie": ("Zombie", "Zombie_Run_Bip01_Run.kf", None),
     "flyingstaff": ("FlyingStaff", "FlyingStaff_default_Run.kf", None),
     "ghost": ("Ghost", "Ghost_Run_Bip01_Run.kf", None),
@@ -50,10 +57,13 @@ SPELLS = {"bolt":"MagicMissile", "fire":"FireBolt", "ice":"IceBolt",
 
 def read(path):
     if not path.exists():
-        actual=CLIENT
+        candidates = [CLIENT]
         for component in path.relative_to(CLIENT).parts:
-            actual=next((p for p in actual.iterdir() if p.name.lower()==component.lower()),actual/component)
-        path=actual
+            candidates = [p for directory in candidates if directory.is_dir()
+                          for p in directory.iterdir() if p.name.lower() == component.lower()]
+            if not candidates:
+                raise FileNotFoundError(path)
+        path = candidates[0]
     sources.add(path.relative_to(CLIENT).as_posix())
     with path.open("rb") as stream:
         data = N.Data()
@@ -247,11 +257,19 @@ def skinned_frames(vertices, clips, skin, bones=None):
         weights = np.array([w.weight for w in offset.vertex_weights])[:, None]
         bindings.append((bones[bone.name] if bones is not None else bone, ids, weights,
                          vertices[ids], np.array(offset.get_transform().as_list())))
+    # Some original NIFs (notably Goblin) contain duplicated vertex weights.
+    # Normalize per vertex so doubled weights cannot stretch parts of the mesh.
+    weight_sum = np.zeros((len(vertices), 1))
+    for _, ids, weights, _, _ in bindings:
+        np.add.at(weight_sum, ids, weights)
+    needs_normalization = np.any(np.abs(weight_sum - 1) > 1e-4)
     frames = []
     for pose in clips:
         positions = np.zeros((len(vertices), 3))
         for bone, ids, weights, points, bind in bindings:
             positions[ids] += (points @ (bind @ pose[bone]))[:, :3] * weights
+        if needs_normalization:
+            np.divide(positions, weight_sum, out=positions, where=weight_sum > 0)
         frames.append(positions)
     return frames
 
@@ -290,12 +308,17 @@ def actors():
     for key, (folder, run, idle) in ACTORS.items():
         path = CLIENT / "reschar" / folder
         d = read(path / (folder+".nif"))
-        gs = [g for g in d.blocks if valid_geom(g) and source(g) and (key not in ("mage","skeleton","skelknight","skelwarrior","skelarcher") or not g.flags&1)]
+        gs = [g for g in d.blocks if valid_geom(g) and source(g) and (key not in ("mage","skeleton","skelknight","skelwarrior","skelarcher","goblin","goblinmage","goblinking") or not g.flags&1)]
         clips = []
         for fname, count in ((run, 10), (idle, 6)):
             if fname:
                 seq = read(path / fname).roots[0]
                 clips.extend(poses(d, seq, count))
+        # Enemy projectiles use the native attack KF rather than a running pose.
+        if key in ("goblinmage", "karatempler"):
+            seq = read(path / (folder + "_Bip01_Attack.kf")).roots[0]
+            spells["enemy_" + key] = dict(start=len(clips), count=12, duration=seq.stop_time-seq.start_time)
+            clips.extend(poses(d, seq, 12, loop=False))
         if key=="mage":
             seq=read(CLIENT/"resmenu/charselect/CharSelectAni/Mag-m_Bip01_Avatar_0_Pose.kf").roots[0]
             clips.extend(poses(d,seq,6))
@@ -329,7 +352,7 @@ def actors():
             hand=next(b for b in d.blocks if getattr(b,"name",None)==b"RightHand")
             head_bind=np.array(head.get_transform(d.roots[0]).as_list())
             for fname,texname in [("Face001.nif","mage-m-face000.dds"),("Hair000_Top_L.nif","elf-f-hair000.dds"),
-                                   ("Hair000_Front_L.nif","elf-f-hair000.dds"),("Hair000_Bottom_L.nif","elf-f-hair000.dds"),("ShortStaff.nif",None),("Longstaff.nif",None),("MagicStaff.nif",None),("Roumenstaff.nif",None),("ZestStaff.nif",None),("PowerWand.nif",None)]:
+                                   ("Hair000_Front_L.nif","elf-f-hair000.dds"),("Hair000_Bottom_L.nif","elf-f-hair000.dds"),("ShortStaff.nif",None),("Longstaff.nif",None),("MagicStaff.nif",None),("Roumenstaff.nif",None),("ZestStaff.nif",None),("PowerWand.nif",None),("PowerStaff.nif",None),("SpiritWand.nif",None),("SpiritStaff.nif",None),("FairyWand.nif",None)]:
                 item=read((path if texname else CLIENT/"resitem")/fname)
                 g=max((b for b in item.blocks if valid_geom(b)),key=lambda b:b.data.num_vertices)
                 v,n,uv,idx=raw_geometry(g)
@@ -555,13 +578,15 @@ def convert_part(group):
         import export_bay
         bay_scene, bay_nav = bay_arena()
         moon_scene, moon_nav = export_bay.export(sys.modules[__name__], 'moon')
+        goblin_scene, goblin_nav = export_bay.export(sys.modules[__name__], 'goblin')
+        scaffold_scene, scaffold_nav = export_bay.export(sys.modules[__name__], 'scaffold')
         data = dict(scene=scene, nav=nav, maps={
-            'moon': {'scene': moon_scene, 'nav': moon_nav}, 'bay': {'scene': bay_scene, 'nav': bay_nav}, 'specialization': shadow_arena()})
+            'goblin': {'scene': goblin_scene, 'nav': goblin_nav}, 'scaffold': {'scene': scaffold_scene, 'nav': scaffold_nav}, 'moon': {'scene': moon_scene, 'nav': moon_nav}, 'bay': {'scene': bay_scene, 'nav': bay_nav}, 'specialization': shadow_arena()})
     elif group == "game":
         data = game_art()
     else:
         raise ValueError(f"Unknown conversion group: {group}")
-    return dict(**data, textures=dict(textures), sources=sorted(sources))
+    return dict(**data, textures=dict(textures), sources=sorted({s.lower(): s for s in sorted(sources)}.values()))
 
 
 def game_art():
@@ -574,6 +599,7 @@ def game_art():
     from export_forge import forge_art
     from export_spells import spell_effects
     characters, spells = actors()
+    enemyAttacks = {key[6:]: spells.pop(key) for key in list(spells) if key.startswith("enemy_")}
     characters['hunter'],hunterAttack=hunter()
     print("Charakterauswahl",flush=True)
     room, backdrop, selectionSlots=selection()
@@ -600,7 +626,7 @@ def game_art():
     dropEffect=native_effect('GrdItemEffect_Loop01','resitem/GroundItem')
     worldmap=worldmap_art()
     menu=menu_art()
-    return dict(actors=characters, spells=spells,hunterAttack=hunterAttack, selectionClips=dict(selection_animations), selectionSlots=selectionSlots, spellEffects=effects, weaponEffects=weaponEffects,hunterWeaponEffects=hunterWeaponEffects,weaponTextures=weaponTextures,hunterWeaponTextures=hunterWeaponTextures, forge=forge, character=character, worldmap=worldmap, menu=menu,room=room,backdrop=backdrop,drops=drops,pets=pets,armorTextures=armorTextures,hunterArmorTextures=hunterArmorTextures,armorIcons=armorIcons,dropIcons=dropIcons,skillIcons=skillIcons,dropEffect=dropEffect)
+    return dict(actors=characters, spells=spells,enemyAttacks=enemyAttacks,hunterAttack=hunterAttack, selectionClips=dict(selection_animations), selectionSlots=selectionSlots, spellEffects=effects, weaponEffects=weaponEffects,hunterWeaponEffects=hunterWeaponEffects,weaponTextures=weaponTextures,hunterWeaponTextures=hunterWeaponTextures, forge=forge, character=character, worldmap=worldmap, menu=menu,room=room,backdrop=backdrop,drops=drops,pets=pets,armorTextures=armorTextures,hunterArmorTextures=hunterArmorTextures,armorIcons=armorIcons,dropIcons=dropIcons,skillIcons=skillIcons,dropEffect=dropEffect)
 
 
 def convert(manifest=None):

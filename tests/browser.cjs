@@ -1,7 +1,7 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
 const {spawn}=require("node:child_process"),{chromium}=require(process.env.PLAYWRIGHT_MODULE||"playwright");
 const app=path.resolve(__dirname,".."),client=process.env.FIESTA_CLIENT_DIR||"C:/Program Files (x86)/Glyph/Games/FiestaOnline/DE",port=Number(process.env.TEST_FIESTA_PORT||43775);
-const media=["ressound/Field_BRIGHT02.mp3","ressound/PK_Horror01.mp3",...["SFX_Click.wav","SFX_LearnSkill.wav","KDSUCCESS.wav","KDFAIL.wav"].map(n=>"ressound/Interface/"+n)];
+const media=["ressound/Field_BRIGHT02.mp3","ressound/PK_Horror01.mp3","ressound/Field_DARK04.mp3",...["SFX_Click.wav","SFX_LearnSkill.wav","KDSUCCESS.wav","KDFAIL.wav"].map(n=>"ressound/Interface/"+n)];
 (async()=>{
   const scratch=path.join(app,".build-tools");
   fs.mkdirSync(scratch,{recursive:true});
@@ -20,13 +20,14 @@ const media=["ressound/Field_BRIGHT02.mp3","ressound/PK_Horror01.mp3",...["SFX_C
     browser=await chromium.launch({channel:"chrome",headless:true,args:["--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
     const page=await browser.newPage({viewport:{width:1100,height:720}}),errors=[],external=[],gameRequests=[];
     await page.addInitScript(()=>{if(!localStorage.getItem('test.seeded')){localStorage.setItem('test.seeded','1');localStorage.setItem('fiesta-survivors.gear.v1',JSON.stringify({staff:'longstaff',staffs:['shortstaff','longstaff'],weapon:4,runs:9,materials:{Elrue:30},pets:['honeying'],pet:'honeying'}));localStorage.setItem('fiesta-survivors.best','250');localStorage.setItem('fiesta-survivors.muted','1');}});
+    await page.addInitScript(()=>{window.__testAudio=[];const NativeAudio=window.Audio;window.Audio=new Proxy(NativeAudio,{construct(target,args){const audio=Reflect.construct(target,args);window.__testAudio.push(audio);return audio;}});});
     await page.addInitScript(()=>Object.defineProperty(window,'mountCharacter',{configurable:true,set(fn){Object.defineProperty(window,'mountCharacter',{configurable:true,writable:true,value:(profile,...args)=>{window.__testProfile=profile;return fn(profile,...args)}})}}));
     await page.addInitScript(()=>Object.defineProperty(window,'FiestaGame',{configurable:true,set(value){
       const Base=value.Run;value.Run=class extends Base{constructor(...args){super(...args);window.__testRun=this;}};
       Object.defineProperty(window,'FiestaGame',{value,writable:true,configurable:true});
     }}));
     await page.addInitScript(()=>Object.defineProperty(window,'FiestaStart',{configurable:true,set(fn){
-      Object.defineProperty(window,'FiestaStart',{value:(assets,...rest)=>{window.__testAssets=assets;return fn(assets,...rest);},writable:true,configurable:true});
+      Object.defineProperty(window,'FiestaStart',{value:(assets,...rest)=>{window.__testAssets=assets;window.__testMedia=rest[0];return fn(assets,...rest);},writable:true,configurable:true});
     }}));
     page.on("pageerror",e=>errors.push(e.message));page.on("console",m=>{if(m.type()==="error")console.error(m.text());});
     page.context().on("request",r=>{
@@ -354,11 +355,22 @@ const media=["ressound/Field_BRIGHT02.mp3","ressound/PK_Horror01.mp3",...["SFX_C
     assert(moon.unlocked&&moon.initial.length&&moon.initial.every(type=>type==='zombie'));
     assert.equal(moon.boss,'zombieking');assert(moon.staffs.includes('zeststaff')&&moon.staffs.includes('powerwand'));
     await page.getByRole('button',{name:'Zur Charakterauswahl'}).click();
+    await page.evaluate(()=>{window.__testRun.random=Math.random;});
+    for(const [area,display,initial,boss,standard,rare] of [['goblin','GOBLINLAGER','goblin','goblinking','powerstaff','spiritwand'],['scaffold','SCHAFOTTPLATZ','prisoner','torturerking','spiritstaff','fairywand']]){
+      await page.click('#selectMage');await page.click('#start');await page.click('#'+area+'Select');await page.click('#worldmapGo');
+      assert.equal(await page.locator('.mini span').innerText(),display);
+      if(area==='goblin')assert(await page.evaluate(()=>!!window.__testMedia.goblinMusic&&window.__testAudio.some(a=>a.src===window.__testMedia.goblinMusic)));
+      const result=await page.evaluate(area=>{const r=window.__testRun,initial=r.enemies.map(e=>e.type);r.time=FiestaBalance.maps[area].mob.wave_scaling.reduce((sum,w)=>sum+w.duration,0);r.tick(.02);const boss=r.boss.type;r.random=()=>0;r.hurt(r.boss,r.boss.hp);return {initial,boss,staffs:window.__testProfile.staffs};},area);
+      assert(result.initial.length&&result.initial.every(type=>type===initial));assert.equal(result.boss,boss);assert(result.staffs.includes(standard)&&result.staffs.includes(rare));
+      await page.getByRole('button',{name:'Zur Charakterauswahl'}).click();
+      await page.evaluate(()=>{window.__testRun.random=Math.random;});
+    }
     await page.locator("#selectHunter").click();assert.equal(await page.locator("#className").innerText(),"Jäger");await page.locator("#start").click();await page.locator('[data-area="bay"]').click();await page.locator('#worldmapGo').click();await page.evaluate(()=>{const r=window.__testRun;r.need=100;r.xp=15;r.level=5;});await page.waitForTimeout(350);await page.screenshot({path:path.join(dir,'hud-progress-hunter.png')});
     await page.keyboard.press("Space");await page.waitForFunction(()=>document.querySelector("#dash").disabled);
     await page.locator("#pause").click();assert.equal(await page.locator("#dialogTitle").innerText(),"Pause");
     await require("./hunter-effects-browser.cjs")(page);
     await require("./spell-browser.cjs")(page,dir);
+    await require("./enemy-effects-browser.cjs")(page,dir);
     await require("./forge-browser.cjs")(page,dir);
     await page.click('#devTools summary');await page.click('#resetProgress');await page.click('#confirmProgressReset');
     await page.locator('#selectMage:visible').waitFor();
@@ -374,7 +386,7 @@ const media=["ressound/Field_BRIGHT02.mp3","ressound/PK_Horror01.mp3",...["SFX_C
       await page.locator('#gearVariantOptions').getByRole('button',{name:variant,exact:true}).click();
       assert(await page.locator('#characterEquipment').getByRole('button',{name:'Angelegt: '+variant}).isVisible());
       await page.getByRole('button',{name:'Tier 2 Gear'}).click();
-      assert.equal(await page.locator('#characterInventory button').count(),cls==='Mage'?6:0);
+      assert.equal(await page.locator('#characterInventory button').count(),cls==='Mage'?18:0);
       if(cls==='Mage'){
         await page.locator('#characterInventory').getByRole('button',{name:'Reizender Stab',exact:true}).click();
         assert(await page.locator('#characterEquipment').getByRole('button',{name:'Reizender Stab +0'}).isVisible());

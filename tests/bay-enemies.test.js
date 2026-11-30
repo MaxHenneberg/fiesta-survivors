@@ -12,3 +12,9 @@ test('Roumen starts with slimes and ends with the slime king',()=>{
   const run=make('roumen');run.start();assert(run.enemies.every(e=>e.type==='slime'));
   run.time=300;run.tick(.001);assert.equal(run.boss.type,'kingslime');
 });
+
+test('initial spawns fall back to reachable cells when random sampling misses',()=>{
+  const run=make('bay');run.random=()=>0;run.start();
+  assert.equal(run.enemies.length,5);assert(run.enemies.every(e=>e.type==='maracrew'));
+  assert(run.enemies.every(e=>run.nav.fits(e.x,e.y,.05)));
+});

@@ -8,6 +8,8 @@ import export_fiesta as game
 N = game.N
 FPS = 18
 FILES = {
+    "enemy_goblinmage": (None, "GoblinMage_Attack1Sho", None),
+    "enemy_karatempler": (None, "KaraTempler_Attack1Sho", None),
     "hunter_arrow": (None, "Arrow", None),
     "hunter_aimed": ("AimingShotSw1_CS", "AimingShotSho1", "AimingShotLEA1"),
     "hunter_power": ("PowerShotSw1_CS", "PowerShotSho1", "PowerShotLEA1"),
@@ -147,7 +149,7 @@ def native_effect(name, directory="reseffect", scoped=False):
                         points.extend([*(pos+vel*age),size,*rgba,age])
                 frames.append(game.pack(points,"<f4"))
             if any(frames):
-                particles.append(dict(t=tex,blend=blend(node),frames=frames))
+                particles.append(dict(t=tex,blend=blend(node),worldSpace=bool(node.world_space),frames=frames))
             continue
         if not game.valid_geom(node):
             continue
@@ -184,5 +186,5 @@ def native_effect(name, directory="reseffect", scoped=False):
 
 
 def spell_effects():
-    return {kind:{stage:native_effect(name, scoped=kind.startswith("hunter_")) for stage,name in zip(("cast","flight","impact"),names) if name}
+    return {kind:{stage:native_effect(name, scoped=kind.startswith(("hunter_", "enemy_"))) for stage,name in zip(("cast","flight","impact"),names) if name}
             for kind,names in FILES.items()}

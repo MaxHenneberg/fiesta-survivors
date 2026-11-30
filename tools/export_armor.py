@@ -7,14 +7,16 @@ ITEMS = [["1007","hunter","hardleatherarmor.dds",23],["1507","mage","magicshirt.
 
 ITEMS.extend([("1508","mage","delightboots.dds",61), ("1509","mage",None,60),
               ("1510","mage","delightpants.dds",62), ("1511","mage","delightshirt.dds",63)])
+ITEMS.extend([(str(i),"mage",tex,i-1476) for i,tex in [(1512,"silkboots.dds"),(1513,None),(1514,"silkpants.dds"),(1515,"silkshirt.dds"),(1516,"mentalboots.dds"),(1517,None),(1518,"mentalpants.dds"),(1519,"mentalshirt.dds")]])
 
 def armor_art():
     icons = {}
-    atlas_path = game.CLIENT / "resmenu/Icon/ItemEqu000.dds"
-    game.sources.add(atlas_path.relative_to(game.CLIENT).as_posix())
-    with Image.open(atlas_path) as source:
-        atlas = source.convert("RGBA")
-        for item_id, class_id, texture, index in ITEMS:
+    for atlas_name, selected in [('ItemEqu000', [x for x in ITEMS if int(x[0]) < 1512 or int(x[0]) > 1519]), ('ItemEqu001', [x for x in ITEMS if 1512 <= int(x[0]) <= 1519])]:
+      atlas_path = game.CLIENT / 'resmenu/Icon' / (atlas_name+'.dds')
+      game.sources.add(atlas_path.relative_to(game.CLIENT).as_posix())
+      with Image.open(atlas_path) as source:
+        atlas = source.convert('RGBA')
+        for item_id, class_id, texture, index in selected:
             if texture:
                 folder = "Archer-m" if class_id == "hunter" else "Mage-m"
                 directory = game.CLIENT / "reschar" / folder
@@ -34,6 +36,8 @@ def drop_icons():
         'magicstaff': ('ItemEqu000',46),
         'zeststaff': ('ItemEqu002',24),
         'powerwand': ('ItemEqu002',29),
+        'powerstaff': ('ItemEqu002',25), 'spiritstaff': ('ItemEqu002',26),
+        'spiritwand': ('ItemEqu002',30), 'fairywand': ('ItemEqu002',31),
         'roumenstaff': ('ItemEqu000',47),
         'shortbow': ('ItemEqu000', 40),
         'longbow': ('ItemEqu000', 41),

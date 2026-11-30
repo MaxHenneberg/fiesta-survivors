@@ -37,8 +37,8 @@ const {character,armorIcons,dropIcons}=window.FIESTA_ASSETS;
       await page.keyboard.press('ArrowRight');assert.equal(await second.getAttribute('aria-pressed'),'true');
       await second.hover();assert.equal(await page.locator('#characterTooltip').innerText(),'Tier 2 Gear');
       const moon=await names();
-      assert.deepEqual(moon.map(([n])=>n),['Entzückender Hut','Entzückendes Hemd','Entzückende Hose','Entzückende Schuhe','Reizender Stab','Zepter der Macht des Zombiekönigs']);
-      assert.equal(await inv.locator('[aria-disabled=true]').count(),6);
+      assert.deepEqual(moon.map(([n])=>n),['Entzückender Hut','Entzückendes Hemd','Entzückende Hose','Entzückende Schuhe','Reizender Stab','Zepter der Macht des Zombiekönigs','Seidener Hut','Seidenes Hemd','Seidene Hose','Seidene Schuhe','Stab der Macht','Zepter des Geistes des Goblinkönigs','Seelenkappe','Seelenumhang','Seelenhose','Seelenschuhe','Stab des Geistes','Feenzepter']);
+      assert.equal(await inv.locator('[aria-disabled=true]').count(),18);
       await page.click('#characterClose');
 
       // A single item found before Unlock-All activates its original family slot.
@@ -53,7 +53,7 @@ const {character,armorIcons,dropIcons}=window.FIESTA_ASSETS;
       assert.equal(await pants.getAttribute('aria-pressed'),'true');
       assert.equal(await pants.getAttribute('aria-disabled'),null);
       assert.equal(await equipped.getByRole('button',{name:'Angelegt: Magische Hose der Mondfinsternis'}).count(),1);
-      await second.click();assert.equal(await inv.locator('[aria-disabled=true]').count(),5);
+      await second.click();assert.equal(await inv.locator('[aria-disabled=true]').count(),17);
       await button(inv,'Reizender Stab').click();
       assert.equal(await equipped.getByRole('button',{name:'Reizender Stab +0'}).count(),1);
       await page.click('#characterClose');

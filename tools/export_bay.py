@@ -146,6 +146,12 @@ def water_material(api, shape):
 def export(api, area='bay'):
     if area == 'bay':
         name, filename, rect, origin, spawn = 'RouCos03', 'BigCoast.HTD', MINIMAP_RECT, ORIGIN, SPAWN
+    elif area in ('goblin', 'scaffold'):
+        name, rect, xy = {
+            'goblin': ('EldGbl01', (170, 12, 242, 94), (205, 193)),
+            'scaffold': ('EldPri02', (83, 69, 175, 136), (129, 153)),
+        }[area]
+        filename, origin, spawn = name+'.HTD', np.array([xy[0]*UNIT,xy[1]*UNIT,0.]), (0,0)
     else:
         # EldCem01 uses two minimap pixels per terrain quad. The reference
         # rectangle spans approximately (209,158) to (379,292) on the 512px map.
@@ -157,7 +163,7 @@ def export(api, area='bay'):
     extent = 512 if area == 'bay' else 256
     heights = np.frombuffer(heightfile.read_bytes(),dtype='<f4',offset=4,count=(extent+1)**2).reshape(extent+1,extent+1)
     if area != 'bay':
-        origin[2] = heights[144,147]
+        origin[2] = heights[int(origin[1]/UNIT),int(origin[0]/UNIT)]
     # Context beyond the playable crop remains visible from each bridge mouth.
     left,top,right,bottom = rect
     view = (left-12, extent-bottom-12, right+12, extent-top+12)
@@ -183,6 +189,9 @@ def export(api, area='bay'):
         for g in data.blocks:
             if not api.valid_geom(g) or not api.source(g) or g.flags&1:
                 continue
+            # Lightball sprites are particles; displaying their static mesh makes purple disks.
+            if area == 'scaffold' and api.source(g).file_name.decode('latin1').split('\\')[-1].lower() == 'lightball2.tga':
+                continue
             v,n,uv,idx = api.raw_geometry(g)
             local = np.array(g.get_transform(data.roots[0]).as_list())
             for place in places:
@@ -191,7 +200,16 @@ def export(api, area='bay'):
                 if path.stem.lower() in ('vally_bridge2','woodbridge') and g.name in (b'Bridge_ground',b'shadowGround'):
                     decks.extend(world[idx,:2])
                 pos = (world-origin)/UNIT
-                part = api.mesh(pos,n@matrix[:3,:3],uv,idx,api.texture(api.source(g)))
+                src = api.source(g)
+                if src.pixel_data:
+                    material = api.texture(src)
+                else:
+                    filename = src.file_name.decode('latin1').replace('\\','/').split('/')[-1]
+                    matches = [p for p in path.parent.iterdir() if p.name.lower() == filename.lower()]
+                    if not matches:
+                        raise FileNotFoundError(f'{filename} referenced by {path}')
+                    material = api.local_dds(matches[0], path.parent.name.lower())
+                part = api.mesh(pos,n@matrix[:3,:3],uv,idx,material)
                 part['bounds'] = [*pos[:,:2].min(0),*pos[:,:2].max(0)]
                 scene.append(part)
     nav = navigation(api,field,decks,heights,view,rect,origin,spawn)
