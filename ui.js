@@ -157,7 +157,10 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
     $("xpBar").style.setProperty('--experience',segment+'%');$("xpBar").setAttribute('aria-valuenow',String(Math.round(xp)));$("xpBar").setAttribute('aria-valuemin','0');$("xpBar").setAttribute('aria-valuemax','100');
     $("xpBar").setAttribute('aria-valuetext',run.level>=20?'Maximalstufe':`${run.xp} von ${run.need} Erfahrung`);
     [...$("hudExpOrbs").children].forEach((orb,i)=>orb.hidden=i>=completed);
-    $("time").textContent=clock(run.time);$("wave").textContent=run.bossSent?"ENDKAMPF":"WELLE "+run.wave;$("kills").textContent=run.kills;
+    const wave=run.waveProgress();
+    $("time").textContent=clock(Math.ceil(wave.secondsLeft));
+    $("wave").textContent=wave.index+"/"+wave.total;
+    $("kills").textContent=run.kills;
     $("dashLabel").textContent=p.dash>0?p.dash.toFixed(1).replace(".",",")+" s":"Spurt";$("dash").disabled=p.dash>0;
     $("bossBar").hidden=!run.boss||run.boss.hp<=0;if(run.boss){$("bossBar").querySelector('span').textContent=run.boss.type==='mirror'?'Dunkles Spiegelbild':run.boss.type==='mara'?'Mara':'Schleimkönig';$("bossHP").style.width=clamp(run.boss.hp/run.boss.maxHP*100,0,100)+"%";}
     map.drawImage(mapBase,0,0,126,126);const x=(p.x-nav.x)/nav.step/nav.w*126,y=126-(p.y-nav.y)/nav.step/nav.h*126;

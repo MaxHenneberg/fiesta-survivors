@@ -22,6 +22,7 @@ def menu_art():
                     atlases[key] = image.convert('RGBA')
             result[name] = raster(node, data.roots[0], atlases[key])
         return result
+    timer = sprites('QuestTime.nif', ['Panel01'])
     icons = sprites('Menu.nif', ['InventoryNor', 'QuestNor'])
     dialog = sprites('RevivalMenu.nif', ['Theme', 'Panel01', 'Frame', 'Btn01Nor', 'Btn01Over'])
     gauge = sprites('MainGauge.nif', ['Panel01', 'Panel02', 'Panel04', 'Frame',
@@ -38,6 +39,7 @@ def menu_art():
     return {'inventory': png(icons['InventoryNor'][1]), 'quest': png(icons['QuestNor'][1]),
             'panel': png(panel), 'button': png(dialog['Btn01Nor'][1]),
             'buttonHover': png(dialog['Btn01Over'][1]),
+            'questTimer': png(timer['Panel01'][1]),
             'hudPortraitFrame': png(gauge['Panel01'][1]),
             'hudHealthPanel': png(gauge['Panel04'][1]),
             'hudHealthBack': png(gauge['Panel02'][1]),

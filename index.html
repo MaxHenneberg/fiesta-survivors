@@ -61,7 +61,9 @@
       <div class="stats-label hud-name"><span>MAGIER</span></div><strong id="hpText"></strong>
       <span id="level"></span><span id="xpText"></span>
     </div>
-    <div class="clock-box"><div id="time">0:00</div><small id="wave">WELLE 1</small></div>
+    <div class="quest-timer" role="group" aria-label="Kingdom-Quest-Wellentimer">
+      <span class="quest-wave">Welle <b id="wave"></b></span><strong id="time" role="timer" aria-label="Verbleibende Wellenzeit"></strong>
+    </div>
     <div class="kill-count"><span aria-hidden="true">⚔</span> <b id="kills">0</b><small> BESIEGT</small></div>
     <div class="boss-bar" hidden id="bossBar"><span>Schleimkönig</span><div class="track hp"><i id="bossHP"></i></div></div>
   </section>

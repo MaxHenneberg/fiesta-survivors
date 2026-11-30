@@ -63,6 +63,28 @@ const media=["ressound/Field_BRIGHT02.mp3",...["SFX_Click.wav","SFX_LearnSkill.w
     assert.equal(await page.locator('#selectHunter').getAttribute('aria-pressed'),'true');
     await page.locator("#selectMage").click();assert.equal(await page.locator('#className').innerText(),'Magier');await page.locator("#start").click();await page.locator('[data-area="roumen"]').click();await page.locator('#worldmapGo').click();
     await page.locator("#hpText:visible").waitFor();await page.waitForTimeout(500);
+    assert.match(await page.locator('.quest-timer').evaluate(e=>getComputedStyle(e).backgroundImage),/^url\("data:image\/png/);
+    const durations=await page.evaluate(()=>FiestaBalance.maps.roumen.mob.wave_scaling.map(w=>w.duration));
+    const total=durations.reduce((a,b)=>a+b,0);
+    for(const [time,index,seconds] of [[0,1,durations[0]],[durations[0]-.1,1,1],[durations[0],2,durations[1]],[total+1,durations.length,0]]){
+      await page.evaluate(t=>{window.__testRun.phase='paused';window.__testRun.time=t;},time);
+      const label=Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+      await page.waitForFunction(([label,wave])=>document.querySelector('#time').textContent===label&&document.querySelector('#wave').textContent===wave,[label,index+'/'+durations.length]);
+    }
+    const mob=await page.evaluate(()=>structuredClone(FiestaBalance.maps.roumen.mob));
+    const route='**/balancing/roumen/mob.json';
+    mob.wave_scaling=[3,9,15].map(duration=>({...mob.wave_scaling[0],duration}));
+    mob.spawn.boss_time=1;
+    await page.route(route,r=>r.fulfill({json:mob}));
+    await page.evaluate(async()=>{await FiestaBalanceReload();window.__testRun.time=4;});
+    await page.waitForFunction(()=>document.querySelector('#time').textContent==='0:08'&&document.querySelector('#wave').textContent==='2/3');
+    for(const invalid of [[],[{duration:0}]]){
+      mob.wave_scaling=invalid;
+      await assert.rejects(page.evaluate(()=>FiestaBalanceReload()),/Wellendauer/);
+      assert.equal(await page.evaluate(()=>FiestaBalance.maps.roumen.mob.wave_scaling.length),3);
+    }
+    await page.unroute(route);
+    await page.evaluate(async()=>{await FiestaBalanceReload();window.__testRun.time=0;});
     // The deployed HUD must use the original MainGauge artwork and render the actual character.
     assert.match(await page.locator('.hud-face-frame').evaluate(e=>getComputedStyle(e).backgroundImage),/^url\("data:image\/png/);
     assert.match(await page.locator('#hpBar').evaluate(e=>getComputedStyle(e).backgroundImage),/^url\("data:image\/png/);
