@@ -23,7 +23,7 @@ Der Wellentimer rechts im HUD verwendet die vom Menü-Exporter aus `QuestTime.ni
 
 Das Damage Meter unter dem Wellentimer erfasst Treffer einschließlich Flächen- und Zeitschaden je Fähigkeit. Schaden pro Sekunde verwendet die aktive Run-Zeit seit Start oder Rücksetzung; der Reset leert nur die Anzeige.
 
-Die Simulation würfelt kritische Treffer beim Einschlag pro Gegner aus. Die Basis und der Schadensfaktor stehen in `balancing/player.json`, der Waffenbonus richtet sich nach der Gegenstandsstufe im Schmiedekatalog. Der Renderer projiziert die Schadenszahlen über das getroffene Monster und zeichnet die beim Clientimport aus `reseffect/Number.nif` extrahierten Originalziffern.
+Fertigkeitsschaden verwendet den vollständigen Schaden der angelegten Waffe einschließlich Verstärkung und den je Fähigkeit konfigurierten Waffenfaktor; Details stehen in `balancing/README.md`. Die Simulation würfelt kritische Treffer beim Einschlag pro Gegner aus. Die Basis und der Schadensfaktor stehen in `balancing/player.json`, der Waffenbonus richtet sich nach der Gegenstandsstufe im Schmiedekatalog. Der Renderer projiziert die Schadenszahlen über das getroffene Monster und zeichnet die beim Clientimport aus `reseffect/Number.nif` extrahierten Originalziffern.
 
 Die Bucht der Gier wird in [tools/export_bay.py](tools/export_bay.py) aus `RouCos03` importiert. Der Referenzausschnitt beginnt auf der 512 × 512 Pixel großen Minikarte bei (120, 164) und misst 108 × 95 Pixel. Gelände und Laufhöhe verwenden dieselben HTD-Dreiecke. Materialschichten, Uferwasser und platzierte Objekte stammen aus INI, BMP, NIF und SHMD. Die begehbare Insel ergibt sich aus der SHBD-Kollision und den gesperrten Brückendecks.
 
