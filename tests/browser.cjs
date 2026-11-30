@@ -2,6 +2,66 @@ const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("n
 const {spawn}=require("node:child_process"),{chromium}=require(process.env.PLAYWRIGHT_MODULE||"playwright");
 const app=path.resolve(__dirname,".."),client=process.env.FIESTA_CLIENT_DIR||"C:/Program Files (x86)/Glyph/Games/FiestaOnline/DE",port=Number(process.env.TEST_FIESTA_PORT||43775);
 const media=["ressound/Field_BRIGHT02.mp3","ressound/PK_Horror01.mp3","ressound/Field_DARK04.mp3",...["SFX_Click.wav","SFX_LearnSkill.wav","KDSUCCESS.wav","KDFAIL.wav"].map(n=>"ressound/Interface/"+n)];
+async function verifyBossCasts(page,dir,type,cls,layout=false){
+  const timer=page.locator('#bossTimer');
+  await timer.waitFor({state:'visible'});
+  await page.evaluate(()=>{
+    const r=window.__testRun;
+    r.enemies=[r.boss];r.shots=[];r.enemyShots=[];r.player.inv=99;
+    r.attackClock=999;r.spellClocks={fire:999,ice:999,lightning:999};
+    r.tick=()=>{};
+    const renderer=FiestaRenderer.prototype;
+    const frame=renderer.bossAttackFrame;
+    window.__testBossFrames=[];
+    renderer.bossAttackFrame=function(actor,time){
+      const pose=frame.call(this,actor,time);
+      if(pose)window.__testBossFrames.push({id:actor.cast.skill.id,frame:pose[0]});
+      return pose;
+    };
+    window.__restoreBossFrame=()=>{renderer.bossAttackFrame=frame;};
+  });
+  async function stepTo(getTime){
+    await page.evaluate(getTime=>{
+      const r=window.__testRun,cast=r.boss.cast;
+      const times={next:r.boss.nextCast+.001,middle:cast?.start+(cast?.impact-cast?.start)*.75,
+        impact:cast?.impact+.01,end:cast?.end+.01};
+      const next=times[getTime];
+      Object.getPrototypeOf(r).tick.call(r,Math.max(0,next-r.time));
+    },getTime);
+  }
+  try{
+    for(let n=0;n<2;n++){
+      await stepTo('next');
+      await page.waitForFunction(()=>document.querySelector('#bossTimer').dataset.phase==='warning'&&window.__testBossFrames.length);
+      const ability=await timer.getAttribute('data-ability');
+      assert.match(await page.locator('#bossAbilityTime').textContent(),/^\d,\d s$/);
+      assert((await page.locator('#bossAbilityHint').textContent()).length>4);
+      assert((await page.locator('#bossAbilityAnnouncement').textContent()).includes(await page.locator('#bossAbilityName').textContent()));
+      await stepTo('middle');
+      await page.waitForFunction(id=>new Set(window.__testBossFrames.filter(p=>p.id===id).map(p=>p.frame)).size>=2,ability);
+      if(layout&&n===0){
+        const original=page.viewportSize();
+        for(const viewport of [{width:1440,height:900},{width:1100,height:720}]){
+          await page.setViewportSize(viewport);
+          const target=await page.locator('#bossBar').boundingBox(),box=await timer.boundingBox(),toast=await page.locator('#toast').boundingBox();
+          assert(box.x>=0&&box.x+box.width<=viewport.width&&box.y>=target.y+target.height&&box.y+box.height<=toast.y,
+            'boss frame, cast timer and announcement need their own vertical space');
+          await page.screenshot({path:path.join(dir,'boss-cast-'+type+'-'+viewport.width+'.png')});
+        }
+        await page.setViewportSize(original);
+      }
+      await stepTo('impact');
+      await page.waitForFunction(()=>document.querySelector('#bossAbilityTime').textContent==='Jetzt');
+      await stepTo('end');
+      await page.waitForFunction(()=>document.querySelector('#bossTimer').dataset.phase==='next');
+      await page.evaluate(()=>{window.__testBossFrames=[];});
+    }
+    console.log('Original boss clips and synchronized HUD checked for '+type+'/'+cls);
+  }finally{
+    await page.evaluate(()=>{delete window.__testRun.tick;window.__restoreBossFrame();});
+  }
+}
+
 (async()=>{
   const scratch=path.join(app,".build-tools");
   fs.mkdirSync(scratch,{recursive:true});
@@ -290,6 +350,7 @@ const media=["ressound/Field_BRIGHT02.mp3","ressound/PK_Horror01.mp3","ressound/
       }else{
         assert(await page.locator('#bossSprite').evaluate((e,k)=>e.src===window.__testAssets.menu[k]&&e.naturalWidth===38,type==='mara'?'mobPortraitMara':'mobPortraitKingSlime'));
       }
+      await verifyBossCasts(page,dir,type,cls,type==='kingslime'&&cls==='mage');
       await page.evaluate(()=>{const r=window.__testRun;r.hurt(r.boss,r.boss.maxHP/2);});
       await page.waitForFunction(max=>document.querySelector('#bossProgress').getAttribute('aria-valuenow')===String(Math.ceil(max/2)),result.maxHP);
       assert.equal(await page.locator('#bossProgress #bossHealthText').textContent(),result.maxHP/2+' / '+result.maxHP);
@@ -349,19 +410,24 @@ const media=["ressound/Field_BRIGHT02.mp3","ressound/PK_Horror01.mp3","ressound/
       const unlocked=window.__testProfile.shadowCleared;
       const initial=r.enemies.map(e=>e.type);
       r.time=FiestaBalance.maps.moon.mob.wave_scaling.reduce((sum,w)=>sum+w.duration,0);r.tick(.02);
-      const boss=r.boss.type;r.random=()=>0;r.hurt(r.boss,r.boss.hp);
-      return {unlocked,initial,boss,staffs:window.__testProfile.staffs};
+      return {unlocked,initial,boss:r.boss.type};
     });
     assert(moon.unlocked&&moon.initial.length&&moon.initial.every(type=>type==='zombie'));
-    assert.equal(moon.boss,'zombieking');assert(moon.staffs.includes('zeststaff')&&moon.staffs.includes('powerwand'));
+    assert.equal(moon.boss,'zombieking');
+    await verifyBossCasts(page,dir,'zombieking','mage');
+    const moonStaffs=await page.evaluate(()=>{const r=window.__testRun;r.random=()=>0;r.hurt(r.boss,r.boss.hp);return window.__testProfile.staffs;});
+    assert(moonStaffs.includes('zeststaff')&&moonStaffs.includes('powerwand'));
     await page.getByRole('button',{name:'Zur Charakterauswahl'}).click();
     await page.evaluate(()=>{window.__testRun.random=Math.random;});
     for(const [area,display,initial,boss,standard,rare] of [['goblin','GOBLINLAGER','goblin','goblinking','powerstaff','spiritwand'],['scaffold','SCHAFOTTPLATZ','prisoner','torturerking','spiritstaff','fairywand']]){
       await page.click('#selectMage');await page.click('#start');await page.click('#'+area+'Select');await page.click('#worldmapGo');
       assert.equal(await page.locator('.mini span').innerText(),display);
       if(area==='goblin')assert(await page.evaluate(()=>!!window.__testMedia.goblinMusic&&window.__testAudio.some(a=>a.src===window.__testMedia.goblinMusic)));
-      const result=await page.evaluate(area=>{const r=window.__testRun,initial=r.enemies.map(e=>e.type);r.time=FiestaBalance.maps[area].mob.wave_scaling.reduce((sum,w)=>sum+w.duration,0);r.tick(.02);const boss=r.boss.type;r.random=()=>0;r.hurt(r.boss,r.boss.hp);return {initial,boss,staffs:window.__testProfile.staffs};},area);
-      assert(result.initial.length&&result.initial.every(type=>type===initial));assert.equal(result.boss,boss);assert(result.staffs.includes(standard)&&result.staffs.includes(rare));
+      const result=await page.evaluate(area=>{const r=window.__testRun,initial=r.enemies.map(e=>e.type);r.time=FiestaBalance.maps[area].mob.wave_scaling.reduce((sum,w)=>sum+w.duration,0);r.tick(.02);return {initial,boss:r.boss.type};},area);
+      assert(result.initial.length&&result.initial.every(type=>type===initial));assert.equal(result.boss,boss);
+      await verifyBossCasts(page,dir,boss,'mage');
+      const staffs=await page.evaluate(()=>{const r=window.__testRun;r.random=()=>0;r.hurt(r.boss,r.boss.hp);return window.__testProfile.staffs;});
+      assert(staffs.includes(standard)&&staffs.includes(rare));
       await page.getByRole('button',{name:'Zur Charakterauswahl'}).click();
       await page.evaluate(()=>{window.__testRun.random=Math.random;});
     }

@@ -325,11 +325,6 @@
     },
     "legacy_armor_defense_per_level": 2,
     "boss_abilities": {
-      "slime_charge_duration": 0.7,
-      "slime_charge_interval": 4.8,
-      "slime_charge_speed_modifier": 2.4,
-      "mirror_range": 8,
-      "mirror_attack_interval": 2.4,
       "slow_speed_modifier": 0.48,
       "projectile_speed": 19
     },
@@ -360,9 +355,7 @@
     "projectile_collision_radius": 0.24,
     "enemy_hit_radius": 0.7,
     "slime_hit_radius": 1.6,
-    "dodge_invulnerability": 0.4,
-    "slime_initial_charge_delay": 4.2,
-    "mirror_initial_attack_delay": 1.5
+    "dodge_invulnerability": 0.4
   },
   "maps": {
     "roumen": {
@@ -445,7 +438,6 @@
           "interval_start": 1.25,
           "interval_per_second": 0.0018,
           "interval_min": 0.7,
-          "boss_interval_modifier": 1.75,
           "max_enemies": 65,
           "pool": [
             {
@@ -671,7 +663,6 @@
           "interval_start": 1.25,
           "interval_per_second": 0.0018,
           "interval_min": 0.7,
-          "boss_interval_modifier": 1.75,
           "max_enemies": 65,
           "pool": [
             {
@@ -898,7 +889,6 @@
           "interval_start": 1.25,
           "interval_per_second": 0.0018,
           "interval_min": 0.7,
-          "boss_interval_modifier": 1.75,
           "max_enemies": 65,
           "pool": [
             {

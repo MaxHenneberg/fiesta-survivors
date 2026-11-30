@@ -282,7 +282,7 @@
           elapsed*=skill.duration/cast.duration;
           for(const candidate of skill.phases){
             if(elapsed<candidate.duration){phase=candidate;break;}
-            elapsed-=candidate.duration;
+            if(candidate!==clip.phases.at(-1))elapsed-=candidate.duration;
           }
         }
         const clip=skill?phase:key==='hunter'?(cross?this.assets.hunterAttack?.crossbow:this.assets.hunterAttack):this.assets.spells[cast.kind];
@@ -428,7 +428,7 @@
         for(const mesh of this.dropMeshes.experience||[])this.drawMesh(mesh,g.x,g.y,.38+.09*Math.sin(g.age*5),height,g.age*1.2);
       }
       this.spellEffects.draw(run,true);
-      const actors=title?[]:run.enemies.map(e=>({...e,z:e.type==="bat"?.68:0,h:FiestaGame.creatures[e.type].size}));
+      const actors=title?[]:run.enemies.map(e=>({...e,z:e.type==="bat"?.68:0,h:FiestaGame.creatures[e.type].size*(e.copyUntil?.8:1)}));
       if(!title)actors.push({type:run.classId==='hunter'?'hunter':'mage',x:p.x,y:p.y,z:0,h:2.18,angle:p.angle,hit:0,seed:0});
       // The original corridor vaults can sit between the overhead camera and
       // a fighter. Preserve character depth against other actors in the dark.
@@ -446,7 +446,8 @@
           const sample=elapsed/attack.duration*(attack.count-1),index=Math.floor(sample);
           attackFrame=[attack.start+index,attack.start+Math.min(index+1,attack.count-1),sample-index];
         }
-        gl.uniform1f(l.uMirror,a.type==='mirror'?1:0);
+        if(!player&&a.cast)attackFrame=this.bossAttackFrame(a,run.time);
+        gl.uniform1f(l.uMirror,a.type==="mirror"||a.copyUntil?1:0);
         this.actor(a.type==='mirror'?(a.classId==='hunter'?'hunter':'mage'):(FiestaGame.creatures[a.type]?.model||a.type),a.x,a.y,a.z+.09,a.h,a.angle,this.step*(player?(p.move?1.75:.5):1.5)+a.seed,player&&!p.move,a.hit>0?.75:0,false,cast,attackFrame);
         gl.uniform1f(l.uMirror,0);
       }
@@ -514,8 +515,75 @@
         gl.disable(gl.BLEND);gl.depthMask(true);gl.enable(gl.DEPTH_TEST);
       }
     }
+    bossAttackFrame(actor, time){
+      const {skill,start,impact,end}=actor.cast;
+      const hunter=actor.type==="mirror"&&actor.classId==="hunter";
+      const weapon=this.currentWeapon==="crossbow"?"crossbow":"bow";
+      const clip=hunter?this.assets.hunterAttack?.skills?.[weapon]?.[skill.id]:
+        actor.type==="mirror"?this.assets.spells[skill.id]:this.assets.bossAttacks?.[skill.id];
+      if(!clip)return null;
+
+      // Fit the authored release marker to the gameplay impact; preserve follow-through.
+      const release=hunter?clip.release:clip.duration*clip.impact;
+      const hit=Math.max(.15,Math.min(clip.duration,Number.isFinite(release)?release:clip.duration*.75));
+      let elapsed=time<impact?hit*(time-start)/(impact-start):
+        hit+(clip.duration-hit)*(time-impact)/(end-impact);
+      let phase=clip;
+      if(clip.phases){
+        for(const candidate of clip.phases){
+          phase=candidate;
+          if(elapsed<candidate.duration)break;
+          if(candidate!==clip.phases.at(-1))elapsed-=candidate.duration;
+        }
+      }
+      const sample=Math.max(0,Math.min(1,elapsed/phase.duration))*(phase.count-1),index=Math.floor(sample);
+      return [phase.start+index,phase.start+Math.min(index+1,phase.count-1),sample-index];
+    }
+    drawBossWarning(run){
+      const boss=run.boss,cast=boss?.hp>0&&boss.cast;
+      if(!cast?.shape||run.phase==="lost"||run.phase==="won")return;
+      const {shape}=cast,c=this.ctx;
+      const plot=(x,y,start=false)=>{
+        const [sx,sy]=this.screen(x,y,.10);
+        if(start)c.moveTo(sx,sy);else c.lineTo(sx,sy);
+      };
+      const arc=(radius,heading,arcLength,steps,move)=>{
+        for(let i=0;i<=steps;i++){
+          const a=heading+i/steps*arcLength;
+          plot(shape.x+Math.cos(a)*radius,shape.y+Math.sin(a)*radius,move&&i===0);
+        }
+      };
+      c.save();
+      c.beginPath();
+      if(shape.type==="line"){
+        const {x,y,dx,dy,width,length}=shape;
+        plot(x-dy*width,y+dx*width,true);
+        plot(x+dx*length-dy*width,y+dy*length+dx*width);
+        plot(x+dx*length+dy*width,y+dy*length-dx*width);
+        plot(x+dy*width,y-dx*width);
+        c.closePath();
+      }else if(shape.type==="cone"){
+        const heading=Math.atan2(shape.dy,shape.dx);
+        plot(shape.x,shape.y,true);
+        arc(shape.radius,heading-shape.spread,2*shape.spread,24,false);
+        c.closePath();
+      }else{
+        arc(shape.radius,0,Math.PI*2,48,true);c.closePath();
+        if(shape.inner){arc(shape.inner,0,Math.PI*2,24,true);c.closePath();}
+      }
+      const intensity=cast.resolved ? Math.max(0,(cast.end-run.time)/(cast.end-cast.impact)):
+        (run.time-cast.start)/(cast.impact-cast.start);
+      c.fillStyle=cast.resolved ? 'rgba(255,87,56,'+(.15+intensity*.36)+')':
+        'rgba(224,63,38,'+(.19+intensity*.18)+')';
+      c.fill('evenodd');
+      c.lineJoin='round';
+      c.lineWidth=5;c.strokeStyle='#33160fe0';c.stroke();
+      c.lineWidth=2;c.strokeStyle=cast.resolved?'#fff0c8':'#ffc186';c.stroke();
+      c.restore();
+    }
     effects(run){
       const c=this.ctx,scale=this.px,p=run.player;
+      this.drawBossWarning(run);
       const ring=(x,y,z,r,color,width=1.5)=>{const a=this.screen(x,y,z);
         c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.ellipse(a[0],a[1],r*scale,r*scale*this.sin,0,0,Math.PI*2);c.stroke();};
       ring(p.x,p.y,.08,.54,p.inv>0?"#fff2a5":"rgba(137,255,224,.82)");
@@ -534,7 +602,11 @@
           c.beginPath();c.moveTo(x+Math.cos(a)*r*.45,y+Math.sin(a)*r*.45);c.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r);c.stroke();}
       }c.restore();
       for(const hit of run.effects)if(hit.type==="damage")this.drawDamage(hit);
-      if(run.boss&&run.boss.hp>0)ring(run.boss.x,run.boss.y,.18,1.4,"#f2a86f",2);
+      if(run.boss&&run.boss.hp>0){
+        ring(run.boss.x,run.boss.y,.18,1.4,"#f2a86f",2);
+        if(run.boss.rageUntil>run.time)ring(run.boss.x,run.boss.y,.18,1.65,"#ff7864",3);
+      }
+      for(const enemy of run.enemies)if(enemy.copyUntil&&enemy.hp>0)ring(enemy.x,enemy.y,.12,.95,"#bca2ff",2);
     }
   }
   window.FiestaRenderer=Renderer;

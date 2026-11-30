@@ -38,11 +38,10 @@
       "interval_start": {"type": "number", "exclusiveMinimum": 0, "description": "Spawnabstand in Sekunden zu Run-Beginn."},
       "interval_per_second": {"type": "number", "minimum": 0, "description": "Um wie viele Sekunden der Spawnabstand pro vergangener Sekunde sinkt."},
       "interval_min": {"type": "number", "exclusiveMinimum": 0, "description": "Untergrenze des Spawnabstands in Sekunden."},
-      "boss_interval_modifier": {"type": "number", "exclusiveMinimum": 0, "description": "Multiplikator des Spawnabstands, sobald der Boss erschienen ist."},
       "speed_multiplier": {"type": "number", "exclusiveMinimum": 0, "description": "Multiplikator der Spawnfrequenz: 2 erzeugt doppelt so häufig Gegner, 0.5 halb so häufig."},
       "max_enemies": {"type": "integer", "minimum": 1, "description": "Maximale gleichzeitige Gegnerzahl; bei Erreichen pausieren neue Spawns."},
       "pool": {"type": "array", "minItems": 1, "description": "Gegnerauswahl anhand relativer Gewichte der freigeschalteten Einträge.", "items": {"$ref": "#/$defs/spawnEntry"}}
-    }, "required": ["boss", "initial_count", "interval_start", "interval_per_second", "interval_min", "boss_interval_modifier", "max_enemies", "pool"], "additionalProperties": false},
+    }, "required": ["boss", "initial_count", "interval_start", "interval_per_second", "interval_min", "max_enemies", "pool"], "additionalProperties": false},
     "spawnEntry": {"type": "object", "properties": {
       "after": {"type": "number", "minimum": 0, "description": "Früheste Run-Zeit, ab der dieser Mob auswählbar ist, in Sekunden."},
       "weight": {"type": "number", "minimum": 0, "description": "Relatives Auswahlgewicht unter freigeschalteten Gegnern; 2 ist doppelt so häufig wie 1, 0 deaktiviert den Eintrag."},

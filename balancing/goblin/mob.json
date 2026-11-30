@@ -77,7 +77,6 @@
     "interval_start": 1.25,
     "interval_per_second": 0.0018,
     "interval_min": 0.7,
-    "boss_interval_modifier": 1.75,
     "max_enemies": 65,
     "pool": [
       {

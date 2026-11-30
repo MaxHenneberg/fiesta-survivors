@@ -11,7 +11,7 @@ import export_fiesta as exporter
 
 class WeaponExportTest(unittest.TestCase):
     def test_staff_axis_follows_sampled_poses(self):
-        actors, _ = exporter.actors()
+        actors, _, _ = exporter.actors()
         staff = next(part for part in actors["mage"] if part["t"] == "shotstaff.dds")
         axes = np.asarray(staff["effectAxes"])
         self.assertEqual(len(axes), len(staff["frames"]))
