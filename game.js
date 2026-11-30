@@ -6,7 +6,7 @@
   const mobOf=(area,type)=>mapOf(area).mob[type]||Object.values(balance().maps).map(m=>m.mob[type]).find(Boolean);
   function waveAt(area,time){const waves=mapOf(area).mob.wave_scaling;let remaining=Math.max(0,time),index=0;while(index<waves.length-1&&remaining>=waves[index].duration){remaining-=waves[index].duration;index++;}const w=waves[index],previous=waves[index-1],t=Math.max(0,Math.min(1,remaining/w.duration)),interpolate=(key,initial)=>{const from=previous?.[key]??initial,to=w[key]??from;return from+(to-from)*t;};return {index:index+1,total:waves.length,secondsLeft:Math.max(0,w.duration-remaining),hp:interpolate('hp_modifer_end',1),dmg:interpolate('dmg_modifer_end',1),loot:interpolate('loot_modifier_end',1),lootProgress:interpolate('loot_progress_end',0),speed:w.speed_modifier??1};}
   // MobViewInfo.shn assigns these original shot effects to the two ranged enemies.
-  const ranged = {goblinmage:{kind:"enemy_goblinmage",range:10,interval:2.4,speed:6},karatempler:{kind:"enemy_karatempler",range:11,interval:2.2,speed:7}};
+  const ranged = {goblinmage:{kind:"enemy_goblinmage",range:10,interval:2.4,speed:6,cast:1.5},karatempler:{kind:"enemy_karatempler",range:11,interval:2.2,speed:7,cast:2}};
   const creatures = {
     slime: {size:1.05, color:"#b1e384"},
     kebing:{size:1.35, color:"#81c49f"},
@@ -438,13 +438,13 @@
           if(e.shotClock<=0&&dist<rangedAttack.range&&dist>.01){
             const steps=Math.max(1,Math.ceil(dist/this.nav.step));let visible=true;
             for(let i=1;i<steps;i++){const t=i/steps;if(!this.nav.fits(e.x+(p.x-e.x)*t,e.y+(p.y-e.y)*t,.05)){visible=false;break;}}
-            if(visible){const dx=(p.x-e.x)/dist,dy=(p.y-e.y)/dist;e.shotClock=rangedAttack.interval;e.angle=Math.atan2(dx,-dy);this.enemyShots.push({owner:e,kind:rangedAttack.kind,x:e.x,y:e.y,dx,dy,speed:rangedAttack.speed,life:4,start:this.time,damage:stats.base_dmg*(e.strength||1)*balance().player.enemy_damage_multiplier});}
+            if(visible){const dx=(p.x-e.x)/dist,dy=(p.y-e.y)/dist;e.shotClock=rangedAttack.interval;e.attackStart=this.time;e.angle=Math.atan2(dx,-dy);this.enemyShots.push({owner:e,kind:rangedAttack.kind,x:e.x,y:e.y,dx,dy,speed:rangedAttack.speed,life:4,start:this.time,damage:stats.base_dmg*(e.strength||1)*balance().player.enemy_damage_multiplier});}
           }
         }
         const target=this.nav.toward(e,p),dx=target.x-e.x,dy=target.y-e.y,dl=Math.hypot(dx,dy)||1;
         e.slow=Math.max(0,(e.slow||0)-dt);
         const speed=stats.speed*waveAt(this.area,this.combatTime()).speed*(e.charge>0?balance().player.boss_abilities.slime_charge_speed_modifier:1)*(e.slow>0?balance().player.boss_abilities.slow_speed_modifier:1)*(p.hunter_protectionUntil>this.time?balance().player.skills.hunter.protection_speed_modifier:1);
-        if(dist>(rangedAttack?6:.33)){this.nav.move(e,dx/dl*speed*dt,dy/dl*speed*dt,.085);e.angle=Math.atan2(dx,-dy);}
+        if(dist>(rangedAttack?6:.33)&&(!rangedAttack||this.time-(e.attackStart??-Infinity)>=rangedAttack.cast)){this.nav.move(e,dx/dl*speed*dt,dy/dl*speed*dt,.085);e.angle=Math.atan2(dx,-dy);}
         if(!rangedAttack&&dist<(e.type==="kingslime"?balance().player.slime_hit_radius:balance().player.enemy_hit_radius)&&p.inv<=0){
           if(p.hunter_dodge&&this.random()<p.hunter_dodge){p.inv=balance().player.dodge_invulnerability;continue;}
           p.hp=Math.max(0,p.hp-Math.max(1,Math.ceil(stats.base_dmg*(e.strength||1)*(e.type===spawn.boss?1:balance().player.enemy_damage_multiplier)*100/(100+(p.defense||0)*balance().player.defense_coefficient))));p.inv=balance().player.invulnerability;this.events.push("hurt");

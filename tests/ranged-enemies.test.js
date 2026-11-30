@@ -8,6 +8,7 @@ function make(area,type){
 for(const [area,type,kind] of [['goblin','goblinmage','enemy_goblinmage'],['scaffold','karatempler','enemy_karatempler']]){
  test(type+' fires a straight dodgeable native projectile and death removes it',()=>{
   const {r,e}=make(area,type);assert.equal(r.enemyShots.length,1);const shot=r.enemyShots[0];assert.equal(shot.kind,kind);
+  assert(Number.isFinite(e.attackStart));const before={x:e.x,y:e.y};r.tick(.1);assert.deepEqual({x:e.x,y:e.y},before);
   const dx=shot.dx,dy=shot.dy,x=shot.x,y=shot.y,hp=r.player.hp;r.player.x=5;r.tick(.2);
   assert.equal(shot.dx,dx);assert.equal(shot.dy,dy);assert(Math.abs((shot.x-x)*dy-(shot.y-y)*dx)<1e-8);assert.equal(r.player.hp,hp);
   r.hurt(e,e.hp);assert.equal(r.enemyShots.length,0);

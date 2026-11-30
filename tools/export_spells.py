@@ -149,7 +149,7 @@ def native_effect(name, directory="reseffect", scoped=False):
                         points.extend([*(pos+vel*age),size,*rgba,age])
                 frames.append(game.pack(points,"<f4"))
             if any(frames):
-                particles.append(dict(t=tex,blend=blend(node),frames=frames))
+                particles.append(dict(t=tex,blend=blend(node),worldSpace=bool(node.world_space),frames=frames))
             continue
         if not game.valid_geom(node):
             continue

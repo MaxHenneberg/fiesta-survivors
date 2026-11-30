@@ -370,6 +370,7 @@ const media=["ressound/Field_BRIGHT02.mp3","ressound/PK_Horror01.mp3","ressound/
     await page.locator("#pause").click();assert.equal(await page.locator("#dialogTitle").innerText(),"Pause");
     await require("./hunter-effects-browser.cjs")(page);
     await require("./spell-browser.cjs")(page,dir);
+    await require("./enemy-effects-browser.cjs")(page,dir);
     await require("./forge-browser.cjs")(page,dir);
     await page.click('#devTools summary');await page.click('#resetProgress');await page.click('#confirmProgressReset');
     await page.locator('#selectMage:visible').waitFor();

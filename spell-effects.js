@@ -90,7 +90,7 @@
             const ranges=frames.map(frame=>{
               array.set(frame,offset);const range=[offset/9,frame.length/9];offset+=frame.length;return range;
             });
-            return {t:emitter.t,blend:emitter.blend,buffer:renderer.buffer(array),ranges};
+            return {t:emitter.t,blend:emitter.blend,worldSpace:emitter.worldSpace===true,buffer:renderer.buffer(array),ranges};
           });
           this.clips[kind][stage]={count:clip.count,duration:clip.duration,layers,particles};
         }
@@ -136,6 +136,9 @@
       gl.disableVertexAttribArray(l.aUV);gl.vertexAttrib2f(l.aUV,0,0);
       for(const em of clip.particles){
         const [start,count]=em.ranges[frame];if(!count)continue;
+        // Enemy effects follow the original NIF's world/local particle flag.
+        // Only world-space particles remain behind as the projectile moves.
+        gl.uniform1f(l.uTrail,kind.startsWith("enemy_")&&!em.worldSpace?0:trail);
         this.style(1,em.blend,em.t);
         this.attribute("aPosition",em.buffer,3,36);this.attribute("aRadius",em.buffer,1,36,12);
         this.attribute("aColor",em.buffer,4,36,16);this.attribute("aAge",em.buffer,1,36,32);
@@ -205,7 +208,10 @@
         this.clip(s.kind,"flight",x,y,z,angle,age,.043,hunter?-100:100);
       }
       if(!ground)for(const shot of run.enemyShots||[]){
-        this.clip(shot.kind,"flight",shot.x,shot.y,.95,Math.atan2(-shot.dx,shot.dy),run.time-shot.start,.043,100);
+        // Native effects use the same 50-units-per-game-unit scale as terrain.
+        // Preserve world-space particle positions using the actual shot speed.
+        const scale=.02;
+        this.clip(shot.kind,"flight",shot.x,shot.y,.95,Math.atan2(-shot.dx,shot.dy),run.time-shot.start,scale,shot.speed/scale);
       }
       const weaponClip=(run.classId==="hunter"?"hunterWeapon":"weapon")+run.weaponLevel;
       if(!ground&&this.clips[weaponClip])for(const socket of weapon||[]){

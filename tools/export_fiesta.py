@@ -314,6 +314,11 @@ def actors():
             if fname:
                 seq = read(path / fname).roots[0]
                 clips.extend(poses(d, seq, count))
+        # Enemy projectiles use the native attack KF rather than a running pose.
+        if key in ("goblinmage", "karatempler"):
+            seq = read(path / (folder + "_Bip01_Attack.kf")).roots[0]
+            spells["enemy_" + key] = dict(start=len(clips), count=12, duration=seq.stop_time-seq.start_time)
+            clips.extend(poses(d, seq, 12, loop=False))
         if key=="mage":
             seq=read(CLIENT/"resmenu/charselect/CharSelectAni/Mag-m_Bip01_Avatar_0_Pose.kf").roots[0]
             clips.extend(poses(d,seq,6))
@@ -594,6 +599,7 @@ def game_art():
     from export_forge import forge_art
     from export_spells import spell_effects
     characters, spells = actors()
+    enemyAttacks = {key[6:]: spells.pop(key) for key in list(spells) if key.startswith("enemy_")}
     characters['hunter'],hunterAttack=hunter()
     print("Charakterauswahl",flush=True)
     room, backdrop, selectionSlots=selection()
@@ -620,7 +626,7 @@ def game_art():
     dropEffect=native_effect('GrdItemEffect_Loop01','resitem/GroundItem')
     worldmap=worldmap_art()
     menu=menu_art()
-    return dict(actors=characters, spells=spells,hunterAttack=hunterAttack, selectionClips=dict(selection_animations), selectionSlots=selectionSlots, spellEffects=effects, weaponEffects=weaponEffects,hunterWeaponEffects=hunterWeaponEffects,weaponTextures=weaponTextures,hunterWeaponTextures=hunterWeaponTextures, forge=forge, character=character, worldmap=worldmap, menu=menu,room=room,backdrop=backdrop,drops=drops,pets=pets,armorTextures=armorTextures,hunterArmorTextures=hunterArmorTextures,armorIcons=armorIcons,dropIcons=dropIcons,skillIcons=skillIcons,dropEffect=dropEffect)
+    return dict(actors=characters, spells=spells,enemyAttacks=enemyAttacks,hunterAttack=hunterAttack, selectionClips=dict(selection_animations), selectionSlots=selectionSlots, spellEffects=effects, weaponEffects=weaponEffects,hunterWeaponEffects=hunterWeaponEffects,weaponTextures=weaponTextures,hunterWeaponTextures=hunterWeaponTextures, forge=forge, character=character, worldmap=worldmap, menu=menu,room=room,backdrop=backdrop,drops=drops,pets=pets,armorTextures=armorTextures,hunterArmorTextures=hunterArmorTextures,armorIcons=armorIcons,dropIcons=dropIcons,skillIcons=skillIcons,dropEffect=dropEffect)
 
 
 def convert(manifest=None):
