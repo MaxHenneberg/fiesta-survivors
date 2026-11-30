@@ -13,12 +13,13 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
   function storeGear(){try{localStorage.setItem(profileKey,JSON.stringify(profile));}catch{$("record").textContent="Ausrüstung kann in diesem Browser nicht dauerhaft gespeichert werden.";}}
   run.onArmorDrop=(current,enemy)=>{
     const gear=forge.classGear(profile,current.classId);
-    const drop=forge.armorDrop(current.classId,current.area||'roumen',gear.armorItems,current.gems.filter(g=>g.armor).map(g=>g.armor),current.random);if(!drop)return;
+    const drop=forge.armorDrop(current.classId,current.area||'roumen',gear.armorItems,current.gems.filter(g=>g.armor).map(g=>g.armor),current.random,current.time,enemy.type===FiestaBalance.maps[current.area||'roumen'].mob.spawn.boss);if(!drop)return;
     current.gems.push({x:enemy.x-.3,y:enemy.y+.2,armor:drop.id,age:0});
   };
-  run.onWeaponDrop=(current,enemy,modifier)=>{for(const [id,item] of Object.entries(FiestaBalance.maps[current.area||'roumen'].loot))if(item.category==='weapon'&&item.class===current.classId&&!item.boss_only&&current.random()<item.base_chance*modifier)current.gems.push({x:enemy.x+.35,y:enemy.y-.2,weapon:id,age:0});};
+  run.canDropGrouped=(id,item)=>item.category!=='armor'||(!forge.classGear(profile,run.classId).armorItems.includes(id)&&!run.gems.some(g=>g.armor===id));
+  run.onWeaponDrop=(current,enemy,modifier)=>{for(const [id,item] of Object.entries(FiestaBalance.maps[current.area||'roumen'].loot))if(item.category==='weapon'&&!item.group&&item.class===current.classId&&!item.boss_only&&current.time>=(item.available_after||0)&&current.random()<item.base_chance*modifier)current.gems.push({x:enemy.x+.35,y:enemy.y-.2,weapon:id,age:0});};
   run.onArmor=id=>{if(forge.acquireArmor(profile,run.classId,id))storeGear();};
-  run.onBossReward=(current,enemy)=>{const id=forge.weaponDrop(current.classId,current.area||'roumen'),hunter=current.classId==='hunter',catalog=hunter?forge.bows:forge.staffs,owned=hunter?profile.hunter.bows:profile.staffs;if(id&&(FiestaBalance.maps[current.area||'roumen'].loot[id].base_chance>=1||current.random()<FiestaBalance.maps[current.area||'roumen'].loot[id].base_chance)){current.bossWeapon=catalog[id].name;current.bossWeaponNew=!owned.includes(id);current.onWeaponPickup(id);}};
+  run.onBossReward=(current,enemy)=>{const id=forge.weaponDrop(current.classId,current.area||'roumen'),hunter=current.classId==='hunter',catalog=hunter?forge.bows:forge.staffs,owned=hunter?profile.hunter.bows:profile.staffs,item=FiestaBalance.maps[current.area||'roumen'].loot[id];if(id&&current.time>=(item.available_after||0)&&(item.base_chance>=1||current.random()<item.base_chance)){current.bossWeapon=catalog[id].name;current.bossWeaponNew=!owned.includes(id);current.onWeaponPickup(id);}};
   run.onWeaponPickup=id=>{const hunter=run.classId==='hunter',catalog=hunter?forge.bows:forge.staffs,list=hunter?profile.hunter.bows:profile.staffs;if(Object.hasOwn(catalog,id)&&!list.includes(id)){list.push(id);storeGear();run.events.push('weapon:'+catalog[id].name);}};
   run.petSystem=new FiestaPets.System(profile,storeGear);
   run.armorLevel=profile.equippedArmor;run.armorEquipment=profile.equippedArmorSlots;

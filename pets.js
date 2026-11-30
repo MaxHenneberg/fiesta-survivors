@@ -10,9 +10,9 @@
     }
     drop(run,enemy){
       const loot=(typeof module!=="undefined"?require("./balancing.js"):window.FiestaBalance).maps[run.area||"roumen"].loot;
-      const ids=Object.keys(names).filter(id=>loot[id]&&!loot[id].boss_only),total=ids.reduce((n,id)=>n+loot[id].base_chance,0);
-      if(!ids.length||run.random()>=total*(run.lootModifier?.()??1))return;
-      let roll=run.random()*total,id=ids[ids.length-1];for(const candidate of ids){roll-=loot[candidate].base_chance;if(roll<0){id=candidate;break;}}
+      const ids=Object.keys(names).filter(id=>loot[id]&&!loot[id].boss_only&&(run.time??0)>=(loot[id].available_after||0)),total=ids.reduce((n,id)=>n+(loot[id].base_chance??1),0);
+      if(!ids.length||!total||run.random()>=(loot._groups.pet?.base_chance??0)*(run.lootModifier?.()??1))return;
+      let roll=run.random()*total,id=ids[ids.length-1];for(const candidate of ids){roll-=loot[candidate].base_chance??1;if(roll<0){id=candidate;break;}}
       run.gems.push({x:enemy.x-.25,y:enemy.y+.18,pet:id,age:0});
     }
     collect(run,gem){

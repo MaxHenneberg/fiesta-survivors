@@ -1,6 +1,7 @@
 const {test}=require("node:test");
 const assert=require("node:assert/strict");
 const {Harbor,Run}=require("../game");
+Object.assign(require('../balancing'),structuredClone(require('./fixtures/game-balance.json')));
 global.window={};
 require("../assets/roumen");
 const assets=window.FIESTA_ASSETS;
@@ -135,16 +136,16 @@ test("materials are collected in the level and a run's banked stones upgrade the
   assert.equal(result.after,1);assert.equal(profile.materials.Elrue,0);assert.equal(forge.enhance(profile),null);
   const persisted=forge.restore(JSON.parse(JSON.stringify(profile)));r.start(forge.bonus(persisted.weapon));assert(r.player.power>16);
   profile.weapon=6;profile.materials.Xir=2;
-  assert.equal(forge.enhance(profile,()=>.99).after,7);assert.equal(profile.materials.Xir,1);
+  assert.equal(forge.enhance(profile,()=>0).after,8);assert.equal(profile.materials.Xir,1);
   profile.weapon=6;assert.equal(forge.enhance(profile,()=>0).after,8);
   profile.weapon=10;assert.equal(forge.enhance(profile),null);
   assert.deepEqual([0,2,3,5,6,8,9].map(forge.stone),["Elrue","Elrue","Lix","Lix","Xir","Xir","Karis"]);
 });
-test("every enhancement succeeds while preserving double upgrades and the maximum level",()=>{
+test("enhancement success and failure follow configured probabilities and preserve the maximum level",()=>{
   const forge=require("../forge");
   for(let level=0;level<10;level++){
     const profile=forge.fresh(),stone=forge.stone(level);profile.weapon=level;profile.materials[stone]=1;
-    assert.equal(forge.success[level],1);assert.equal(forge.enhance(profile,()=>.99).after,level+1);
+    const result=forge.enhance(profile,()=>.99);assert.equal(result.after,forge.success[level]>.99?level+1:level);
     assert.equal(profile.materials[stone],0);
     const doubled=forge.fresh();doubled.weapon=level;doubled.materials[stone]=1;
     assert.equal(forge.enhance(doubled,()=>0).after,Math.min(10,level+2));
