@@ -7,7 +7,7 @@ const root=path.resolve(__dirname,'..');
   const page=await browser.newPage({viewport});
   await page.setContent(fs.readFileSync(path.join(root,'index.html'),'utf8'));
   await page.addStyleTag({path:path.join(root,'style.css')});
-  await page.evaluate(()=>{document.querySelector('#hud').hidden=false;document.querySelector('#toast').textContent='Der Schleimkˆnig naht!';});
+  await page.evaluate(()=>{document.querySelector('#hud').hidden=false;document.querySelector('#toast').textContent='Der Schleimk√∂nig naht!';});
   const hud=await page.locator('.native-status').boundingBox(), clock=await page.locator('.quest-timer').boundingBox();
   assert(hud&&clock,'HUD and timer must be visible');
   assert.equal(viewport.width-clock.x-clock.width,8,'Kingdom Quest timer stays at the right edge');

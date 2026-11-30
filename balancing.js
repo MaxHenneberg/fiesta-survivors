@@ -7,7 +7,7 @@
     for(const area of ['roumen','bay','specialization']){
       const map=balance.maps[area];
       if(!map?.mob||!Array.isArray(map.mob.wave_scaling)||!map.loot)throw Error('Ungültige Balance-Dateien für '+area+'.');
-      if(!map.mob.wave_scaling.length||map.mob.wave_scaling.some(w=>!Number.isFinite(w?.duration)||w.duration<=0))throw Error('Ung�ltige Wellendauer f�r '+area+'.');
+      if(!map.mob.wave_scaling.length||map.mob.wave_scaling.some(w=>!Number.isFinite(w?.duration)||w.duration<=0))throw Error('Ungültige Wellendauer für '+area+'.');
       for(const [id,item] of Object.entries(map.loot))if(!id.startsWith('_')&&(!Number.isFinite(item?.base_chance)||item.base_chance<0||item.base_chance>1||typeof item.boss_only!=='boolean'))throw Error('Ungültiger Loot-Eintrag: '+area+'/'+id+'.');
     }
     return balance;
