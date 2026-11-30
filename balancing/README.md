@@ -1,12 +1,25 @@
 # Balancing
 
-Die JSON-Dateien werden beim Laden der Webseite eingelesen. Änderungen nach dem Speichern mit einem Neuladen der Seite übernehmen; der Fiesta-Ordner muss dafür nicht erneut importiert werden. Auf GitHub Pages wird das Verzeichnis gemeinsam mit der Anwendung veröffentlicht.
+Die JSON-Dateien werden beim Laden der Webseite eingelesen. Beim Entwickeln übernimmt **Entwickleroptionen → Balancing-Dateien neu laden** Änderungen sofort; ein Neuladen der Seite funktioniert ebenfalls. Der Fiesta-Ordner muss dafür nicht erneut importiert werden. Auf GitHub Pages wird das Verzeichnis gemeinsam mit der Anwendung veröffentlicht.
+
+## Schemas und Feldbeschreibungen
+
+JSON unterstützt keine Kommentare. Deshalb stehen die verbindlichen Feldbeschreibungen in JSON-Schema-Dateien nach Draft 2020-12. Die `description`-Texte erklären Zweck, Einheit und Auswirkung eines Feldes und werden von JSON-fähigen Editoren angezeigt. Für alle Karten wird dasselbe Schema pro Dateityp verwendet:
+
+| Balancing-Datei | Schema | Inhalt |
+| --- | --- | --- |
+| `character.json` | [`schemas/character.schema.json`](schemas/character.schema.json) | Erfahrungsbedarf und Grund-HP je Stufe |
+| `player.json` | [`schemas/player.schema.json`](schemas/player.schema.json) | Klassen, Bewegung, Kampf, Fertigkeiten, Waffen, Rüstung und Verstärkung |
+| `roumen/mob.json`, `bay/mob.json`, `specialization/mob.json` | [`schemas/mob.schema.json`](schemas/mob.schema.json) | Gegner-Grundwerte, Wellen, Spawnregeln und XP-Multiplikator |
+| `roumen/loot.json`, `bay/loot.json`, `specialization/loot.json` | [`schemas/loot.schema.json`](schemas/loot.schema.json) | Item-Drops, Chancen, Kategorien und Dropgruppen |
+
+Die Schemas dokumentieren auch optionale Werte und zulässige Einheiten. IDs bleiben die bestehenden internen Klassen-, Fertigkeits-, Gegner- und Item-IDs. Die bestehende Schreibweise `hp_modifer_end` und `dmg_modifer_end` wird aus Kompatibilitätsgründen beibehalten.
 
 * `character.json`: Für jede Charakterstufe sind `xp_needed` (Erfahrung bis zur nächsten Stufe) und `hp` hinterlegt. Die bisherigen Grund-Lebenspunkte bleiben auf allen Stufen 80; der Klassenfaktor des Jägers steht in `player.json`.
 * `player.json`: Klassen, Kampf, Fertigkeiten, Waffen, Rüstungsverteidigung und Verstärkung. Vorhandene interne Item- und Skill-IDs bleiben dabei unverändert.
 * `roumen/`, `bay/`, `specialization/`: Balancing für Roumen, die Bucht der Gier und das Schattenverlies.
 
-Jede `mob.json` führt die Gegner über ihre internen IDs mit `base_hp`, `base_dmg`, `speed` und `xp` auf. `spawn` definiert Boss, Bosszeit, Spawnintervalle und Gegnerauswahl. `wave_scaling` ist zeitlich geordnet; `duration` ist die Länge in Sekunden. `hp_modifer` und `dmg_modifer` multiplizieren die jeweiligen Gegner-Grundwerte. Optionale `_end`-Felder interpolieren während der Welle stufenlos; ohne sie bleibt der Anfangswert konstant. `loot_modifier` multipliziert die Fundchancen, `speed_modifier` die Gegnergeschwindigkeit. `loot_progress` und `loot_progress_end` steuern zusätzlich den bisherigen stetigen Anstieg der Grundchancen; die letzte Welle läuft über ihr Ende hinaus mit ihren Endwerten weiter. Boss-Grundwerte werden nicht durch Wellen verstärkt.
+Jede `mob.json` führt die Gegner über ihre internen IDs mit `base_hp`, `base_dmg`, `speed` und `xp` auf. `spawn` definiert Boss, Bosszeit, Spawnintervalle und Gegnerauswahl. `wave_scaling` ist zeitlich geordnet; `duration` ist die Länge in Sekunden. Die Felder `hp_modifer_end`, `dmg_modifer_end`, `loot_modifier_end` und `loot_progress_end` enthalten jeweils den Zielwert am Ende der Welle. Der Startwert der ersten Welle ist 1 für HP, Schaden und Beute sowie 0 für Loot-Fortschritt. Jede weitere Welle startet beim `*_end`-Wert ihrer Vorgängerin. Die Engine interpoliert zwischen Start und Ziel gleichmäßig über `duration`; dadurch bleiben Übergänge stetig, ohne doppelte Startfelder. `speed_modifier` gilt konstant über die jeweilige Welle. Die letzte Welle behält nach ihrer Dauer ihre Zielwerte bei. Boss-Grundwerte werden nicht durch Wellen verstärkt.
 
 In `loot.json` liegen Einträge für die Waffen, Rüstungsteile, Materialien, Haustiere und Erfahrungskristalle der jeweiligen Karte. `base_chance` ist eine Wahrscheinlichkeit zwischen 0 und 1, `boss_only` kennzeichnet Bossbeute. Rüstungsteile und Materialien verwenden zusätzlich `_groups`: Bei Rüstung wird zuerst die Summe der Einzelchancen geprüft und anschließend ein noch verfügbares Teil proportional zu seinen Einzelchancen gezogen. Bei Materialien legt `_groups.material` die Gesamtchance fest; die Einzelchancen bestimmen die Auswahl und `available_after` die Freischaltzeit. Die Werte `end_chance` bilden die bisherigen mit der Zeit steigenden Chancen ab. Waffen werden bei aktivem `boss_only` als Bossbelohnung direkt gutgeschrieben. Vergebene Rüstungsteile droppen nicht erneut.
 

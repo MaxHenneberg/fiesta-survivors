@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "mob.schema.json",
+  "title": "Map Mob and Wave Balancing",
+  "description": "Gegner-Grundwerte, Spawnregeln und zeitabhängige Skalierung einer Karte.",
+  "type": "object",
+  "properties": {
+    "wave_scaling": {"type": "array", "minItems": 1, "description": "Zeitlich geordnete Wellen. Die Dauer addiert sich, um die Startzeit der nächsten Welle zu bestimmen.", "items": {"$ref": "#/$defs/wave"}},
+    "spawn": {"$ref": "#/$defs/spawn"},
+    "xp_multiplier": {"type": "number", "minimum": 0, "description": "Multiplikator auf die XP-Grundmenge eines besiegten Gegners."}
+  },
+  "patternProperties": {"^(?!wave_scaling$|spawn$|xp_multiplier$)[a-z][a-z0-9_]*$": {"$ref": "#/$defs/mob"}},
+  "required": ["wave_scaling", "spawn", "xp_multiplier"],
+  "additionalProperties": false,
+  "$defs": {
+    "mob": {"type": "object", "description": "Grundwerte eines Gegnertyps. Der Schlüssel ist seine interne Mob-ID.", "properties": {
+      "base_hp": {"type": "number", "exclusiveMinimum": 0, "description": "Lebenspunkte vor Wellenmultiplikator. Bosse werden nicht durch Wellen skaliert."},
+      "base_dmg": {"type": "number", "minimum": 0, "description": "Angriffsschaden vor Wellenmultiplikator und Spieler-Verteidigung."},
+      "speed": {"type": "number", "minimum": 0, "description": "Grundbewegungsgeschwindigkeit vor speed_modifier der aktuellen Welle."},
+      "xp": {"type": "number", "minimum": 0, "description": "Erfahrungspunkte dieses Gegners vor xp_multiplier der Karte."}
+    }, "required": ["base_hp", "base_dmg", "speed", "xp"], "additionalProperties": false},
+    "wave": {"type": "object", "description": "Zeitphase. Werte mit Endfeld werden während duration linear vom Start- zum Endwert interpoliert.", "properties": {
+      "duration": {"type": "number", "exclusiveMinimum": 0, "description": "Länge der Welle in Sekunden."},
+      "hp_modifer_end": {"type": "number", "minimum": 0, "description": "HP-Multiplikator, den diese Welle am Ende erreicht. Die erste Welle startet bei 1; jede weitere startet mit hp_modifer_end der Vorgängerwelle. Die Werte werden innerhalb der Welle interpoliert. Die bestehende Schreibweise modifer ist Teil des Dateiformats."},
+      "dmg_modifer_end": {"type": "number", "minimum": 0, "description": "Schadensmultiplikator, den diese Welle am Ende erreicht. Die erste Welle startet bei 1; jede weitere startet mit dmg_modifer_end der Vorgängerwelle. Der Wert wird innerhalb der Welle interpoliert."},
+      "loot_modifier_end": {"type": "number", "minimum": 0, "description": "Beutemultiplikator, den diese Welle am Ende erreicht. Die erste Welle startet bei 1; jede weitere startet mit loot_modifier_end der Vorgängerwelle. Der Wert wird innerhalb der Welle interpoliert."},
+      "speed_modifier": {"type": "number", "minimum": 0, "description": "Konstanter Geschwindigkeitsmultiplikator gewöhnlicher Gegner während dieser Welle. Ohne Feld gilt 1."},
+      "loot_progress_end": {"type": "number", "minimum": 0, "maximum": 1, "description": "Wert zwischen 0 und 1, den der zeitabhängige Anstieg der Rüstungs- und Materialchancen am Wellenende erreicht. Die erste Welle startet bei 0; jede weitere startet mit loot_progress_end der Vorgängerwelle."}
+    }, "required": ["duration", "hp_modifer_end", "dmg_modifer_end", "loot_modifier_end", "loot_progress_end"], "additionalProperties": false},
+    "spawn": {"type": "object", "description": "Bosszeitpunkt und Regeln für gewöhnliche Gegner-Spawns.", "properties": {
+      "boss": {"type": "string", "description": "Mob-ID des Kartenbosses; steuert Boss-Erzeugung und die Ausnahme von Wellenmultiplikatoren."},
+      "boss_time": {"type": "number", "minimum": 0, "description": "Zeit ab Run-Start, zu der der Boss erscheint, in Sekunden."},
+      "initial_count": {"type": "integer", "minimum": 0, "description": "Zahl gewöhnlicher Gegner, die direkt beim Run-Start erscheinen."},
+      "interval_start": {"type": "number", "exclusiveMinimum": 0, "description": "Spawnabstand in Sekunden zu Run-Beginn."},
+      "interval_per_second": {"type": "number", "minimum": 0, "description": "Um wie viele Sekunden der Spawnabstand pro vergangener Sekunde sinkt."},
+      "interval_min": {"type": "number", "exclusiveMinimum": 0, "description": "Untergrenze des Spawnabstands in Sekunden."},
+      "boss_interval_modifier": {"type": "number", "exclusiveMinimum": 0, "description": "Multiplikator des Spawnabstands, sobald der Boss erschienen ist."},
+      "max_enemies": {"type": "integer", "minimum": 1, "description": "Maximale gleichzeitige Gegnerzahl; bei Erreichen pausieren neue Spawns."},
+      "pool": {"type": "array", "minItems": 1, "description": "Gegnerauswahl nach Zeit- und Zufallsschwellen; der erste passende Eintrag wird genommen.", "items": {"$ref": "#/$defs/spawnEntry"}}
+    }, "required": ["boss", "boss_time", "initial_count", "interval_start", "interval_per_second", "interval_min", "boss_interval_modifier", "max_enemies", "pool"], "additionalProperties": false},
+    "spawnEntry": {"type": "object", "properties": {
+      "after": {"type": "number", "minimum": 0, "description": "Früheste Run-Zeit, ab der dieser Mob auswählbar ist, in Sekunden."},
+      "below": {"type": "number", "minimum": 0, "maximum": 1, "description": "Obere Zufallsschwelle von 0 bis 1, ab der der Eintrag ausgewählt werden kann."},
+      "mob": {"type": "string", "description": "Interne Mob-ID mit Grundwerten in dieser Datei."}
+    }, "required": ["after", "below", "mob"], "additionalProperties": false}
+  }
+}

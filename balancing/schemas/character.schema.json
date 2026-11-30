@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "character.schema.json",
+  "title": "Character Balancing",
+  "description": "Stufenwerte. Der Objektschlüssel ist die Fiesta-Survivors-Stufe.",
+  "type": "object",
+  "patternProperties": {
+    "^[1-9][0-9]*$": {
+      "type": "object",
+      "description": "Werte für die durch den Schlüssel bezeichnete Stufe.",
+      "properties": {
+        "xp_needed": {"type": "number", "exclusiveMinimum": 0, "description": "Erfahrungspunkte, die auf dieser Stufe bis zum nächsten Stufenaufstieg benötigt werden. Auf Stufe 20 endet der Stufenaufstieg."},
+        "hp": {"type": "number", "exclusiveMinimum": 0, "description": "Grund-Maximalleben auf dieser Stufe, vor dem Klassenfaktor player.json/classes/<klasse>/hp_modifier."}
+      },
+      "required": ["xp_needed", "hp"],
+      "additionalProperties": false
+    }
+  },
+  "minProperties": 1,
+  "additionalProperties": false
+}

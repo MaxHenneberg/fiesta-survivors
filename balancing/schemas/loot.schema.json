@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "loot.schema.json",
+  "title": "Map Loot Balancing",
+  "description": "Loot-Einträge und gemeinsame Dropgruppen einer Karte. Die Schlüssel normaler Einträge sind interne Item-IDs.",
+  "type": "object",
+  "properties": {"_groups": {"$ref": "#/$defs/groups", "description": "Gemeinsame Dropchancen für Rüstung, Materialien und Begleiter."}},
+  "patternProperties": {"^(?!_groups$)(?:[A-Za-z][A-Za-z0-9_-]*|[0-9]+)$": {"$ref": "#/$defs/item"}},
+  "additionalProperties": false,
+  "$defs": {
+    "item": {"type": "object", "description": "Dropdefinition des durch den Schlüssel bezeichneten Items.", "properties": {
+      "base_chance": {"type": "number", "minimum": 0, "maximum": 1, "description": "Grundchance von 0 bis 1. Je nach Kategorie direkte Dropchance, Chance pro verfügbarem Rüstungsteil oder Auswahlgewicht innerhalb einer Gruppe."},
+      "boss_only": {"type": "boolean", "description": "true beschränkt den Drop auf Bossbelohnungen. Eine Bosswaffe mit base_chance 1 wird garantiert vergeben."},
+      "category": {"type": "string", "enum": ["armor", "weapon", "material", "pet", "experience"], "description": "Bestimmt den Dropmechanismus: Ausrüstung, Waffe, Material, Begleiter oder Erfahrungskristall."},
+      "class": {"type": "string", "enum": ["mage", "hunter"], "description": "Klasse, für deren Inventar diese Rüstung oder Waffe bestimmt ist."},
+      "group": {"type": "string", "enum": ["armor", "material", "pet"], "description": "Gruppe, der das Item beim gemeinsamen Chancenwurf zugeordnet wird."},
+      "available_after": {"type": "number", "minimum": 0, "description": "Früheste Zeit im Run, ab der das Material auswählbar ist, in Sekunden."},
+      "roll_below": {"type": "number", "minimum": 0, "maximum": 1, "description": "Sortierschwelle für Materialränge. Die Engine ordnet Einträge danach; der tatsächliche Auswahl-Cutoff wird aus base_chance / _groups.material.base_chance berechnet. Beide Werte deshalb gemeinsam anpassen."}
+    }, "required": ["base_chance", "boss_only", "category"], "allOf": [
+      {"if": {"properties": {"category": {"enum": ["armor", "weapon"]}}, "required": ["category"]}, "then": {"required": ["class"]}},
+      {"if": {"properties": {"category": {"enum": ["armor", "pet"]}}, "required": ["category"]}, "then": {"required": ["group"]}},
+      {"if": {"properties": {"category": {"const": "material"}, "boss_only": {"const": false}}, "required": ["category", "boss_only"]}, "then": {"required": ["group"]}}
+    ], "additionalProperties": false},
+    "groups": {"type": "object", "properties": {
+      "armor": {"$ref": "#/$defs/group", "description": "Rüstungsgruppe: verfügbarer Rüstungspool wird geprüft; end_chance ist die Chance je möglichem Rüstungsteil am Ende des Anstiegs."},
+      "material": {"$ref": "#/$defs/group", "description": "Materialgruppe: base_chance/end_chance sind die Gesamtchance; Item-chancen und roll_below bestimmen die Materialauswahl."},
+      "pet": {"$ref": "#/$defs/group", "description": "Begleitergruppe. Einzelne Begleiterwürfe verwenden derzeit die base_chance ihrer Items; Gruppen-Endchance ist derzeit reserviert und wird nicht ausgewertet."}
+    }, "additionalProperties": {"$ref": "#/$defs/group"}},
+    "group": {"type": "object", "properties": {
+      "base_chance": {"type": "number", "minimum": 0, "maximum": 1, "description": "Startchance der gesamten Gruppe; derzeit für Materialgruppen ausgewertet."},
+      "end_chance": {"type": "number", "minimum": 0, "maximum": 1, "description": "Gruppenchance am Ende des Anstiegs. Für Materialien die gesamte Chance; für Rüstung die Chance je verfügbarem Teil."}
+    }, "additionalProperties": false}
+  }
+}

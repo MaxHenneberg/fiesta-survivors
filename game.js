@@ -4,7 +4,7 @@
   const balance=()=>typeof module!=="undefined"?require("./balancing.js"):window.FiestaBalance;
   const mapOf=area=>balance().maps[area||"roumen"];
   const mobOf=(area,type)=>mapOf(area).mob[type]||Object.values(balance().maps).map(m=>m.mob[type]).find(Boolean);
-  function waveAt(area,time){const waves=mapOf(area).mob.wave_scaling;let remaining=Math.max(0,time),index=0;while(index<waves.length-1&&remaining>=waves[index].duration){remaining-=waves[index].duration;index++;}const w=waves[index],t=Math.max(0,Math.min(1,remaining/w.duration));return {index:index+1,hp:w.hp_modifer+((w.hp_modifer_end??w.hp_modifer)-w.hp_modifer)*t,dmg:w.dmg_modifer+((w.dmg_modifer_end??w.dmg_modifer)-w.dmg_modifer)*t,loot:w.loot_modifier+((w.loot_modifier_end??w.loot_modifier)-w.loot_modifier)*t,lootProgress:(w.loot_progress??0)+((w.loot_progress_end??w.loot_progress??0)-(w.loot_progress??0))*t,speed:w.speed_modifier??1};}
+  function waveAt(area,time){const waves=mapOf(area).mob.wave_scaling;let remaining=Math.max(0,time),index=0;while(index<waves.length-1&&remaining>=waves[index].duration){remaining-=waves[index].duration;index++;}const w=waves[index],previous=waves[index-1],t=Math.max(0,Math.min(1,remaining/w.duration)),interpolate=(key,initial)=>{const from=previous?.[key]??initial,to=w[key]??from;return from+(to-from)*t;};return {index:index+1,hp:interpolate('hp_modifer_end',1),dmg:interpolate('dmg_modifer_end',1),loot:interpolate('loot_modifier_end',1),lootProgress:interpolate('loot_progress_end',0),speed:w.speed_modifier??1};}
   const creatures = {
     slime: {name:"Schleim", size:1.05, color:"#b1e384"},
     kebing:{name:"Kebing", size:1.35, color:"#81c49f"},
