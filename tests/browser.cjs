@@ -62,6 +62,74 @@ async function verifyBossCasts(page,dir,type,cls,layout=false){
   }
 }
 
+async function verifyBossOnly(page,dir){
+  const options=page.locator('#devTools summary');
+  const toggle=page.getByRole('checkbox',{name:'Boss-Only'});
+  await options.click();
+  assert.equal(await toggle.isChecked(),false);
+  assert((await page.locator('#bossOnlyHint').boundingBox()).width>100,'the Boss-Only explanation is readable');
+  await toggle.focus();
+  await page.keyboard.press('Space');
+  assert(await toggle.isChecked());
+  await page.screenshot({path:path.join(dir,'boss-only-toggle.png')});
+  await page.reload();
+  await page.locator('#selectMage:visible').waitFor();
+  await options.click();
+  assert(await toggle.isChecked(),'the preference survives a reload');
+  await options.click();
+
+  const readProgress=()=>page.evaluate(()=>({
+    profile:JSON.stringify(window.__testProfile),
+    gear:localStorage.getItem('fiesta-survivors.gear.v2'),
+    record:localStorage.getItem('fiesta-survivors.best.v2')
+  }));
+  const before=await readProgress();
+  for(const [classButton,areaButton,cls,type,count] of [
+    ['#selectMage','[data-area="roumen"]','mage','kingslime',5],
+    ['#selectHunter','#shadowSelect','hunter','mirror',7]
+  ]){
+    await page.locator(classButton).click();
+    await page.locator('#start').click();
+    await page.locator(areaButton).click();
+    await page.locator('#worldmapGo').click();
+    await page.locator('#bossBar').waitFor();
+    await page.waitForFunction(count=>{
+      const slots=[...document.querySelectorAll('#skillBar .skill-bar-slot')];
+      return document.querySelector('#level').textContent==='20'&&slots.length===count&&slots.every(slot=>slot.title.endsWith('Rang 5'));
+    },count);
+    const start=await page.evaluate(()=>{
+      const r=window.__testRun;
+      return {enabled:r.bossOnly,type:r.boss.type,cls:r.classId,enemies:r.enemies.map(enemy=>enemy.type),
+        finalRoom:!r.dungeon||r.dungeon.room===r.nav.rooms.length-1,elapsed:r.time,remaining:r.waveProgress().secondsLeft};
+    });
+    assert(start.enabled&&start.finalRoom&&start.elapsed<3);
+    assert.deepEqual([start.cls,start.type,start.enemies,start.remaining],[cls,type,[type],0]);
+    assert(await page.locator('#bossTimer').isVisible());
+    await page.evaluate(()=>{
+      const r=window.__testRun;
+      r.time=37;
+      r.hurt(r.boss,r.boss.hp);
+    });
+    await page.locator('#dialogBody').waitFor({state:'visible'});
+    assert.match(await page.locator('#dialogBody').textContent(),/Übungskampf ohne Beute oder Fortschritt/);
+    assert.deepEqual(await readProgress(),before,'practice victory cannot grant permanent progress');
+    await page.getByRole('button',{name:'Zur Charakterauswahl'}).click();
+  }
+  await options.click();
+  await toggle.uncheck();
+  await options.click();
+  await page.locator('#selectMage').click();
+  await page.locator('#start').click();
+  await page.locator('[data-area="roumen"]').click();
+  await page.locator('#worldmapGo').click();
+  await page.waitForFunction(()=>document.querySelector('#level').textContent==='1');
+  assert.equal(await page.evaluate(()=>window.__testRun.bossOnly),false);
+  assert(await page.locator('#bossBar').isHidden());
+  await page.reload();
+  await page.locator('#selectMage:visible').waitFor();
+  console.log('Boss-Only preference, class builds, boss room, skill bar and practice progress checked');
+}
+
 (async()=>{
   const scratch=path.join(app,".build-tools");
   fs.mkdirSync(scratch,{recursive:true});
@@ -168,6 +236,7 @@ async function verifyBossCasts(page,dir,type,cls,layout=false){
     const clean=await page.evaluate(()=>({profile:window.__testProfile,muted:localStorage.getItem('fiesta-survivors.muted'),best:document.querySelector('#record').textContent}));
     assert.deepEqual(clean.profile.staffs,['shortstaff']);assert.equal(clean.profile.runs,0);assert.equal(clean.profile.materials.Elrue,0);assert.deepEqual(clean.profile.pets,[]);assert.equal(clean.muted,'1');assert.equal(clean.best,'');
 
+    await verifyBossOnly(page,dir);
     await page.waitForTimeout(700);await page.screenshot({path:path.join(dir,"mage.jpg")});
     assert(await page.locator('#start').isDisabled());
     await require("./minimap-browser.cjs")(page);

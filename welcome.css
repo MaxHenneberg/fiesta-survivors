@@ -13,6 +13,10 @@ body[data-mode=title] #title-foot{display:none}
 .figure-choice:focus-visible{outline:2px solid #fff8b8;outline-offset:2px}
 .select-card{position:absolute;right:6%;top:50%;transform:translateY(-50%);width:min(34%,360px);padding:clamp(16px,2.5vw,32px);background:linear-gradient(140deg,#122b2af5,#1b3533ed);border:1px solid #c6ab75;box-shadow:inset 0 0 0 5px #213937,0 15px 45px #0b222966}.select-card h1{font:clamp(36px,4vw,62px)/1 Georgia;margin:18px 0 8px;color:#f4deb6}.select-card p{line-height:1.55;color:#d6e0d7;font-size:14px;margin:14px 0}.select-card .kit{font-size:12px;color:#dfc68e}.select-card .secondary{margin:0 0 12px}.select-card .text-button{display:block}.select-card .primary:disabled{display:none}
 .dev-tools{margin-top:9px;padding-top:7px;border-top:1px solid #c6ab7550;font-size:11px;color:#c8d4ca}.dev-tools summary{width:max-content;cursor:pointer;color:#e6d2a6;text-decoration:underline;text-underline-offset:3px}.dev-tools p{margin:7px 0;font-size:11px}.dev-tools .secondary{display:block;width:100%;margin:5px 0;padding:5px 8px;font-size:11px}.dev-tools .secondary:disabled{opacity:.55;cursor:wait}.dev-tools #devStatus{display:block;min-height:1.3em;color:#ffed9c;font-size:11px}
+.dev-tools .dev-toggle{display:flex;align-items:center;gap:6px;min-height:28px;width:fit-content;color:#f4deb6;font-size:12px;font-weight:600;cursor:pointer}
+.dev-tools .dev-toggle input{width:15px;height:15px;margin:0;accent-color:#e1bd78;cursor:pointer}
+.dev-tools .dev-toggle input:focus-visible{outline:2px solid #fff8b8;outline-offset:3px}
+#bossOnlyHint{display:block;color:#d6e0d7;font-size:11px;line-height:1.35;margin-bottom:6px}
 body[data-mode=title] .select-card{top:auto;bottom:4%;left:50%;right:auto;transform:translateX(-50%);width:min(420px,86vw);padding:16px 20px}
 body[data-mode=title] .select-card h1{font-size:27px;margin:5px 0}
 body[data-mode=title] .select-card p{margin:5px 0;font-size:12px}

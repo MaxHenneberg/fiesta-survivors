@@ -35,6 +35,8 @@ Das Schattenverlies verwendet die vier verbundenen Kammern in `Job1_Dn01.shbd`. 
 
 Das Mondscheingrab nutzt in `tools/export_bay.py` das Originalfeld `EldCem01` mit dem zentralen Wegekreuz (Minimap etwa x=208–380, y=158–292). Der Weltkartenpunkt stammt aus dem Knoten `WM08Nor` in `worldmap.nif`. Die Magier-Freischaltung liegt im Ausrüstungsprofil. Die fünf Wellen verwenden die gebietsweite Spawnfrequenz und je Welle konfigurierbare Gewichte für Zombie, Geist und magischen Stab. Gebietsspezifische Gegner, Tier-2-Material und beide unabhängigen Waffenwürfe stehen in `balancing/moon/`. `boot.js` liest die optionale Originalmusik `PK_Horror01.mp3` beim Clientimport.
 
+**Boss-Only** speichert seine Einstellung lokal und startet das gewählte Gebiet direkt mit dem Boss. Die Simulation setzt Stufe 20, volle Klassen-Lebenspunkte und sämtliche Skills des Klassenpools auf Rang 5. Das Schattenverlies startet dafür in der letzten Kammer. Der Übungsrun überspringt Wellen und vergibt keine Beute, Freischaltungen oder Rekorde.
+
 Die Entwickleroption **Unlock-All** in der Charakterauswahl füllt das lokale Profil über die Waffen-, Rüstungs- und Begleiterkataloge. Die Materialvorräte richten sich nach den konfigurierten Schmiedetiers. Die zwei Originaltaschen aus `ChrInv.nif` schalten zwischen festen Sammlungsplätzen für Tier 1 und Tier 2 um. `armor-data.js` ordnet Tutorial- und Finsternisvarianten ihren Plätzen zu. `character.js` zeigt gefundene Varianten mit ihren jeweiligen Verstärkungen an.
 
 ## Lokal prüfen
