@@ -654,7 +654,7 @@
         }
         for(const copy of copies){
           ring(copy.x,copy.y,.12,.76,copy.color,3);
-          this.bossMarker(copy,copy.symbol,copy.color,2.85);
+          this.bossMarker(copy,copy.symbol,copy.color,.2);
         }
         this.bossMarker(center,symbol+"  "+name,color,2.8);
       }
