@@ -5,6 +5,8 @@
     precision highp float;
     attribute vec3 aPos, aNext, aNormal;
     attribute vec2 aUV;
+    attribute float aOpacity;
+    varying float vOpacity;
     uniform vec4 uObject, uCamera, uView;
     uniform vec3 uAnim;
     varying vec2 vUV;
@@ -19,7 +21,7 @@
       vec2 plane=vec2(ca*d.x+sa*d.y,-sa*d.x+ca*d.y);
       gl_Position=vec4(plane.x*uView.x,(plane.y*uView.z+d.z*uView.w)*uView.y,
                        (plane.y*uView.w-d.z*uView.z)/160.0,1.0);
-      vUV=aUV;
+      vUV=aUV;vOpacity=aOpacity;
       if(uAnim.z>0.5)gl_Position=vec4(aPos.xy,0.9999,1.);
     }`;
   const fragment = `
@@ -29,6 +31,8 @@
     uniform vec4 uSurface;
     uniform vec3 uPlayer;
     uniform vec2 uViewport;
+    uniform vec3 uWaterFrame;
+    varying float vOpacity;
     varying vec2 vUV;
     varying vec3 vNormal,vWorld;
     float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -58,7 +62,10 @@
         }
         gl_FragColor=vec4(color,1.);return;
       }
-      if(uSurface.x>3.5){gl_FragColor=texture2D(uTex,vUV);return;}
+      if(uSurface.x>3.5){
+        vec4 water=texture2D(uTex,vec2(vUV.x*uWaterFrame.y+uWaterFrame.z,vUV.y));
+        gl_FragColor=vec4(water.rgb,water.a*vOpacity*uWaterFrame.x);return;
+      }
       if(uSurface.x>1.5){
         float r=length(vUV-.5)*2.;
         if(r>1.)discard;
@@ -106,9 +113,10 @@
       gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
       gl.useProgram(program);
       this.locations={};
-      for(const n of ["uObject","uCamera","uView","uAnim","uTex","uTown","uShip","uWater","uFoliage","uWeaponTex","uWeaponGlow","uDungeon","uMirror","uSurface","uPlayer","uViewport"])
+      for(const n of ["uObject","uCamera","uView","uAnim","uTex","uTown","uShip","uWater","uFoliage","uWeaponTex","uWeaponGlow","uWaterFrame","uDungeon","uMirror","uSurface","uPlayer","uViewport"])
         this.locations[n]=gl.getUniformLocation(program,n);
       for(const n of ["aPos","aNext","aNormal","aUV"]){this.locations[n]=gl.getAttribLocation(program,n);gl.enableVertexAttribArray(this.locations[n]);}
+      this.locations.aOpacity=gl.getAttribLocation(program,"aOpacity");
       this.textures={};this.ready=Promise.all(Object.entries(assets.textures).map(([id,url])=>{
         const tex=gl.createTexture();this.textures[id]=tex;
         return new Promise((resolve,reject)=>{
@@ -157,7 +165,7 @@
     mesh(m){
       const gl=this.gl,indices=binary(m.i,Uint16Array);
       const mesh={p:this.buffer(binary(m.p,Float32Array)),n:this.buffer(binary(m.n,Int8Array)),
-        uv:this.buffer(binary(m.uv,Float32Array)),i:this.buffer(indices,gl.ELEMENT_ARRAY_BUFFER),count:indices.length,t:m.t,bounds:m.bounds,water:m.water,terrain:m.t?.startsWith("roucos03/terrain-"),effectAnchors:m.effectAnchors,effectAxes:m.effectAxes,weaponId:m.weaponId,armorSlot:m.armorSlot,armorSet:m.armorSet};
+        uv:this.buffer(binary(m.uv,Float32Array)),i:this.buffer(indices,gl.ELEMENT_ARRAY_BUFFER),count:indices.length,t:m.t,bounds:m.bounds,water:m.water,opacity:m.opacity?this.buffer(binary(m.opacity,Uint8Array)):null,terrain:m.t?.startsWith("roucos03/terrain-"),effectAnchors:m.effectAnchors,effectAxes:m.effectAxes,weaponId:m.weaponId,armorSlot:m.armorSlot,armorSet:m.armorSet};
       if(m.frames)mesh.frames=m.frames.map(f=>this.buffer(Float32Array.from(binary(f,Int16Array),n=>n/4096)));
       return mesh;
     }
@@ -319,7 +327,15 @@
         if(x1<c.x-radius||y1<c.y-radius||x0>c.x+radius||y0>c.y+radius)continue;
         if(m.water){
           gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+          const {frames,duration}=m.water;
+          const frame=duration?Math.floor((this.step%duration)*frames.length/duration):0;
+          gl.uniform3fv(l.uWaterFrame,frames[frame]);
+          if(m.opacity){
+            gl.enableVertexAttribArray(l.aOpacity);gl.bindBuffer(gl.ARRAY_BUFFER,m.opacity);
+            gl.vertexAttribPointer(l.aOpacity,1,gl.UNSIGNED_BYTE,true,0,0);
+          }else gl.vertexAttrib1f(l.aOpacity,1);
           this.drawMesh(m,0,0,0,1,0,4);
+          if(m.opacity)gl.disableVertexAttribArray(l.aOpacity);
           gl.depthMask(true);gl.disable(gl.BLEND);
         }else this.drawMesh(m,0,0,0,1,0,0,0,null,!m.terrain);
       }

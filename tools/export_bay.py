@@ -111,6 +111,29 @@ def navigation(api, field, decks, heights, view):
                 terrain=dict(x=vx-ORIGIN_X,y=vy-ORIGIN_Y,w=ex-vx+1,h=ey-vy+1,z=api.pack(relief,'<f4')))
 
 
+def water_material(api, shape):
+    """Sample the native shore foam's material alpha and base-texture transform."""
+    material = next(p for p in shape.properties if isinstance(p,api.N.NiMaterialProperty))
+    texturing = next(p for p in shape.properties if isinstance(p,api.N.NiTexturingProperty))
+    alpha = next((c for c in material.get_controllers() if isinstance(c,api.N.NiAlphaController)), None)
+    uv = {c.operation:c for c in texturing.get_controllers()
+          if isinstance(c,api.N.NiTextureTransformController) and c.texture_slot==0}
+    duration = max([c.stop_time for c in [alpha,*uv.values()] if c] or [0])
+    count = max(1,round(duration*24))
+    def sample(controller, default, time):
+        if controller is None:
+            return default
+        return float(api.sample_key(controller.interpolator.data.data.keys,time,default))
+    frames = []
+    for i in range(count):
+        t = i*duration/count
+        # Both foam layers scale across U around the native 0.5 UV pivot.
+        scale = sample(uv.get(3),1,t)
+        offset = sample(uv.get(0),0,t)+(1-scale)*texturing.base_texture.center_offset.u
+        frames.append([round(sample(alpha,material.alpha,t),5),round(scale,5),round(offset,5)])
+    return dict(duration=duration,frames=frames)
+
+
 def export(api):
     field = api.CLIENT/'resmap/field/RouCos03'
     heightfile = field/'BigCoast.HTD'
@@ -164,7 +187,9 @@ def export(api):
         pos = ((v@transform)[:,:3]-ORIGIN)/UNIT
         part = api.mesh(pos,n@transform[:3,:3],uv,idx,api.texture(api.source(g)))
         part['bounds'] = [*pos[:,:2].min(0),*pos[:,:2].max(0)]
-        part['water'] = True
+        part['water'] = water_material(api,g)
+        if g.data.has_vertex_colors:
+            part['opacity'] = api.pack([round(c.a*255) for c in g.data.vertex_colors],'u1')
         water.append(part)
     scene.extend(sorted(water,key=lambda p:p['t']!='water_blue.dds'))
     return scene,navigation(api,field,decks,heights,view)
