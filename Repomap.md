@@ -19,6 +19,8 @@ Diese Karte wird bei jedem erfolgreichen Aufgabenabschluss gemeinsam mit [AGENTS
 
 Die Bucht der Gier wird in [tools/export_bay.py](tools/export_bay.py) aus `RouCos03` importiert. Der Referenzausschnitt beginnt auf der 512 × 512 Pixel großen Minikarte bei (120, 164) und misst 108 × 95 Pixel. Gelände und Laufhöhe verwenden dieselben HTD-Dreiecke. Materialschichten, Uferwasser und platzierte Objekte stammen aus INI, BMP, NIF und SHMD. Die begehbare Insel ergibt sich aus der SHBD-Kollision und den gesperrten Brückendecks.
 
+Die Simulation würfelt kritische Treffer beim Einschlag pro Gegner aus. Die Basis und der Schadensfaktor stehen in `balancing/player.json`, der Waffenbonus richtet sich nach der Gegenstandsstufe im Schmiedekatalog. Der Renderer projiziert die Schadenszahlen über das getroffene Monster und zeichnet die beim Clientimport aus `reseffect/Number.nif` extrahierten Originalziffern.
+
 ## Lokal prüfen
 
 Kommandos aus dem Repository-Stamm ausführen. Für den Browserimport eine Fiesta-Installation bereithalten.
@@ -31,6 +33,4 @@ Kommandos aus dem Repository-Stamm ausführen. Für den Browserimport eine Fiest
 
 ## Deployment und Sprint-Abnahme
 
-[.github/workflows/pages.yml](.github/workflows/pages.yml) reagiert auf Pushes nach `main` und auf manuelle Auslösung. Der Job stellt in `dist/` ausgewählte HTML-, CSS- und JavaScript-Dateien sowie `tools/`, `vendor/` und `balancing/` zusammen und veröffentlicht das Ergebnis auf GitHub Pages. Neue Dateien im Repository-Stamm müssen gegebenenfalls in die Kopierliste aufgenommen werden.
-
-Der eingecheckte Workflow enthält keinen PR-Trigger und keinen automatisierten Testjob. Für eine Story-Abnahme muss das tatsächliche Deployment separat dem jeweiligen PR-Commit zugeordnet werden. Die Abnahmebedingungen stehen in [AGENTS.md](AGENTS.md).
+[.github/workflows/pages.yml](.github/workflows/pages.yml) führt die portablen Integrationsprüfungen aus und erstellt das statische Pages-Paket für `main` sowie die offenen PRs aus diesem Repository. Die PR-Vorschau liegt unter `pr/<Nummer>/`; ihre `commit.txt` enthält die veröffentlichte SHA. Das GitHub-Environment muss das Deployment des auslösenden Branches zulassen. Abnahmebedingungen stehen in [AGENTS.md](AGENTS.md).

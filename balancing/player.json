@@ -16,6 +16,7 @@
     "dash_duration": 0.23,
     "dash_invulnerability": 0.34
   },
+  "critical": {"base_chance": 0.05, "weapon_level_bonus": {"8": 0.02, "15": 0.03}, "multiplier": 1.5},
   "attack_interval": 0.7,
   "magnet_radius": 4.2,
   "enemy_damage_multiplier": 0.4,
@@ -120,7 +121,6 @@
       "critical_chance": 0.15,
       "critical_rank": 0.03,
       "critical_max": 0.5,
-      "critical_multiplier": 1.5,
       "bow_first": 3,
       "bow_rank": 4,
       "crossbow_rank": 4,

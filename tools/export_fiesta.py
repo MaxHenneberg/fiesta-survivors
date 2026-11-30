@@ -78,6 +78,11 @@ def texture(src):
     name = src.file_name.decode("latin1").split("\\")[-1].lower()
     if name in textures:
         return name
+    return save_texture(name, embedded_image(src))
+
+
+def embedded_image(src):
+    name = src.file_name.decode("latin1")
     p = src.pixel_data
     if not p:
         raise ValueError(f"Missing embedded texture: {name}")
@@ -91,7 +96,7 @@ def texture(src):
         im = Image.frombytes("RGBA" if p.pixel_format else "RGB", size, raw)
     else:
         raise ValueError(f"Unsupported texture format {p.pixel_format}: {name}")
-    return save_texture(name, im)
+    return im
 
 
 def matrix(node):
