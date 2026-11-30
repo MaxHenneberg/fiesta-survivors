@@ -269,9 +269,10 @@ const media=["ressound/Field_BRIGHT02.mp3","ressound/PK_Horror01.mp3",...["SFX_C
           }
           r.dungeon.elapsed=FiestaBalance.maps.specialization.mob.wave_scaling.at(-1).duration-.025;
         }
-        r.time=299.98;r.tick(.01);
+        const bossTime=FiestaBalance.maps[area].mob.wave_scaling.reduce((total,wave)=>total+wave.duration,0);
+        r.time=bossTime-.02;r.tick(.01);
         if(r.boss)return {error:'boss appeared early'};
-        r.time=299.99;r.tick(.02);
+        r.time=bossTime-.01;r.tick(.02);
         if(!r.boss||r.boss.type!==type)return {error:'wrong or missing boss',type:r.boss?.type};
         return {bossClass:r.boss.classId,maxHP:r.boss.maxHP};
       },{area,type,cls});
