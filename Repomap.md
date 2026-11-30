@@ -1,0 +1,34 @@
+# Repository-Karte · Fiesta Survivors
+
+Fiesta Survivors ist ein statisches WebGL-Browserspiel. Der Spieler wählt seinen lokal installierten Fiesta-Online-Sprachordner im Browser aus. Der Clientordner mit `reschar/` und `resmap/` dient als Datenquelle. Die Entwicklung erfolgt im separaten Git-Repository. Bedienung und Ersteinrichtung beschreibt die [README](README.md).
+
+Diese Karte wird bei jedem erfolgreichen Aufgabenabschluss gemeinsam mit [AGENTS.md](AGENTS.md) abgeglichen und bei Änderungen an Struktur, Einstiegspunkten oder Abläufen aktualisiert.
+
+## Vom Start bis zum Spiel
+
+| Einstieg | Zuständigkeit |
+| --- | --- |
+| [Start.cmd](Start.cmd), [server.cjs](server.cjs) | Lokaler Start und statischer HTTP-Server, standardmäßig unter `http://127.0.0.1:43772/`. Host und Port lassen sich mit `FIESTA_HOST` und `FIESTA_PORT` setzen. |
+| [index.html](index.html), [boot.js](boot.js) | HTML-Oberfläche, Reihenfolge der klassischen Browser-Skripte und Anwendungsstart. Bei neuen Laufzeitdateien auch die Auslieferung im Pages-Workflow prüfen. |
+| [import-files.json](import-files.json), [import-worker.js](import-worker.js), [tools/](tools/), [vendor/](vendor/) | Dateiliste, Konvertierung im Worker, Python-Exporter und mitgelieferte Laufzeitbibliotheken. Die ausgewählten Originaldateien bleiben lokal. IndexedDB hält die konvertierten Daten für Folgestarts bereit. |
+| [character.js](character.js), [worldmap.js](worldmap.js) | Charakterauswahl und Gebietsauswahl. Zugehörige Styles stehen in `character.css` und `worldmap.css`. |
+| [game.js](game.js), [balancing.js](balancing.js), [balancing/](balancing/) | Spielsimulation und Balance-Konfiguration. Spieler- und Charakterwerte stehen direkt in `balancing/`, Gegner und Beute in den Gebietsordnern. Format und Schemas sind unter [balancing/README.md](balancing/README.md) dokumentiert. |
+| [armor-data.js](armor-data.js), [forge.js](forge.js), [forge-ui.js](forge-ui.js), [pets.js](pets.js) | Rüstungsdaten, Schmiedelogik, Schmiedeoberfläche und Begleiter. |
+| [render.js](render.js), [spell-effects.js](spell-effects.js), [ui.js](ui.js) | Darstellung der Spielwelt, Zaubereffekte und Spieloberfläche. Der Bossrahmen nutzt TargetWin.nif und den in mob.json hinterlegten Namen und Porträtverweis. Das Spiegelbild zeigt die ausgewählte Klasse mit dem Schatten-Shader. Allgemeine Styles liegen in `style.css`, spezialisierte unter anderem in `forge.css` und `welcome.css`. |
+| [assets/](assets/), [tests/](tests/) | Lokale Ressourcen für Entwicklung und Tests sowie Simulations-, Browser- und Exportprüfungen. Das Modellpaket `assets/roumen.js` lässt sich laut README mit `python tools/export_fiesta.py` erzeugen. |
+
+## Lokal prüfen
+
+Kommandos aus dem Repository-Stamm ausführen. Für den Browserimport eine Fiesta-Installation bereithalten.
+
+| Prüfung | Kommando und Voraussetzungen |
+| --- | --- |
+| Simulation und Geometrie | `node --test tests/game.test.js`. Weitere fachliche Tests liegen als `*.test.js` unter `tests/`, etwa für Balancing, Ausrüstung und Klassenfähigkeiten. |
+| Spiel im Browser | `node tests/browser.cjs` mit Playwright und Chrome. Bei Bedarf `PLAYWRIGHT_MODULE` und `FIESTA_CLIENT_DIR` setzen. Spezialisierte Browserläufe umfassen etwa `tests/forge-browser.cjs`, `tests/hud-layout-browser.cjs` und `tests/worldmap-browser.cjs`. |
+| Asset-Konvertierung | Die Python-Prüfungen heißen `tests/*_test.py`. Für den lokalen Fiesta-Exporter nennt die README NumPy, Pillow und PyFFI 2.2.3. |
+
+## Deployment und Sprint-Abnahme
+
+[.github/workflows/pages.yml](.github/workflows/pages.yml) reagiert auf Pushes nach `main` und auf manuelle Auslösung. Der Job stellt in `dist/` ausgewählte HTML-, CSS- und JavaScript-Dateien sowie `tools/`, `vendor/` und `balancing/` zusammen und veröffentlicht das Ergebnis auf GitHub Pages. Neue Dateien im Repository-Stamm müssen gegebenenfalls in die Kopierliste aufgenommen werden.
+
+Der eingecheckte Workflow enthält keinen PR-Trigger und keinen automatisierten Testjob. Für eine Story-Abnahme muss das tatsächliche Deployment separat dem jeweiligen PR-Commit zugeordnet werden. Die Abnahmebedingungen stehen in [AGENTS.md](AGENTS.md).

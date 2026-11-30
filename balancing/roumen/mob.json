@@ -34,7 +34,7 @@
   "kingslime": {
     "name": "Schleimkönig",
     "portrait": "KingSlime",
-    "base_hp": 620,
+    "base_hp": 1240,
     "base_dmg": 21,
     "speed": 1.95,
     "xp": 0
@@ -42,7 +42,7 @@
   "wave_scaling": [
     {
       "duration": 45,
-      "hp_modifer_end": 1.0975,
+      "hp_modifer_end": 1.2,
       "dmg_modifer_end": 1.0975,
       "loot_modifier_end": 1,
       "speed_modifier": 1,
@@ -50,7 +50,7 @@
     },
     {
       "duration": 45,
-      "hp_modifer_end": 1.195,
+      "hp_modifer_end": 1.5,
       "dmg_modifer_end": 1.195,
       "loot_modifier_end": 1,
       "speed_modifier": 1.045,
@@ -58,7 +58,7 @@
     },
     {
       "duration": 45,
-      "hp_modifer_end": 1.2925,
+      "hp_modifer_end": 2,
       "dmg_modifer_end": 1.2925,
       "loot_modifier_end": 1,
       "speed_modifier": 1.09,
@@ -66,7 +66,7 @@
     },
     {
       "duration": 45,
-      "hp_modifer_end": 1.39,
+      "hp_modifer_end": 2.5,
       "dmg_modifer_end": 1.39,
       "loot_modifier_end": 1,
       "speed_modifier": 1.135,
@@ -74,7 +74,7 @@
     },
     {
       "duration": 120,
-      "hp_modifer_end": 1.65,
+      "hp_modifer_end": 4,
       "dmg_modifer_end": 1.65,
       "loot_modifier_end": 1,
       "speed_modifier": 1.18,
