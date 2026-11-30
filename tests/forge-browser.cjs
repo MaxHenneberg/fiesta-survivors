@@ -9,8 +9,8 @@ module.exports = async function verifyForge(page, screenshots) {
     },{weapon,material});
     await page.setViewportSize({width,height:800});
     await page.reload();await page.locator("#forgeOpen:visible").click();
-    const chance=await page.evaluate(level=>FiestaBalance.player.enhancement.success_rate[level],weapon);
-    assert.match(await page.locator("#forgeStats").innerText(),new RegExp(Math.round(chance*100)+" % Chance"));
+    const chance=await page.evaluate(level=>FiestaBalance.player.enhancement.tiers[1].weapon.success_rate[level],weapon);
+    assert.match(await page.locator("#forgeStats").innerText(),new RegExp(Math.round(chance*100)+" % Erfolg"));
     const board=page.locator("#forgeBoard");
     assert((await board.boundingBox()).width<=width);
     await page.locator("#forgeWeaponSlot").hover();
