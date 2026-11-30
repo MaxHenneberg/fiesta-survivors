@@ -138,32 +138,26 @@
       if(e.hp>0)return;
       this.kills++;
       this.fx("burst",e.x,e.y,creatures[e.type].color,.40,1.2);
-      if(e.type===mapOf(this.area).mob.spawn.boss){
+      const loot=mapOf(this.area).loot,wave=waveAt(this.area,this.time),boss=e.type===mapOf(this.area).mob.spawn.boss;
+      for(const [group,settings] of Object.entries(loot._groups||{})){
+        const candidates=Object.entries(loot).filter(([id,item])=>item.group===group&&(!item.boss_only||boss)&&this.time>=(item.available_after||0)&&(!item.class||item.class===this.classId)&&this.canDropGrouped?.(id,item)!==false);
+        const total=candidates.reduce((sum,[,item])=>sum+(item.base_chance??1),0);
+        if(!total||this.random()>=settings.base_chance*wave.loot)continue;
+        let roll=this.random()*total,chosen=candidates[candidates.length-1];for(const entry of candidates){roll-=entry[1].base_chance??1;if(roll<0){chosen=entry;break;}}
+        const [id,item]=chosen;
+        if(item.category==='material'){if(boss)this.materials[id]=(this.materials[id]||0)+1;else this.gems.push({x:e.x+.25,y:e.y+.18,material:id,age:0});}
+        else if(item.category==='armor'){if(boss)this.onArmor?.(id);else this.gems.push({x:e.x-.3,y:e.y+.2,armor:id,age:0});}
+        else if(item.category==='pet'){if(boss)this.petSystem?.collect(this,{pet:id});else this.gems.push({x:e.x-.25,y:e.y+.18,pet:id,age:0});}
+        else if(item.category==='weapon'){if(boss)this.onWeaponPickup?.(id);else this.gems.push({x:e.x+.35,y:e.y-.2,weapon:id,age:0});}
+      }
+      if(boss){
         this.onBossReward?.(this,e);
-        for(const [id,item] of Object.entries(mapOf(this.area).loot))if(item.category==="material"&&item.boss_only&&this.random()<item.base_chance)this.materials[id]=(this.materials[id]||0)+1;
+        for(const [id,item] of Object.entries(loot))if(item.category==="material"&&!item.group&&item.boss_only&&this.time>=(item.available_after||0)&&this.random()<item.base_chance)this.materials[id]=(this.materials[id]||0)+1;
         this.phase="won";this.events.push("end");return;
       }
       const experience=mapOf(this.area).loot.experience;
       if(experience&&!experience.boss_only&&(experience.base_chance>=1||this.random()<experience.base_chance*waveAt(this.area,this.time).loot))this.gems.push({x:e.x,y:e.y,value:Math.ceil(mobOf(this.area,e.type).xp*mapOf(this.area).mob.xp_multiplier),age:0});
-      const lootRoll=(Math.sin(e.seed*127.1+e.id*311.7)*43758.5453)%1;
-      const loot=mapOf(this.area).loot,wave=waveAt(this.area,this.time);
-      const armor=Object.values(loot).filter(x=>x.category==="armor"&&x.class===this.classId&&!x.boss_only);
-      const chance=(entry)=>(entry.base_chance+(loot._groups[entry.group].end_chance-entry.base_chance)*wave.lootProgress)*wave.loot;
-      if(armor.length&&Math.abs(lootRoll)<armor.reduce((sum,entry)=>sum+chance(entry),0))this.onArmorDrop?.(this,e);
-      this.petSystem?.drop(this,e);
       this.onWeaponDrop?.(this,e,wave.loot);
-      // Material chance rises throughout the round. Xir is available in its last minute.
-      const materials=Object.entries(loot).filter(([id,v])=>v.category==="material"&&!v.boss_only&&this.time>=(v.available_after||0));
-      const materialGroup=loot._groups.material;
-      if(materials.length&&this.random()<(materialGroup.base_chance+(materialGroup.end_chance-materialGroup.base_chance)*wave.lootProgress)*wave.loot){
-        const roll=this.random(),ranked=materials.filter(([id,v])=>v.roll_below!==undefined).sort((a,b)=>a[1].roll_below-b[1].roll_below);
-        const fallback=materials.filter(([id,v])=>v.roll_below===undefined);
-        let chosen=ranked.find(([id,v])=>roll<v.base_chance/materialGroup.base_chance);
-        if(!chosen&&fallback.length===1)chosen=fallback[0];
-        else if(!chosen&&fallback.length){let n=this.random()*fallback.reduce((sum,[id,v])=>sum+v.base_chance,0);chosen=fallback[fallback.length-1];for(const item of fallback){n-=item[1].base_chance;if(n<0){chosen=item;break;}}}
-        chosen ||= ranked[ranked.length-1];
-        if(chosen)this.gems.push({x:e.x+.25,y:e.y+.18,material:chosen[0],age:0});
-      }
     }
     levelUp(){
       if(this.level>=Object.keys(balance().character).length)return;

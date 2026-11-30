@@ -1,22 +1,22 @@
 {
   "1": {
-    "xp_needed": 3,
-    "hp": 80
-  },
-  "2": {
-    "xp_needed": 4,
-    "hp": 80
-  },
-  "3": {
     "xp_needed": 5,
     "hp": 80
   },
+  "2": {
+    "xp_needed": 5,
+    "hp": 80
+  },
+  "3": {
+    "xp_needed": 8,
+    "hp": 80
+  },
   "4": {
-    "xp_needed": 6,
+    "xp_needed": 8,
     "hp": 80
   },
   "5": {
-    "xp_needed": 8,
+    "xp_needed": 10,
     "hp": 80
   },
   "6": {
@@ -24,7 +24,7 @@
     "hp": 80
   },
   "7": {
-    "xp_needed": 12,
+    "xp_needed": 15,
     "hp": 80
   },
   "8": {
@@ -32,11 +32,11 @@
     "hp": 80
   },
   "9": {
-    "xp_needed": 18,
+    "xp_needed": 20,
     "hp": 80
   },
   "10": {
-    "xp_needed": 22,
+    "xp_needed": 25,
     "hp": 80
   },
   "11": {

@@ -1,0 +1,930 @@
+{
+  "character": {
+    "1": {
+      "xp_needed": 3,
+      "hp": 80
+    },
+    "2": {
+      "xp_needed": 4,
+      "hp": 80
+    },
+    "3": {
+      "xp_needed": 5,
+      "hp": 80
+    },
+    "4": {
+      "xp_needed": 6,
+      "hp": 80
+    },
+    "5": {
+      "xp_needed": 8,
+      "hp": 80
+    },
+    "6": {
+      "xp_needed": 10,
+      "hp": 80
+    },
+    "7": {
+      "xp_needed": 12,
+      "hp": 80
+    },
+    "8": {
+      "xp_needed": 15,
+      "hp": 80
+    },
+    "9": {
+      "xp_needed": 18,
+      "hp": 80
+    },
+    "10": {
+      "xp_needed": 22,
+      "hp": 80
+    },
+    "11": {
+      "xp_needed": 27,
+      "hp": 80
+    },
+    "12": {
+      "xp_needed": 33,
+      "hp": 80
+    },
+    "13": {
+      "xp_needed": 40,
+      "hp": 80
+    },
+    "14": {
+      "xp_needed": 48,
+      "hp": 80
+    },
+    "15": {
+      "xp_needed": 58,
+      "hp": 80
+    },
+    "16": {
+      "xp_needed": 70,
+      "hp": 80
+    },
+    "17": {
+      "xp_needed": 84,
+      "hp": 80
+    },
+    "18": {
+      "xp_needed": 101,
+      "hp": 80
+    },
+    "19": {
+      "xp_needed": 122,
+      "hp": 80
+    },
+    "20": {
+      "xp_needed": 147,
+      "hp": 80
+    }
+  },
+  "player": {
+    "classes": {
+      "mage": {
+        "hp_modifier": 1,
+        "power": 16
+      },
+      "hunter": {
+        "hp_modifier": 1.25,
+        "power": 19
+      }
+    },
+    "movement": {
+      "speed": 4.9,
+      "dash_speed": 15,
+      "dash_cooldown": 3.2,
+      "dash_duration": 0.23,
+      "dash_invulnerability": 0.34
+    },
+    "attack_interval": 0.7,
+    "magnet_radius": 4.2,
+    "enemy_damage_multiplier": 0.4,
+    "defense_coefficient": 5,
+    "invulnerability": 0.88,
+    "weapon_power": {
+      "shortstaff": 16,
+      "longstaff": 18,
+      "magicstaff": 22,
+      "roumenstaff": 26,
+      "shortbow": 16,
+      "longbow": 18,
+      "lightbow": 22,
+      "battlebow": 22,
+      "crossbow": 26
+    },
+    "enhancement": {
+      "bonus_per_level": 0.08,
+      "double_chance": 0.08,
+      "maximum": 10,
+      "material_by_tier": [
+        "Elrue",
+        "Lix",
+        "Xir",
+        "Karis"
+      ],
+      "material_levels_per_tier": 3,
+      "initial_strength": 16,
+      "success_rate": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    },
+    "skills": {
+      "mage": {
+        "power_increment": 5.6,
+        "fire": {
+          "cooldown": 2.8,
+          "base_damage": 9,
+          "rank_damage": 5,
+          "splash_radius": 1.2,
+          "splash_radius_rank": 0.2,
+          "splash_damage": 0.7
+        },
+        "ice": {
+          "cooldown": 2.1,
+          "base_damage": 9,
+          "rank_damage": 5,
+          "slow_duration": 1.2,
+          "slow_duration_rank": 0.3
+        },
+        "lightning": {
+          "cooldown": 3.5,
+          "base_damage": 8,
+          "rank_damage": 4,
+          "max_targets": 5,
+          "range": 3.8
+        },
+        "aura": {
+          "cooldown": 2.75,
+          "base_damage": 9,
+          "rank_damage": 7,
+          "radius": 2.8,
+          "radius_rank": 0.48
+        }
+      },
+      "hunter": {
+        "aimed": {
+          "cooldown": 2.4,
+          "multiplier": 1.4
+        },
+        "power": {
+          "cooldown": 3.1,
+          "multiplier": 1.9
+        },
+        "poison": {
+          "cooldown": 4.5,
+          "multiplier": 1,
+          "dot_damage": 3
+        },
+        "bone": {
+          "cooldown": 4.8,
+          "multiplier": 1.2,
+          "dot_damage": 4
+        },
+        "multi": {
+          "cooldown": 5,
+          "multiplier": 1.1,
+          "range": 3.5,
+          "max_targets": 15
+        },
+        "rank_damage": 5,
+        "dot_duration": 20,
+        "critical_chance": 0.15,
+        "critical_rank": 0.03,
+        "critical_max": 0.5,
+        "critical_multiplier": 1.5,
+        "bow_first": 3,
+        "bow_rank": 4,
+        "crossbow_rank": 4,
+        "dodge_increment": 0.04,
+        "dodge_max": 0.8,
+        "protection_speed_modifier": 0.85
+      }
+    },
+    "armor_defense": {
+      "1000": 1,
+      "1001": 2,
+      "1002": 4,
+      "1003": 6,
+      "1004": 7,
+      "1005": 8,
+      "1006": 11,
+      "1007": 15,
+      "1500": 1,
+      "1501": 2,
+      "1502": 3,
+      "1503": 5,
+      "1504": 6,
+      "1505": 7,
+      "1506": 9,
+      "1507": 13,
+      "12948": 8,
+      "12949": 12,
+      "12950": 10,
+      "12951": 6,
+      "12952": 7,
+      "12953": 11,
+      "12954": 9,
+      "12955": 5,
+      "18000": 2,
+      "18001": 8,
+      "18100": 1,
+      "18101": 7,
+      "18200": 6,
+      "18300": 4,
+      "18301": 11,
+      "19000": 3,
+      "19001": 8,
+      "19100": 2,
+      "19101": 6,
+      "19200": 6,
+      "19300": 4,
+      "19301": 11
+    },
+    "legacy_armor_defense_per_level": 2,
+    "boss_abilities": {
+      "slime_charge_duration": 0.7,
+      "slime_charge_interval": 4.8,
+      "slime_charge_speed_modifier": 2.4,
+      "mirror_range": 8,
+      "mirror_attack_interval": 2.4,
+      "slow_speed_modifier": 0.48,
+      "projectile_speed": 19
+    },
+    "upgrade_max_ranks": {
+      "power": 8,
+      "fire": 8,
+      "ice": 8,
+      "lightning": 8,
+      "aura": 20,
+      "hunter_aimed": 19,
+      "hunter_power": 18,
+      "hunter_bow": 29,
+      "hunter_poison": 17,
+      "hunter_dodge": 28,
+      "hunter_bone": 17,
+      "hunter_multi": 19,
+      "hunter_crossbow": 27,
+      "hunter_aim": 9,
+      "hunter_protection": 1
+    },
+    "upgrade_invulnerability": 0.8,
+    "enemy_detection_range": 10.2,
+    "initial_attack_delay": 0.2,
+    "initial_aura_delay": 2,
+    "pickup_radius": 0.55,
+    "pickup_speed_base": 3.8,
+    "pickup_speed_gain": 3,
+    "projectile_collision_radius": 0.24,
+    "enemy_hit_radius": 0.7,
+    "slime_hit_radius": 1.6,
+    "dodge_invulnerability": 0.4,
+    "slime_initial_charge_delay": 4.2,
+    "mirror_initial_attack_delay": 1.5
+  },
+  "maps": {
+    "roumen": {
+      "mob": {
+        "slime": {
+          "base_hp": 12,
+          "base_dmg": 7,
+          "speed": 1.72,
+          "xp": 1
+        },
+        "kebing": {
+          "base_hp": 27,
+          "base_dmg": 9,
+          "speed": 2.12,
+          "xp": 2
+        },
+        "bat": {
+          "base_hp": 15,
+          "base_dmg": 6,
+          "speed": 3.3,
+          "xp": 2
+        },
+        "mushroom": {
+          "base_hp": 55,
+          "base_dmg": 14,
+          "speed": 1.46,
+          "xp": 4
+        },
+        "kingslime": {
+          "base_hp": 200,
+          "base_dmg": 5,
+          "speed": 1.95,
+          "xp": 0
+        },
+        "wave_scaling": [
+          {
+            "duration": 45,
+            "hp_modifer_end": 1.0975,
+            "dmg_modifer_end": 1.0975,
+            "loot_modifier_end": 1,
+            "speed_modifier": 1,
+            "loot_progress_end": 0.15
+          },
+          {
+            "duration": 45,
+            "hp_modifer_end": 1.195,
+            "dmg_modifer_end": 1.195,
+            "loot_modifier_end": 1,
+            "speed_modifier": 1.045,
+            "loot_progress_end": 0.3
+          },
+          {
+            "duration": 45,
+            "hp_modifer_end": 1.2925,
+            "dmg_modifer_end": 1.2925,
+            "loot_modifier_end": 1,
+            "speed_modifier": 1.09,
+            "loot_progress_end": 0.45
+          },
+          {
+            "duration": 45,
+            "hp_modifer_end": 1.39,
+            "dmg_modifer_end": 1.39,
+            "loot_modifier_end": 1,
+            "speed_modifier": 1.135,
+            "loot_progress_end": 0.6
+          },
+          {
+            "duration": 120,
+            "hp_modifer_end": 1.65,
+            "dmg_modifer_end": 1.65,
+            "loot_modifier_end": 1,
+            "speed_modifier": 1.18,
+            "loot_progress_end": 1
+          }
+        ],
+        "spawn": {
+          "boss": "kingslime",
+          "boss_time": 300,
+          "initial_count": 5,
+          "interval_start": 1.25,
+          "interval_per_second": 0.0018,
+          "interval_min": 0.7,
+          "boss_interval_modifier": 1.75,
+          "max_enemies": 65,
+          "pool": [
+            {
+              "after": 58,
+              "below": 0.17,
+              "mob": "mushroom"
+            },
+            {
+              "after": 33,
+              "below": 0.39,
+              "mob": "bat"
+            },
+            {
+              "after": 12,
+              "below": 0.66,
+              "mob": "kebing"
+            },
+            {
+              "after": 0,
+              "below": 1,
+              "mob": "slime"
+            }
+          ]
+        },
+        "xp_multiplier": 1.5
+      },
+      "loot": {
+        "1000": {
+          "base_chance": 1,
+          "boss_only": false,
+          "category": "armor",
+          "class": "hunter",
+          "group": "armor"
+        },
+        "1001": {
+          "base_chance": 1,
+          "boss_only": false,
+          "category": "armor",
+          "class": "hunter",
+          "group": "armor"
+        },
+        "1002": {
+          "base_chance": 1,
+          "boss_only": false,
+          "category": "armor",
+          "class": "hunter",
+          "group": "armor"
+        },
+        "1003": {
+          "base_chance": 1,
+          "boss_only": false,
+          "category": "armor",
+          "class": "hunter",
+          "group": "armor"
+        },
+        "1500": {
+          "base_chance": 1,
+          "boss_only": false,
+          "category": "armor",
+          "class": "mage",
+          "group": "armor"
+        },
+        "1501": {
+          "base_chance": 1,
+          "boss_only": false,
+          "category": "armor",
+          "class": "mage",
+          "group": "armor"
+        },
+        "1502": {
+          "base_chance": 1,
+          "boss_only": false,
+          "category": "armor",
+          "class": "mage",
+          "group": "armor"
+        },
+        "1503": {
+          "base_chance": 1,
+          "boss_only": false,
+          "category": "armor",
+          "class": "mage",
+          "group": "armor"
+        },
+        "longstaff": {
+          "base_chance": 1,
+          "boss_only": true,
+          "category": "weapon",
+          "class": "mage"
+        },
+        "longbow": {
+          "base_chance": 1,
+          "boss_only": true,
+          "category": "weapon",
+          "class": "hunter"
+        },
+        "Elrue": {
+          "base_chance": 1,
+          "boss_only": false,
+          "category": "material",
+          "group": "material",
+          "available_after": 0
+        },
+        "Lix": {
+          "base_chance": 1,
+          "boss_only": false,
+          "category": "material",
+          "group": "material",
+          "available_after": 90
+        },
+        "Xir": {
+          "base_chance": 1,
+          "boss_only": false,
+          "category": "material",
+          "group": "material",
+          "available_after": 240
+        },
+        "Karis": {
+          "base_chance": 0.5,
+          "boss_only": true,
+          "category": "material"
+        },
+        "honeying": {
+          "base_chance": 1,
+          "boss_only": false,
+          "category": "pet",
+          "group": "pet"
+        },
+        "puppet": {
+          "base_chance": 1,
+          "boss_only": false,
+          "category": "pet",
+          "group": "pet"
+        },
+        "_groups": {
+          "armor": {
+            "base_chance": 0.015
+          },
+          "material": {
+            "base_chance": 0.12
+          },
+          "pet": {
+            "base_chance": 0.025
+          }
+        },
+        "experience": {
+          "base_chance": 1,
+          "boss_only": false,
+          "category": "experience"
+        }
+      }
+    },
+    "bay": {
+      "mob": {
+        "maracrew": {
+          "base_hp": 15,
+          "base_dmg": 7,
+          "speed": 1.8,
+          "xp": 1
+        },
+        "marasailor": {
+          "base_hp": 26,
+          "base_dmg": 9,
+          "speed": 2.1,
+          "xp": 2
+        },
+        "maraelite": {
+          "base_hp": 50,
+          "base_dmg": 14,
+          "speed": 1.6,
+          "xp": 4
+        },
+        "mara": {
+          "base_hp": 200,
+          "base_dmg": 5,
+          "speed": 1.95,
+          "xp": 0
+        },
+        "wave_scaling": [
+          {
+            "duration": 45,
+            "hp_modifer_end": 1.20725,
+            "dmg_modifer_end": 1.20725,
+            "loot_modifier_end": 1,
+            "speed_modifier": 1,
+            "loot_progress_end": 0.15
+          },
+          {
+            "duration": 45,
+            "hp_modifer_end": 1.3145,
+            "dmg_modifer_end": 1.3145,
+            "loot_modifier_end": 1,
+            "speed_modifier": 1.045,
+            "loot_progress_end": 0.3
+          },
+          {
+            "duration": 45,
+            "hp_modifer_end": 1.42175,
+            "dmg_modifer_end": 1.42175,
+            "loot_modifier_end": 1,
+            "speed_modifier": 1.09,
+            "loot_progress_end": 0.45
+          },
+          {
+            "duration": 45,
+            "hp_modifer_end": 1.529,
+            "dmg_modifer_end": 1.529,
+            "loot_modifier_end": 1,
+            "speed_modifier": 1.135,
+            "loot_progress_end": 0.6
+          },
+          {
+            "duration": 120,
+            "hp_modifer_end": 1.815,
+            "dmg_modifer_end": 1.815,
+            "loot_modifier_end": 1,
+            "speed_modifier": 1.18,
+            "loot_progress_end": 1
+          }
+        ],
+        "spawn": {
+          "boss": "mara",
+          "boss_time": 300,
+          "initial_count": 5,
+          "interval_start": 1.25,
+          "interval_per_second": 0.0018,
+          "interval_min": 0.7,
+          "boss_interval_modifier": 1.75,
+          "max_enemies": 65,
+          "pool": [
+            {
+              "after": 58,
+              "below": 0.27,
+              "mob": "maraelite"
+            },
+            {
+              "after": 12,
+              "below": 0.55,
+              "mob": "marasailor"
+            },
+            {
+              "after": 0,
+              "below": 1,
+              "mob": "maracrew"
+            }
+          ]
+        },
+        "xp_multiplier": 1.5
+      },
+      "loot": {
+        "1004": {
+          "base_chance": 1,
+          "boss_only": false,
+          "category": "armor",
+          "class": "hunter",
+          "group": "armor"
+        },
+        "1005": {
+          "base_chance": 1,
+          "boss_only": false,
+          "category": "armor",
+          "class": "hunter",
+          "group": "armor"
+        },
+        "1006": {
+          "base_chance": 1,
+          "boss_only": false,
+          "category": "armor",
+          "class": "hunter",
+          "group": "armor"
+        },
+        "1007": {
+          "base_chance": 1,
+          "boss_only": false,
+          "category": "armor",
+          "class": "hunter",
+          "group": "armor"
+        },
+        "1504": {
+          "base_chance": 1,
+          "boss_only": false,
+          "category": "armor",
+          "class": "mage",
+          "group": "armor"
+        },
+        "1505": {
+          "base_chance": 1,
+          "boss_only": false,
+          "category": "armor",
+          "class": "mage",
+          "group": "armor"
+        },
+        "1506": {
+          "base_chance": 1,
+          "boss_only": false,
+          "category": "armor",
+          "class": "mage",
+          "group": "armor"
+        },
+        "1507": {
+          "base_chance": 1,
+          "boss_only": false,
+          "category": "armor",
+          "class": "mage",
+          "group": "armor"
+        },
+        "magicstaff": {
+          "base_chance": 1,
+          "boss_only": true,
+          "category": "weapon",
+          "class": "mage"
+        },
+        "lightbow": {
+          "base_chance": 1,
+          "boss_only": true,
+          "category": "weapon",
+          "class": "hunter"
+        },
+        "Elrue": {
+          "base_chance": 1,
+          "boss_only": false,
+          "category": "material",
+          "group": "material",
+          "available_after": 0
+        },
+        "Lix": {
+          "base_chance": 1,
+          "boss_only": false,
+          "category": "material",
+          "group": "material",
+          "available_after": 90
+        },
+        "Xir": {
+          "base_chance": 1,
+          "boss_only": false,
+          "category": "material",
+          "group": "material",
+          "available_after": 240
+        },
+        "Karis": {
+          "base_chance": 0.5,
+          "boss_only": true,
+          "category": "material"
+        },
+        "honeying": {
+          "base_chance": 1,
+          "boss_only": false,
+          "category": "pet",
+          "group": "pet"
+        },
+        "puppet": {
+          "base_chance": 1,
+          "boss_only": false,
+          "category": "pet",
+          "group": "pet"
+        },
+        "_groups": {
+          "armor": {
+            "base_chance": 0.015
+          },
+          "material": {
+            "base_chance": 0.12
+          },
+          "pet": {
+            "base_chance": 0.025
+          }
+        },
+        "experience": {
+          "base_chance": 1,
+          "boss_only": false,
+          "category": "experience"
+        }
+      }
+    },
+    "specialization": {
+      "mob": {
+        "slime": {
+          "base_hp": 12,
+          "base_dmg": 7,
+          "speed": 1.72,
+          "xp": 1
+        },
+        "kebing": {
+          "base_hp": 27,
+          "base_dmg": 9,
+          "speed": 2.12,
+          "xp": 2
+        },
+        "bat": {
+          "base_hp": 15,
+          "base_dmg": 6,
+          "speed": 3.3,
+          "xp": 2
+        },
+        "mushroom": {
+          "base_hp": 55,
+          "base_dmg": 14,
+          "speed": 1.46,
+          "xp": 4
+        },
+        "mirror": {
+          "base_hp": 200,
+          "base_dmg": 5,
+          "speed": 2.45,
+          "xp": 0
+        },
+        "wave_scaling": [
+          {
+            "duration": 45,
+            "hp_modifer_end": 1.371875,
+            "dmg_modifer_end": 1.371875,
+            "loot_modifier_end": 1,
+            "speed_modifier": 1,
+            "loot_progress_end": 0.15
+          },
+          {
+            "duration": 45,
+            "hp_modifer_end": 1.49375,
+            "dmg_modifer_end": 1.49375,
+            "loot_modifier_end": 1,
+            "speed_modifier": 1.045,
+            "loot_progress_end": 0.3
+          },
+          {
+            "duration": 45,
+            "hp_modifer_end": 1.615625,
+            "dmg_modifer_end": 1.615625,
+            "loot_modifier_end": 1,
+            "speed_modifier": 1.09,
+            "loot_progress_end": 0.45
+          },
+          {
+            "duration": 45,
+            "hp_modifer_end": 1.7375,
+            "dmg_modifer_end": 1.7375,
+            "loot_modifier_end": 1,
+            "speed_modifier": 1.135,
+            "loot_progress_end": 0.6
+          },
+          {
+            "duration": 120,
+            "hp_modifer_end": 2.0625,
+            "dmg_modifer_end": 2.0625,
+            "loot_modifier_end": 1,
+            "speed_modifier": 1.18,
+            "loot_progress_end": 1
+          }
+        ],
+        "spawn": {
+          "boss": "mirror",
+          "boss_time": 300,
+          "initial_count": 0,
+          "interval_start": 1.25,
+          "interval_per_second": 0.0018,
+          "interval_min": 0.7,
+          "boss_interval_modifier": 1.75,
+          "max_enemies": 65,
+          "pool": [
+            {
+              "after": 58,
+              "below": 0.17,
+              "mob": "mushroom"
+            },
+            {
+              "after": 33,
+              "below": 0.39,
+              "mob": "bat"
+            },
+            {
+              "after": 12,
+              "below": 0.66,
+              "mob": "kebing"
+            },
+            {
+              "after": 0,
+              "below": 1,
+              "mob": "slime"
+            }
+          ]
+        },
+        "xp_multiplier": 1.5
+      },
+      "loot": {
+        "roumenstaff": {
+          "base_chance": 1,
+          "boss_only": true,
+          "category": "weapon",
+          "class": "mage"
+        },
+        "crossbow": {
+          "base_chance": 1,
+          "boss_only": true,
+          "category": "weapon",
+          "class": "hunter"
+        },
+        "Elrue": {
+          "base_chance": 1,
+          "boss_only": false,
+          "category": "material",
+          "group": "material",
+          "available_after": 0
+        },
+        "Lix": {
+          "base_chance": 1,
+          "boss_only": false,
+          "category": "material",
+          "group": "material",
+          "available_after": 90
+        },
+        "Xir": {
+          "base_chance": 1,
+          "boss_only": false,
+          "category": "material",
+          "group": "material",
+          "available_after": 240
+        },
+        "Karis": {
+          "base_chance": 0.5,
+          "boss_only": true,
+          "category": "material"
+        },
+        "honeying": {
+          "base_chance": 1,
+          "boss_only": false,
+          "category": "pet",
+          "group": "pet"
+        },
+        "puppet": {
+          "base_chance": 1,
+          "boss_only": false,
+          "category": "pet",
+          "group": "pet"
+        },
+        "_groups": {
+          "armor": {
+            "base_chance": 0.015
+          },
+          "material": {
+            "base_chance": 0.12
+          },
+          "pet": {
+            "base_chance": 0.025
+          }
+        },
+        "experience": {
+          "base_chance": 1,
+          "boss_only": false,
+          "category": "experience"
+        }
+      }
+    }
+  }
+}

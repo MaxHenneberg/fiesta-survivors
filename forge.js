@@ -44,13 +44,13 @@
   function equipArmor(profile,classId,id){const gear=classGear(profile,classId),a=item(id);if(!a||a.classId!==classId||!gear.armorItems.includes(id))return false;gear.equippedArmor=0;gear.equippedArmorSlots[a.slot]=id;return true;}
   function unequipArmor(profile,classId,slot){const gear=classGear(profile,classId);if(!gear.equippedArmorSlots[slot])return false;delete gear.equippedArmorSlots[slot];return true;}
   function armorDefense(profile,classId){const gear=classGear(profile,classId),slots=Object.values(gear.equippedArmorSlots);return slots.length?slots.reduce((sum,id)=>sum+(item(id)?.defense||0),0):defense(gear.equippedArmor);}
-  function armorDrop(classId,area,owned=[],pending=[],random=Math.random){
-    const ids=Object.entries(balance().maps[area]?.loot||{}).filter(([id,v])=>v.category==='armor'&&v.class===classId).map(([id])=>id), unavailable=new Set([...owned,...pending]);
+  function armorDrop(classId,area,owned=[],pending=[],random=Math.random,time=0,boss=false){
+    const ids=Object.entries(balance().maps[area]?.loot||{}).filter(([id,v])=>v.category==='armor'&&v.class===classId&&(!v.boss_only||boss)&&time>=(v.available_after||0)).map(([id])=>id), unavailable=new Set([...owned,...pending]);
     const candidates=ids.filter(id=>!unavailable.has(id));
     if(!candidates.length)return null;
-    const loot=balance().maps[area].loot,total=candidates.reduce((n,id)=>n+loot[id].base_chance,0);
+    const loot=balance().maps[area].loot,total=candidates.reduce((n,id)=>n+(loot[id].base_chance??1),0);
     if(total<=0)return null;let roll=random()*total;
-    for(const id of candidates){roll-=loot[id].base_chance;if(roll<0)return item(id);}
+    for(const id of candidates){roll-=loot[id].base_chance??1;if(roll<0)return item(id);}
     return item(candidates[candidates.length-1]);
   }
   function stone(level){const tiers=balance().player.enhancement.material_by_tier;return tiers[Math.min(tiers.length-1,Math.floor(level/balance().player.enhancement.material_levels_per_tier))];}
@@ -60,7 +60,7 @@
   function selectBow(profile,id){const gear=profile.hunter;if(!gear.bows.includes(id))return false;gear.upgrades[gear.bow]=gear.weapon;gear.bow=id;gear.weapon=gear.upgrades[id]||0;return true;}
   function selectStaff(profile,id){if(!profile.staffs.includes(id))return false;profile.staffUpgrades[profile.staff]=profile.weapon;profile.staff=id;profile.weapon=profile.staffUpgrades[id]||0;return true;}
   function weaponBonus(profile,id){const gear=classGear(profile,id);return bonus(gear.weapon)+(id==='hunter'?bows[gear.bow].power-balance().player.weapon_power.shortbow:staffs[gear.staff].power-balance().player.weapon_power.shortstaff);}
-  function weaponDrop(classId,area){return Object.entries(balance().maps[area]?.loot||{}).find(([id,v])=>v.category==='weapon'&&v.class===classId&&v.boss_only)?.[0]||null;}
+  function weaponDrop(classId,area){return Object.entries(balance().maps[area]?.loot||{}).find(([id,v])=>v.category==='weapon'&&!v.group&&v.class===classId&&v.boss_only)?.[0]||null;}
   function defense(level){return Math.max(0,Math.min(20,count(level)))*balance().player.legacy_armor_defense_per_level;}
   function enhance(profile,random=Math.random,classId="mage"){
     const gear=classGear(profile,classId),before=gear.weapon,material=stone(before);

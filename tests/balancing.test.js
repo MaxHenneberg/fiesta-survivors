@@ -1,19 +1,21 @@
 const {test}=require('node:test'),assert=require('node:assert/strict');
 const {Run,Harbor}=require('../game'),forge=require('../forge');
+const config=require('../balancing');
+Object.assign(config,structuredClone(require('./fixtures/game-balance.json')));
 
 function make(area,cls='mage',random=()=>.5077){
   const w=80,h=80,nav=new Harbor({x:-40,y:-40,w,h,step:1,bits:Buffer.alloc(w*h/8).toString('base64'),spawn:{x:0,y:0}});
   const run=new Run(nav,random);run.area=area;run.start(0,0,0,cls);run.enemies=[];run.spawnClock=999;run.attackClock=999;return run;
 }
 
-test('XP costs increase geometrically by 20 percent, rounded up, and both classes stop at 20',()=>{
+test('both classes use configured XP costs and stop at the maximum level',()=>{
   for(const cls of ['mage','hunter']){
     const r=make('roumen',cls);
-    let expected=3;for(let next=2;next<=20;next++){
-      assert.equal(r.need,expected);expected=Math.ceil(expected*6/5);r.xp=r.need;r.levelUp();
+    const max=Object.keys(config.character).length;for(let next=2;next<=max;next++){
+      assert.equal(r.need,config.character[next-1].xp_needed);r.xp=r.need;r.levelUp();
       assert.equal(r.level,next);assert.equal(r.choices.length,3);r.choose(0);
     }
-    r.xp=100000;r.tick(.01);assert.equal(r.level,20);assert.equal(r.phase,'playing');
+    r.xp=100000;r.tick(.01);assert.equal(r.level,max);assert.equal(r.phase,'playing');
   }
 });
 
@@ -28,20 +30,21 @@ test('each area spawns the correct boss after five minutes and grants its class 
   }
 });
 
-test('ordinary monsters become tougher and award higher material rates; Xir starts in the final minute and Karis only from bosses',()=>{
+test('ordinary monsters become tougher; Xir is available only after its configured time and Karis only from bosses',()=>{
   const r=make('roumen','mage');r.time=0;const early=r.spawn('slime',6,12);
   r.time=240;const late=r.spawn('slime',6,12);assert(late.hp>early.hp);assert(late.strength>early.strength);
   r.random=()=>0;r.time=0;r.hurt(early,early.hp);assert(!r.gems.some(g=>g.material==='Xir'||g.material==='Karis'));
-  r.time=240;r.hurt(late,late.hp);assert(r.gems.some(g=>g.material==='Xir'));assert(!r.gems.some(g=>g.material==='Karis'));
+  r.time=config.maps.roumen.loot.Xir.available_after;let rolls=[0,0,0,.99,0];r.random=()=>rolls.shift()??0;r.hurt(late,late.hp);assert(r.gems.some(g=>g.material==='Xir'));assert(!r.gems.some(g=>g.material==='Karis'));
   r.random=()=>.5077;r.time=300;r.tick(.01);r.random=()=>0;r.hurt(r.boss,r.boss.hp);assert.equal(r.materials.Karis,1);
 });
 
-test('the same loot rolls miss early but succeed late as armor and material chances rise',()=>{
-  const r=make('roumen');r.random=()=>.2;let armorDrops=0;r.onArmorDrop=()=>armorDrops++;
-  let seed=0;while(Math.abs((Math.sin(seed*127.1+311.7)*43758.5453)%1)<.015||Math.abs((Math.sin(seed*127.1+311.7)*43758.5453)%1)>=.05)seed+=.001;
-  const enemy=()=>({type:'slime',id:1,seed,hp:1,x:0,y:0});
-  r.time=0;r.hurt(enemy(),1);assert.equal(armorDrops,0);assert.equal(r.gems.filter(g=>g.material).length,0);
-  r.time=299;r.hurt(enemy(),1);assert.equal(armorDrops,1);assert.equal(r.gems.filter(g=>g.material).length,1);
+test('the wave loot modifier increases group drops for the same random rolls',()=>{
+  const r=make('roumen'),wave=config.maps.roumen.mob.wave_scaling[0],old=wave.loot_modifier_end;
+  try{wave.loot_modifier_end=3;config.maps.roumen.loot._groups.armor.base_chance=.1;config.maps.roumen.loot._groups.material.base_chance=.1;
+    r.random=()=>.2;const enemy=()=>({type:'slime',id:1,seed:0,hp:1,x:0,y:0});
+    r.time=0;r.hurt(enemy(),1);assert(!r.gems.some(g=>g.armor||g.material));
+    r.time=wave.duration-0.01;r.hurt(enemy(),1);assert(r.gems.some(g=>g.armor));assert(r.gems.some(g=>g.material));
+  }finally{wave.loot_modifier_end=old;}
 });
 
 test('the correct sets have four unique parts and older equipment has no level requirement',()=>{

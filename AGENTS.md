@@ -1,0 +1,41 @@
+﻿# Arbeitsanweisungen für Fiesta Survivors
+
+Diese Regeln gelten für das gesamte Repository. Einstiegspunkte und Prüfkommandos stehen in [Repomap.md](Repomap.md). Für einzelne Verzeichnisse zusätzlich die dort geltenden AGENTS.md lesen.
+
+## Dokumentationsabgleich bei jeder Aufgabe
+
+Vor dem erfolgreichen Abschluss jeder Aufgabe AGENTS.md und [Repomap.md](Repomap.md) mit dem tatsächlichen Stand des Repositories abgleichen. Geänderte Arbeitsabläufe, Prüfkommandos und Abnahmeregeln in AGENTS.md nachführen. Neue, verschobene oder entfernte Module, Einstiegspunkte, Datenflüsse und Deployment-Schritte in Repomap.md nachführen. Beide Dateien auf widersprüchliche Angaben prüfen und nötige Anpassungen zusammen mit der Aufgabe übernehmen.
+
+## Sprintaufnahme und Zuständigkeit
+
+Für jede User Story genau einen Implementierungsagenten, einen Git-Worktree, einen Branch und einen PR verwenden. Der Orchestrator plant, koordiniert und entscheidet über die Abnahme. Der Implementierungsagent entwickelt und behebt Befunde in seinem zugewiesenen Worktree.
+
+1. Stories mit ihrer ursprünglichen Zielsetzung und allen Akzeptanzkriterien erfassen. Jedes Kriterium in beobachtbares Verhalten übersetzen. Benötigte Daten, UI-Zustände, Abhängigkeiten und gemeinsam betroffene Dateien vor der Verteilung bestimmen.
+2. Repository-Anweisungen, Architektur, Testkommandos und Workflows prüfen. Mit `git status --short --branch`, `git worktree list` und `git branch --all` Basis, vorhandene Arbeit und freie Branches feststellen. Für jede Story einen freien Pfad wählen.
+3. Unabhängige Stories parallel vergeben. Abhängige Stories nach Möglichkeit nacheinander bearbeiten. Bei gestapelten Branches die Basis dokumentieren und das PR-Ziel nach Integration der Vorgängerstory anpassen.
+4. Dem Agenten Story, Kriterien, Basisbranch, Zielbranch, Worktree, Abhängigkeiten und geltende Anweisungen übergeben. Bestehende Komponenten und Muster verwenden. Änderungen auf die Story beschränken, passende Tests ergänzen und lokal ausführen.
+5. Der Agent meldet geänderte Dateien, Entwurfsentscheidungen, Teständerungen, ausgeführte Kommandos und Ergebnisse, Commit-SHA, PR-Link, Risiken und ungeprüfte Punkte. Die PR-Beschreibung enthält **Story**, **Acceptance criteria** als Checkliste, **Implementation**, **Testing** und **Preview verification**. Der letzte Abschnitt bleibt bis zur unabhängigen Prüfung offen.
+
+Fremde lokale Änderungen erhalten. Vor Konfliktauflösung beide Seiten vergleichen. Der Orchestrator gibt Korrekturen an denselben Agenten zurück. Aktive Worktrees erhalten und nur zur Story gehörende Änderungen committen.
+
+## Nachweis je Story
+
+Im Sprintprotokoll Story-ID, Beschreibung, Kriterien, Abhängigkeiten, Agent, Worktree, Branch, PR-Nummer und URL führen. Für den geprüften Commit die vollständige SHA, CI- und Integrationstestergebnisse, Deploymentstatus, Preview-URL, Testdaten, Ergebnisse je Kriterium, UI-Befunde und offene Blockaden festhalten.
+
+- Alle vom Repository vorgesehenen und für die Änderung einschlägigen Prüfungen ausführen, einschließlich Formatierung, Lint, Typprüfung, Build, Unit- und End-to-End-Tests, soweit vorhanden. Integrationstests müssen bestehen. Der Orchestrator kontrolliert die erforderlichen CI-Ergebnisse selbst. Fehlerhafte Tests nur mit mindestens gleichwertiger Abdeckung korrigieren.
+- Die echte PR-Preview anhand von Deployment, Workflow-Ausgabe oder PR-Kommentar lokalisieren. PR-Zuordnung, erfolgreichen Lauf, geprüfte SHA, Erreichbarkeit und geladene Ressourcen kontrollieren. Der in [Repomap.md](Repomap.md) beschriebene Pages-Workflow veröffentlicht main. Fehlt für die Story ein nachweisbares PR-Deployment, ist die Preview-Abnahme BLOCKED.
+- Die benötigten Daten in der Preview herstellen und tatsächlich prüfen. Für dieses Spiel kommen ein frisches Browserprofil, der Import eines echten Clientordners, ein gefüllter Cache, verschiedene Klassen, Ausrüstung, Gebiete und fortgeschrittene Spielstände infrage. Je nach Kriterium leere, gefüllte, ungültige und Grenzzustände einbeziehen. Nur unterstützte Testmechanismen verwenden und Produktionsdaten schützen.
+- Der Orchestrator führt jeden relevanten Nutzerablauf selbst auf dem Deployment aus. Pro Kriterium Ausgangszustand, Schritte, erwartetes und beobachtetes Verhalten, PASS/FAIL und aussagekräftige Belege festhalten. Bei Persistenz auch Navigation oder Neuladen prüfen.
+- Geänderte Oberflächen mit realistischen Daten auf Desktop- und schmalem Touch-Viewport prüfen, bei Layoutwechseln zusätzlich bei mittlerer Breite. Ausrichtung, Typografie, Kontrast, Umbrüche, Überläufe, Scrollen, sichtbare Beschriftung, Fokus und Tastaturbedienung kontrollieren. Betroffene Dialoge, Formulare und Bedienelemente in relevanten Lade-, Leer-, Fehler-, Erfolgs- und deaktivierten Zuständen bedienen. Benachbarte Ansichten erneut öffnen und Konsole, Netzwerkanfragen und Assets kontrollieren.
+
+## Fehlerbehandlung und Abschluss
+
+Befunde mit Preview-URL, SHA, Datenzustand, Viewport, Reproduktion, Soll, Ist und Beleg an den zuständigen Agenten geben. Fixes im selben Branch und PR ausliefern. Nach jedem Push CI und Integrationstests erneut prüfen, auf das neue Deployment warten und betroffene Kriterien, UI-Zustände und Regressionen erneut testen.
+
+| Status | Voraussetzung |
+| --- | --- |
+| DONE | Alle erforderlichen automatisierten Prüfungen einschließlich Integrationstests bestehen. Der Orchestrator hat am aktuellen PR-Deployment mit geeigneten Daten alle Kriterien und die betroffene UI einschließlich Bedienbarkeit, Responsivität, Barrierefreiheit und Regressionen erfolgreich geprüft. |
+| FAILING | Eine ausgeführte Pflichtprüfung, ein Kriterium oder die UI-Prüfung ist fehlgeschlagen. |
+| BLOCKED | Eine externe Voraussetzung wie eine commitgenaue Preview oder ein erforderlicher Testzustand fehlt. Den konkreten Hinderungsgrund nennen. |
+
+Den Sprint erst abschließen, wenn alle Stories DONE sind. Der Abschlussbericht enthält je Story PR-Link, verifizierte SHA, Preview-Link, CI, Integrationstests, Akzeptanz, UI und Status. Bei offenen Stories das genaue fehlgeschlagene oder blockierte Gate angeben.

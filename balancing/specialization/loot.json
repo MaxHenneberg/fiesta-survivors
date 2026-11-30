@@ -12,27 +12,25 @@
     "class": "hunter"
   },
   "Elrue": {
-    "base_chance": 0.12,
+    "base_chance": 1,
     "boss_only": false,
     "category": "material",
     "group": "material",
     "available_after": 0
   },
   "Lix": {
-    "base_chance": 0.0576,
+    "base_chance": 1,
     "boss_only": false,
     "category": "material",
     "group": "material",
-    "available_after": 90,
-    "roll_below": 0.48
+    "available_after": 90
   },
   "Xir": {
-    "base_chance": 0.0216,
+    "base_chance": 1,
     "boss_only": false,
     "category": "material",
     "group": "material",
-    "available_after": 240,
-    "roll_below": 0.18
+    "available_after": 240
   },
   "Karis": {
     "base_chance": 0.5,
@@ -40,27 +38,26 @@
     "category": "material"
   },
   "honeying": {
-    "base_chance": 0.0125,
+    "base_chance": 1,
     "boss_only": false,
     "category": "pet",
     "group": "pet"
   },
   "puppet": {
-    "base_chance": 0.0125,
+    "base_chance": 1,
     "boss_only": false,
     "category": "pet",
     "group": "pet"
   },
   "_groups": {
     "armor": {
-      "end_chance": 0.0125
+      "base_chance": 0.015
     },
     "material": {
-      "end_chance": 0.32,
       "base_chance": 0.12
     },
     "pet": {
-      "end_chance": 0.025
+      "base_chance": 0.025
     }
   },
   "experience": {

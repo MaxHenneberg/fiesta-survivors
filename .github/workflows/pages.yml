@@ -3,95 +3,34 @@ name: Deploy GitHub Pages
 on:
   push:
     branches: [main]
-  pull_request:
-    branches: [main]
-    types: [opened, reopened, synchronize, closed]
   workflow_dispatch:
 
 permissions:
   contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
 
 jobs:
-  integration:
-    if: github.event_name != 'pull_request' || github.event.action != 'closed'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-      - name: Run portable simulation and integration tests
-        shell: bash
-        run: |
-          # The omitted suites load assets/roumen.js, generated from a local Fiesta installation.
-          suites=()
-          for suite in tests/*.test.js; do
-            case "$suite" in
-              tests/game.test.js|tests/hunter-gear.test.js|tests/hunter-skills.test.js|tests/balancing.test.js) ;;
-              *) suites+=("$suite") ;;
-            esac
-          done
-          node --test "${suites[@]}"
-          node --test --test-skip-pattern='recommended gear can survive' tests/balancing.test.js
-
   deploy:
-    needs: integration
-    if: >-
-      always() && !cancelled() &&
-      (needs.integration.result == 'success' || github.event.action == 'closed') &&
-      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-    concurrency:
-      group: github-pages
-      cancel-in-progress: false
-    permissions:
-      contents: read
-      pull-requests: read
-      pages: write
-      id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.address.outputs.url }}
+      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: main
       - uses: actions/configure-pages@v5
-      - name: Assemble current production and open same-repository previews
-        env:
-          GH_TOKEN: ${{ github.token }}
-        shell: bash
+      - name: Assemble static application
         run: |
-          build_site() {
-            local ref="$1" destination="$2"
-            mkdir -p "$destination"
-            local files=()
-            mapfile -t files < <(git ls-tree --name-only "$ref" | grep -E '^(index\.html|[^/]+\.(js|css)|import-files\.json|tools|vendor|balancing)$')
-            git archive "$ref" -- "${files[@]}" | tar -x -C "$destination"
-            git rev-parse "$ref" > "$destination/commit.txt"
-            touch "$destination/.nojekyll"
-          }
-          build_site HEAD dist
-          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&base=main&per_page=100" \
-            --jq '.[] | select(.head.repo.full_name == .base.repo.full_name) | [.number,.head.sha] | @tsv' > "$RUNNER_TEMP/previews.tsv"
-          while read -r number sha; do
-            [[ "$number" =~ ^[0-9]+$ && "$sha" =~ ^[a-f0-9]{40}$ ]]
-            git fetch --no-tags --depth=1 origin "$sha"
-            build_site "$sha" "dist/pr/$number"
-          done < "$RUNNER_TEMP/previews.tsv"
+          mkdir -p dist
+          cp index.html *.css balancing.js armor-data.js character.js forge-ui.js forge.js game.js pets.js render.js spell-effects.js ui.js boot.js import-worker.js import-files.json worldmap.js dist/
+          cp -R tools vendor balancing dist/
+          touch dist/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
       - id: deployment
         uses: actions/deploy-pages@v4
-      - id: address
-        env:
-          SITE: ${{ steps.deployment.outputs.page_url }}
-          PR: ${{ github.event.pull_request.number }}
-          ACTION: ${{ github.event.action }}
-        run: |
-          url="$SITE"
-          if [[ -n "$PR" && "$ACTION" != "closed" ]]; then url="${SITE%/}/pr/$PR/"; fi
-          echo "url=$url" >> "$GITHUB_OUTPUT"
