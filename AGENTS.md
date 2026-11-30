@@ -12,13 +12,15 @@ Fiesta Survivors unterstützt ausschließlich Desktop-Browser mit Maus und Tasta
 
 Vor dem erfolgreichen Abschluss jeder Aufgabe AGENTS.md und [Repomap.md](Repomap.md) mit dem tatsächlichen Stand des Repositories abgleichen. Geänderte Arbeitsabläufe, Prüfkommandos und Abnahmeregeln in AGENTS.md nachführen. Neue, verschobene oder entfernte Module, Einstiegspunkte, Datenflüsse und Deployment-Schritte in Repomap.md nachführen. Beide Dateien auf widersprüchliche Angaben prüfen und nötige Anpassungen zusammen mit der Aufgabe übernehmen.
 
-## Sprintaufnahme und Zuständigkeit
+## Aufgabenaufnahme und Zuständigkeit
 
-Für jede User Story genau einen Implementierungsagenten, einen Git-Worktree, einen Branch und einen PR verwenden. Der Orchestrator plant, koordiniert und entscheidet über die Abnahme. Der Implementierungsagent entwickelt und behebt Befunde in seinem zugewiesenen Worktree.
+Eine Aufgabe wird nicht eigenständig in weitere Aufgaben oder User Stories aufgeteilt. Nur vom Nutzer klar abgegrenzte Aufgaben werden getrennt bearbeitet. Es gilt: eine Aufgabe, ein Worktree, ein Branch und ein PR. Alle zusammengehörigen Änderungen bleiben in diesem Worktree und PR. Auch eine einzelne Aufgabe wird im eigenen Worktree umgesetzt.
 
-1. Stories mit ihrer ursprünglichen Zielsetzung und allen Akzeptanzkriterien erfassen. Jedes Kriterium in beobachtbares Verhalten übersetzen. Benötigte Daten, UI-Zustände, Abhängigkeiten und gemeinsam betroffene Dateien vor der Verteilung bestimmen.
-2. Repository-Anweisungen, Architektur, Testkommandos und Workflows prüfen. Mit `git status --short --branch`, `git worktree list` und `git branch --all` Basis, vorhandene Arbeit und freie Branches feststellen. Für jede Story einen freien Pfad wählen.
-3. Unabhängige Stories parallel vergeben. Abhängige Stories nach Möglichkeit nacheinander bearbeiten. Bei gestapelten Branches die Basis dokumentieren und das PR-Ziel nach Integration der Vorgängerstory anpassen.
+Für jede vom Nutzer abgegrenzte Aufgabe genau einen Implementierungsagenten, einen Git-Worktree, einen Branch und einen PR verwenden. Der Orchestrator plant, koordiniert und entscheidet über die Abnahme. Der Implementierungsagent entwickelt und behebt Befunde in seinem zugewiesenen Worktree.
+
+1. Aufgaben mit ihrer ursprünglichen Zielsetzung und allen Akzeptanzkriterien erfassen. Jedes Kriterium in beobachtbares Verhalten übersetzen. Benötigte Daten, UI-Zustände, Abhängigkeiten und gemeinsam betroffene Dateien vor der Verteilung bestimmen.
+2. Repository-Anweisungen, Architektur, Testkommandos und Workflows prüfen. Mit `git status --short --branch`, `git worktree list` und `git branch --all` Basis, vorhandene Arbeit und freie Branches feststellen. Für jede Aufgabe einen freien Pfad unter `.build-tools/stories/` wählen.
+3. Nur vom Nutzer klar getrennte, unabhängige Aufgaben parallel vergeben. Abhängige Aufgaben nach Möglichkeit nacheinander bearbeiten. Bei gestapelten Branches die Basis dokumentieren und das PR-Ziel nach Integration der Vorgängeraufgabe anpassen.
 4. Dem Agenten Story, Kriterien, Basisbranch, Zielbranch, Worktree, Abhängigkeiten und geltende Anweisungen übergeben. Bestehende Komponenten und Muster verwenden. Änderungen auf die Story beschränken, passende Tests ergänzen und lokal ausführen.
 5. Der Agent meldet geänderte Dateien, Entwurfsentscheidungen, Teständerungen, ausgeführte Kommandos und Ergebnisse, Commit-SHA, PR-Link, Risiken und ungeprüfte Punkte. Die PR-Beschreibung enthält **Story**, **Acceptance criteria** als Checkliste, **Implementation**, **Testing** und **Preview verification**. Der letzte Abschnitt bleibt bis zur unabhängigen Prüfung offen.
 
