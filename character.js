@@ -34,11 +34,14 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
     const weaponList=hunter?gear.bows:gear.staffs, upgrades=hunter?gear.upgrades:gear.staffUpgrades, catalog=hunter?FiestaForge.bows:FiestaForge.staffs, current=hunter?gear.bow:gear.staff;
     const starter=hunter?"shortbow":"shortstaff",extras=[];
     if(starter!==current&&weaponList.includes(starter))extras.push({kind:'weapon',id:starter});
+    const moonArmor=hunter?[]:['1509','1511','1510','1508'];
+    const displayedArmor=new Set([...sets.flat(),...moonArmor]);
+    for(const armorId of moonArmor)extras.push({kind:'armor',id:armorId});
     if(!hunter){
-      for(const armorId of ['1509','1511','1510','1508'])extras.push({kind:'moonArmor',id:armorId});
       for(const weaponId of ['zeststaff','powerwand'])extras.push({kind:'moonWeapon',id:weaponId});
     }
     for(const w of weaponList)if(![starter,...weapons,'zeststaff','powerwand'].includes(w))extras.push({kind:'weapon',id:w});
+    for(const armorId of owned)if(!displayedArmor.has(armorId))extras.push({kind:'armor',id:armorId});
     for(const n of (gear.armor||[]))if(n!==gear.equippedArmor)extras.push({kind:'legacy',n});
     for(const pet of ['honeying','puppet'])extras.push({kind:'pet',id:pet});
     const perPage=11,pages=Math.max(1,Math.ceil(extras.length/perPage));page=Math.min(page,pages-1);pageControl.hidden=pages===1;pageLabel.textContent=`${page+1} / ${pages}`;previous.disabled=page===0;next.disabled=page===pages-1;
@@ -52,7 +55,7 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
     for(let row=0;row<2;row++){const where=row===0?'Roumen':'Bucht der Gier';sets[row].forEach((armorId,col)=>drawArmor(armorId,slots[row*6+col],where));drawWeapon(weapons[row],slots[row*6+4],row===0?'Roumen · Schleimkönig':'Bucht der Gier · Mara');}
     drawWeapon(weapons[2],slots[12],'Schattenverlies · Spiegelbild');
     extras.slice(page*perPage,(page+1)*perPage).forEach((v,i)=>{const xy=slots[13+i];if(v.kind==='weapon')drawWeapon(v.id,xy,'Bereits gefunden');
-      else if(v.kind==='moonArmor')drawArmor(v.id,xy,'Mondscheingrab');
+      else if(v.kind==='armor')drawArmor(v.id,xy,'Mondscheingrab');
       else if(v.kind==='moonWeapon')drawWeapon(v.id,xy,'Mondscheingrab · Zombiekönig');
       else if(v.kind==='legacy')item(inventory,xy,`Alte Rüstung Stufe ${v.n}`,art?.armorIcons?.[Math.min(3,Math.floor((v.n-1)/5))],legacyLines(v.n),()=>{gear.equippedArmorSlots={};gear.equippedArmor=v.n;});
       else {const found=profile.pets.includes(v.id),lines=found?petLines(v.id):[[names[v.id],'tip-name'],['Noch nicht gefunden'],['Fundort: Monster auf allen Karten']];item(inventory,xy,names[v.id],itemIcon(v.id),lines,found?()=>profile.pet=profile.pet===v.id?null:v.id:null,profile.pet===v.id,!found);}});

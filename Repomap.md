@@ -31,6 +31,8 @@ Das Schattenverlies verwendet die vier verbundenen Kammern in `Job1_Dn01.shbd`. 
 
 Das Mondscheingrab nutzt in `tools/export_bay.py` das Originalfeld `EldCem01` mit dem zentralen Wegekreuz (Minimap etwa x=208–380, y=158–292). Der Weltkartenpunkt stammt aus dem Knoten `WM08Nor` in `worldmap.nif`. Die Magier-Freischaltung liegt im Ausrüstungsprofil. Gebietsspezifische Gegner, Tier-2-Material und beide unabhängigen Waffenwürfe stehen in `balancing/moon/`. `boot.js` liest die optionale Originalmusik `PK_Horror01.mp3` beim Clientimport.
 
+Die Entwickleroption **Unlock-All** in der Charakterauswahl füllt das lokale Profil über die Waffen-, Rüstungs- und Begleiterkataloge. Die Materialvorräte richten sich nach den konfigurierten Schmiedetiers. Das Inventar zeigt zusätzlich besessene Katalogrüstungen auf den Folgeseiten.
+
 ## Lokal prüfen
 
 Kommandos aus dem Repository-Stamm ausführen. Für den Browserimport eine Fiesta-Installation bereithalten.

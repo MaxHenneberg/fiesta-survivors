@@ -10,7 +10,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
   const forge=FiestaForge,profileKey="fiesta-survivors.gear.v2";
   let profile=forge.fresh(),settled=false;
   try{profile=forge.restore(JSON.parse(localStorage.getItem(profileKey)));}catch{}
-  function storeGear(){try{localStorage.setItem(profileKey,JSON.stringify(profile));}catch{$("record").textContent="Ausrüstung kann in diesem Browser nicht dauerhaft gespeichert werden.";}}
+  function storeGear(){try{localStorage.setItem(profileKey,JSON.stringify(profile));return true;}catch{$("record").textContent="Ausrüstung kann in diesem Browser nicht dauerhaft gespeichert werden.";}}
   run.onArmorDrop=(current,enemy)=>{
     const gear=forge.classGear(profile,current.classId);
     const drop=forge.armorDrop(current.classId,current.area||'roumen',gear.armorItems,current.gems.filter(g=>g.armor).map(g=>g.armor),current.random,current.time,enemy.type===FiestaBalance.maps[current.area||'roumen'].mob.spawn.boss);if(!drop)return;
@@ -34,6 +34,13 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
   run.armorLevel=profile.equippedArmor;run.armorEquipment=profile.equippedArmorSlots;
   const character=mountCharacter(profile,storeGear,()=>{const gear=forge.classGear(profile,selectedClass),bonus=forge.weaponBonus(profile,selectedClass);run.armorLevel=gear.equippedArmor;run.armorEquipment=gear.equippedArmorSlots;run.player.defense=forge.armorDefense(profile,selectedClass);run.weaponId=selectedClass==='hunter'?gear.bow:profile.staff;run.weaponType=gear.bow==='crossbow'?'crossbow':'bow';if(run.phase!=="ready"){run.player.power+=bonus-(run.weaponBonus||0);run.weaponBonus=bonus;run.weaponLevel=gear.weapon;run.petSystem.start(run,profile.pet);}else if(selectedClass==='hunter')document.querySelector('.kit').textContent='Stufe 1 · '+forge.bows[gear.bow].name+' +'+gear.weapon;},FIESTA_ASSETS.character,FIESTA_ASSETS.forge.art.weapon,()=>({level:run.phase==='ready'?1:run.level,hp:run.phase==='ready'?FiestaBalance.character[1].hp*FiestaBalance.player.classes[selectedClass].hp_modifier:run.player.hp,maxHP:run.phase==='ready'?FiestaBalance.character[1].hp*FiestaBalance.player.classes[selectedClass].hp_modifier:run.player.maxHP,damage:run.phase==='ready'?FiestaBalance.player.classes[selectedClass].power-FiestaBalance.player.weapon_power[selectedClass==='hunter'?'shortbow':'shortstaff']+(FiestaBalance.player.weapon_power[selectedClass==='hunter'?'shortbow':'shortstaff']+forge.weaponBonus(profile,selectedClass))*(selectedClass==='hunter'?FiestaBalance.player.skills.hunter.basic_weapon_modifier:FiestaBalance.player.skills.mage.power_weapon_modifier):run.basicDamage()}),()=>selectedClass,FIESTA_ASSETS);
   function bank(){if(settled||run.time<=0)return;settled=true;forge.collect(profile,run.materials);storeGear();}
+  $("unlockAll").onclick=()=>{
+    forge.unlockAll(profile);
+    $("forgeOpen").hidden=false;
+    $("devStatus").textContent=storeGear()
+      ?"Alle Gebiete und Gegenstände freigeschaltet. Je Schmiedestein und Tier sind 99 vorhanden."
+      :"In dieser Sitzung freigeschaltet. Der Browser konnte den Spielstand nicht speichern.";
+  };
   $("resetProgress").onclick=()=>{$("resetConfirm").hidden=false;$("confirmProgressReset").focus();};
   $("cancelProgressReset").onclick=()=>{$("resetConfirm").hidden=true;$("resetProgress").focus();};
   $("confirmProgressReset").onclick=()=>{
@@ -126,7 +133,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
       if(phase==="lost"||phase==="won"){bank();best=Math.max(best,Math.floor(run.time));try{localStorage.setItem("fiesta-survivors.best.v2",String(best));}catch{}sound(phase);}
       if(phase==="upgrade")sound("upgrade");
       if(show){clearInput();dialog();}
-      if(title){$("record").textContent=best?"Rekord: "+clock(best):"";$("forgeOpen").hidden=profile.runs===0;
+      if(title){$("record").textContent=best?"Rekord: "+clock(best):"";$("forgeOpen").hidden=profile.runs===0&&!profile.shadowCleared;
         document.querySelector(".kit").textContent=$("start").disabled?"Klicke auf Magier oder Jäger.":selectedClass==='hunter'?"Stufe 1 · "+forge.bows[profile.hunter.bow].name+" +"+profile.hunter.weapon:"Stufe 1 · "+forge.staffs[profile.staff].name+" +"+profile.weapon;$("forgeOpen").textContent=selectedClass==='hunter'?"Waffe verstärken":"Kurzstab verstärken";}
       syncAudio();lastPhase=phase;
     }

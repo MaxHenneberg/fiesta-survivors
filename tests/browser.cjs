@@ -118,7 +118,7 @@ const media=["ressound/Field_BRIGHT02.mp3","ressound/PK_Horror01.mp3",...["SFX_C
     await page.locator("#hpText:visible").waitFor();await page.waitForTimeout(500);
     // Damage dealt after launch appears without pressing Reset and stays attributed to its spell.
     await page.evaluate(()=>{
-      const r=window.__testRun;r.resetDamageMeter();r.spawnClock=999;r.attackClock=999;r.spellClocks={fire:999,ice:999,lightning:999};
+      const r=window.__testRun;r.shots=[];r.enemies=[];r.resetDamageMeter();r.spawnClock=999;r.attackClock=999;r.spellClocks={fire:999,ice:999,lightning:999};
       const enemy={x:r.player.x+2,y:r.player.y,type:'slime',hp:10000,maxHP:10000,id:999,damageRows:[]};
       for(const id of ['fire','ice','lightning'])r.hit(enemy,40,false,id);
     });
@@ -360,6 +360,34 @@ const media=["ressound/Field_BRIGHT02.mp3","ressound/PK_Horror01.mp3",...["SFX_C
     await require("./hunter-effects-browser.cjs")(page);
     await require("./spell-browser.cjs")(page,dir);
     await require("./forge-browser.cjs")(page,dir);
+    await page.click('#devTools summary');await page.click('#resetProgress');await page.click('#confirmProgressReset');
+    await page.locator('#selectMage:visible').waitFor();
+    assert(await page.locator('#forgeOpen').isHidden());
+    await page.click('#devTools summary');await page.click('#unlockAll');await page.click('#unlockAll');
+    assert(await page.locator('#forgeOpen').isVisible());
+    assert.match(await page.locator('#devStatus').innerText(),/99/);
+    await page.reload();await page.locator('#selectMage:visible').waitFor();
+    for(const [cls,variant] of [['Mage','Magische Hose der Mondfinsternis'],['Hunter','Stabile Lederhose der Sonnenfinsternis']]){
+      await page.click('#select'+cls);await page.click('#characterOpen');
+      const target=page.locator('#characterInventory').getByRole('button',{name:variant,exact:true});
+      while(!(await target.count())){
+        const next=page.getByRole('button',{name:'Nächste Inventarseite'});
+        assert(await next.isEnabled(),variant+' is reachable in the inventory');
+        await next.click();
+      }
+      await target.click();
+      assert(await page.locator('#characterEquipment').getByRole('button',{name:'Angelegt: '+variant}).isVisible());
+      await page.click('#characterClose');
+      await page.click('#start');assert.equal(await page.locator('#moonSelect').isVisible(),cls==='Mage');
+      if(cls==='Mage')assert(await page.locator('#moonSelect').isEnabled());
+      await page.keyboard.press('Escape');
+    }
+    const unlocked=await page.evaluate(()=>window.__testProfile);
+    assert.equal(unlocked.runs,0);
+    for(const name of ['Elrue','Lix','Xir','Karis']){
+      assert.equal(unlocked.materials[name],99);assert.equal(unlocked.materialsByTier['2'][name],99);
+    }
+    await page.click('#forgeOpen');assert(await page.locator('#forgeBoard').isVisible());await page.keyboard.press('Escape');
     assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.deepEqual(gameRequests,[]);
     console.log("Folder selection, local conversion, gameplay, desktop and cache passed on a separate static host");
   }finally{if(browser)await browser.close();if(server)server.kill();fs.rmSync(temp,{recursive:true,force:true});}

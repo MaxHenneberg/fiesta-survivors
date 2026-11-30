@@ -40,6 +40,18 @@
     for(const [tier,bag] of Object.entries(saved.materialsByTier||{}))if(/^[1-9][0-9]*$/.test(tier)&&tier!=="1")p.materialsByTier[tier]=Object.fromEntries(names.map(n=>[n,count(bag?.[n])]));
     return p;
   }
+  function unlockAll(profile){
+    profile.shadowCleared=true;
+    profile.staffs=[...new Set([...profile.staffs,...Object.keys(staffs)])];
+    profile.hunter.bows=[...new Set([...profile.hunter.bows,...Object.keys(bows)])];
+    for(const armor of Object.values(armorCatalog.items))acquireArmor(profile,armor.classId,armor.id);
+    const petCatalog=typeof module!=="undefined"?require("./pets.js"):window.FiestaPets;
+    profile.pets=[...new Set([...profile.pets,...Object.keys(petCatalog.names)])];
+    for(const tier of Object.keys(balance().player.enhancement.tiers)){
+      const bag=materialBag(profile,Number(tier));
+      for(const name of names)bag[name]=99;
+    }
+  }
   function item(id){return armorCatalog?.items?.[id];}
   function restoreArmor(gear,saved,classId){
     gear.armorItems=[...new Set((Array.isArray(saved.armorItems)?saved.armorItems:[]).filter(id=>typeof id==="string"&&item(id)?.classId===classId))];
@@ -99,6 +111,6 @@
     const gear=classGear(profile,classId),armor=item(id);if(!armor||armor.classId!==classId||!gear.armorItems.includes(id))return null;
     const result=attempt(profile,gear.armorUpgrades[id]||0,'armor',itemTier(armor),random);if(result)gear.armorUpgrades[id]=result.after;return result;
   }
-  const api={names,bows,staffs,selectStaff,weaponDrop,bossWeaponDrops,fresh,restore,stone,collect,bonus,weaponBonus,weaponCritBonus,classGear,selectBow,defense,enhance,itemTier,materialBag,rates,enhanceArmor,get success(){return rates("weapon",1).success_rate},get maxUpgrade(){return balance().player.enhancement.maximum},armorCatalog,acquireArmor,equipArmor,unequipArmor,armorDefense,armorDrop};
+  const api={names,bows,staffs,selectStaff,weaponDrop,bossWeaponDrops,fresh,restore,unlockAll,stone,collect,bonus,weaponBonus,weaponCritBonus,classGear,selectBow,defense,enhance,itemTier,materialBag,rates,enhanceArmor,get success(){return rates("weapon",1).success_rate},get maxUpgrade(){return balance().player.enhancement.maximum},armorCatalog,acquireArmor,equipArmor,unequipArmor,armorDefense,armorDrop};
   if(typeof module!=="undefined")module.exports=api;else window.FiestaForge=api;
 })();

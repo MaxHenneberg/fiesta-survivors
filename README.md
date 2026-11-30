@@ -27,6 +27,8 @@ Auf dem Spielgerät `http://<Server-IP>:43772/` öffnen. Standardmäßig lauscht
 
 ## Entwicklung
 
+Die Entwickleroption **Unlock-All** schaltet die klassenspezifischen Gebiete frei, ergänzt die Ausrüstung beider Klassen und alle Begleiter und setzt den Vorrat jedes Schmiedesteins pro Tier auf 99. Die Auswahl und Verstärkungsstufen der angelegten Gegenstände bleiben erhalten.
+
 Mit Node.js führt `node --test tests/game.test.js` die Integrationstests der Simulation und die Geometrieprüfung aus. Für die Browserprüfung zusätzlich Playwright und Chrome installieren, dann `node tests/browser.cjs` ausführen. Optional verweist `PLAYWRIGHT_MODULE` auf eine vorhandene Playwright-Installation.
 
 Für die Simulationstests lässt sich das lokale Modellpaket `assets/roumen.js` aus der benachbarten Installation neu erstellen. Dazu im Projektordner `python tools/export_fiesta.py` mit `numpy`, `Pillow` und `PyFFI==2.2.3` ausführen. Für den Browsertest kann `FIESTA_CLIENT_DIR` auf einen anderen Installationsordner zeigen.
