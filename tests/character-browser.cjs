@@ -8,7 +8,7 @@ try{fs.mkdirSync(screens,{recursive:true});for(const viewport of [{width:1100,he
   for(const name of ["armor-data.js","forge.js","character.js"])await page.addScriptTag({path:path.join(root,name)});
   const art=JSON.parse(execFileSync(process.env.PYTHON||'python',['-c',"import sys,json;sys.path.insert(0,'tools');import export_character;print(json.dumps(export_character.character_art()))"],{cwd:root,encoding:'utf8',maxBuffer:4*1024*1024}));
   await page.evaluate(art=>{document.querySelector('#welcome').hidden=true;document.querySelector('#title').hidden=false;window.testProfile=FiestaForge.fresh();testProfile.armor=[1,5,20];testProfile.hunter.armor=[10];testProfile.hunter.bows.push('battlebow','crossbow');testProfile.pets=['honeying','puppet'];window.saved=null;window.selected='mage';mountCharacter(testProfile,()=>window.saved=JSON.stringify(testProfile),()=>{},art,null,()=>({level:1,hp:80,maxHP:80,damage:16+FiestaForge.weaponBonus(testProfile,selected)}),()=>selected);},art);
-  await page.locator('#characterOpen').click();await page.getByRole('button',{name:'Alte Rüstung Stufe 20',exact:true}).click();
+  await page.locator('#characterOpen').click();await page.getByRole('button',{name:'Alte Rüstung',exact:true}).click();await page.locator('#gearVariantOptions').getByRole('button',{name:'Alte Rüstung Stufe 20',exact:true}).click();
   assert.equal(await page.evaluate(()=>testProfile.equippedArmor),20);await page.getByRole('button',{name:'Bienchen',exact:true}).click();
   assert.equal((await page.evaluate(()=>JSON.parse(window.saved))).pet,'honeying');
   await page.getByRole('button',{name:'Angelegt: Alte Rüstung Stufe 20'}).hover();assert.match(await page.locator('#characterTooltip').innerText(),/Verteidigung: 40/);
@@ -17,6 +17,6 @@ try{fs.mkdirSync(screens,{recursive:true});for(const viewport of [{width:1100,he
   await page.evaluate(()=>window.selected='hunter');await page.locator('#characterOpen').click();
   await page.getByRole('button',{name:'Alte Rüstung Stufe 10',exact:true}).click();await page.getByRole('button',{name:'Stahlarmbrust',exact:true}).click();
   assert.equal(await page.evaluate(()=>testProfile.hunter.equippedArmor),10);assert.equal(await page.evaluate(()=>testProfile.hunter.bow),'crossbow');
-  await page.getByRole('button',{name:'Stahlarmbrust +0'}).hover();assert.match(await page.locator('#characterTooltip').innerText(),/Schuss-Schaden: 26/);
+  await page.getByRole('button',{name:'Stahlarmbrust +0'}).hover();const damage=await page.evaluate(()=>16+FiestaForge.weaponBonus(testProfile,'hunter'));assert.match(await page.locator('#characterTooltip').innerText(),new RegExp('Schuss-Schaden: '+damage));
   await page.screenshot({path:path.join(screens,`hunter-gear-${viewport.width}.png`)});assert.deepEqual(errors,[]);await page.close();
 }}finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

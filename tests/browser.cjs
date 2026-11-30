@@ -369,14 +369,16 @@ const media=["ressound/Field_BRIGHT02.mp3","ressound/PK_Horror01.mp3",...["SFX_C
     await page.reload();await page.locator('#selectMage:visible').waitFor();
     for(const [cls,variant] of [['Mage','Magische Hose der Mondfinsternis'],['Hunter','Stabile Lederhose der Sonnenfinsternis']]){
       await page.click('#select'+cls);await page.click('#characterOpen');
-      const target=page.locator('#characterInventory').getByRole('button',{name:variant,exact:true});
-      while(!(await target.count())){
-        const next=page.getByRole('button',{name:'Nächste Inventarseite'});
-        assert(await next.isEnabled(),variant+' is reachable in the inventory');
-        await next.click();
-      }
-      await target.click();
+      const family=cls==='Mage'?'Magierhose':'Lederverstärkte Beinkleider';
+      await page.locator('#characterInventory').getByRole('button',{name:family,exact:true}).click();
+      await page.locator('#gearVariantOptions').getByRole('button',{name:variant,exact:true}).click();
       assert(await page.locator('#characterEquipment').getByRole('button',{name:'Angelegt: '+variant}).isVisible());
+      await page.getByRole('button',{name:'Tier 2 Gear'}).click();
+      assert.equal(await page.locator('#characterInventory button').count(),cls==='Mage'?6:0);
+      if(cls==='Mage'){
+        await page.locator('#characterInventory').getByRole('button',{name:'Reizender Stab',exact:true}).click();
+        assert(await page.locator('#characterEquipment').getByRole('button',{name:'Reizender Stab +0'}).isVisible());
+      }
       await page.click('#characterClose');
       await page.click('#start');assert.equal(await page.locator('#moonSelect').isVisible(),cls==='Mage');
       if(cls==='Mage')assert(await page.locator('#moonSelect').isEnabled());

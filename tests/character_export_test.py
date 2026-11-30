@@ -14,6 +14,9 @@ def test_inventory_geometry_and_source():
     panel=Image.open(io.BytesIO(base64.b64decode(art['panel'].split(',')[1])))
     assert panel.size==(340,704)
     assert art['equipmentSlots']['5']==[165,200]
+    for tab,x in zip(art['bagTabs'],[18,64],strict=True):
+        assert (tab['x'],tab['y'],tab['w'],tab['h'])==(x,416,38,38)
+        assert tab['on']!=tab['off']
     assert art['inventorySlots'][0]==[48,529]
     assert art['inventorySlots'][-1]==[233,640]
     assert 'resmenu/game/ChrInv.nif' in game.sources

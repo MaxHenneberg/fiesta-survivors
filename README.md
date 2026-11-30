@@ -27,7 +27,7 @@ Auf dem Spielgerät `http://<Server-IP>:43772/` öffnen. Standardmäßig lauscht
 
 ## Entwicklung
 
-Die Entwickleroption **Unlock-All** schaltet die klassenspezifischen Gebiete frei, ergänzt die Ausrüstung beider Klassen und alle Begleiter und setzt den Vorrat jedes Schmiedesteins pro Tier auf 99. Die Auswahl und Verstärkungsstufen der angelegten Gegenstände bleiben erhalten.
+Die Entwickleroption **Unlock-All** schaltet die klassenspezifischen Gebiete frei, ergänzt die Ausrüstung beider Klassen und alle Begleiter und setzt den Vorrat jedes Schmiedesteins pro Tier auf 99. Die zwei Taschen im Inventar zeigen feste Sammlungsplätze für Tier 1 und Tier 2. Grau dargestellte Plätze werden mit dem Fund nutzbar. Bei einem Platz mit mehreren Varianten öffnet ein Klick die Auswahl mit ihren Verteidigungswerten und Verstärkungen. Die Auswahl und Verstärkungsstufen der angelegten Gegenstände bleiben erhalten.
 
 Mit Node.js führt `node --test tests/game.test.js` die Integrationstests der Simulation und die Geometrieprüfung aus. Für die Browserprüfung zusätzlich Playwright und Chrome installieren, dann `node tests/browser.cjs` ausführen. Optional verweist `PLAYWRIGHT_MODULE` auf eine vorhandene Playwright-Installation.
 

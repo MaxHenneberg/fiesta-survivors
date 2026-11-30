@@ -490,5 +490,12 @@
   "1507":{id:"1507",classId:"mage",slot:"body",requiredLevel:20,name:"Magierumhang",texture:"magicshirt.dds",icon:"1507",iconFile:"ItemEqu000",iconIndex:31,sourceName:"MagicShirt",dropEligible:true}
  });
  for(const [id,value] of Object.entries(items))Object.defineProperty(value,"defense",{enumerable:true,get(){return (typeof module!=="undefined"&&module.exports?require("./balancing.js"):root.FiestaBalance).player.armor_defense[id]}});
- const api={items}; if(typeof module!=="undefined" && module.exports) module.exports=api; root.FiestaArmor=api;
+ // The collection groups tutorial and eclipse versions in the slot of their original set piece.
+ const variants={
+   "1000":["18100"], "1001":["18000"], "1002":["18300"], "1003":["18200"],
+   "1004":["12951","18101"], "1005":["12948","18001"], "1006":["12950","18301"], "1007":["12949"],
+   "1500":["19100"], "1501":["19000"], "1502":["19300"], "1503":["19200"],
+   "1504":["12955","19101"], "1505":["12952","19001"], "1506":["12954","19301"], "1507":["12953"]
+ };
+ const api={items,variants}; if(typeof module!=="undefined" && module.exports) module.exports=api; root.FiestaArmor=api;
 })(typeof globalThis!=="undefined"?globalThis:this);
