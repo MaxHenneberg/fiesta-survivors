@@ -153,7 +153,15 @@
           continue;
         }
         // Keep the character readable: cast cues use only their native ground rune.
-        if(f.stage==="cast")continue;
+        if(f.stage==="cast"){
+          if(f.kind.startsWith("hunter_")){
+            const at=weapon?.[0]||{x:run.player.x,y:run.player.y,z:.9};
+            const self=f.kind==="hunter_aim"||f.kind==="hunter_protection";
+            const kind=f.kind==="hunter_poison"&&run.weaponType==="crossbow"?"hunter_poison_crossbow":f.kind;
+            this.clip(kind,"cast",self?run.player.x:at.x,self?run.player.y:at.y,self ? .09 : at.z,(run.player.cast?.angle||0)-r.cam.angle,age,.035);
+          }
+          continue;
+        }
         if(f.stage==="flight"){
           const progress=age/.17;if(progress>=1)continue;
           const dx=f.toX-f.x,dy=f.toY-f.y;
@@ -166,11 +174,14 @@
       }
       if(!ground)for(const s of run.shots){
         const dx=s.target.x-s.x,dy=s.target.y-s.y;
-        this.clip(s.kind,"flight",s.x,s.y,.95,Math.atan2(-dx,dy),run.time-s.start,.043,100);
+        const hunter=s.kind?.startsWith("hunter_");
+        const angle=hunter?Math.atan2(dx,-dy)-r.cam.angle:Math.atan2(-dx,dy);
+        this.clip(s.kind,"flight",s.x,s.y,.95,angle,run.time-s.start,.043,hunter?-100:100);
       }
-      if(!ground&&weapon&&this.clips["weapon"+run.weaponLevel]){
-        const basis=weapon.axis?staffBasis(weapon.axis):identityBasis;
-        this.clip("weapon"+run.weaponLevel,"flight",weapon.x,weapon.y,weapon.z,basis===identityBasis?weapon.angle:0,r.step,.035,0,false,basis);
+      const weaponClip=(run.classId==="hunter"?"hunterWeapon":"weapon")+run.weaponLevel;
+      if(!ground&&this.clips[weaponClip])for(const socket of weapon||[]){
+        const basis=socket.axis?staffBasis(socket.axis):identityBasis;
+        this.clip(weaponClip,"flight",socket.x,socket.y,socket.z,(basis===identityBasis?socket.angle:0)-r.cam.angle,r.step,.035,0,false,basis);
       }
       if(!ground&&this.clips.drop)for(const g of run.gems){
         // Native ground-item particles are scaled to the survivors camera;

@@ -131,6 +131,7 @@
       this.itemDropIcons={};
       this.ready=Promise.all([this.ready,...Object.entries({...assets.armorIcons,...assets.dropIcons}).map(([id,url])=>new Promise((resolve,reject)=>{const icon=this.itemDropIcons[id]=new Image();icon.onload=resolve;icon.onerror=()=>reject(Error('Gegenstandssymbol konnte nicht geladen werden: '+id));icon.src=url;}))]);
       const weaponClips=Object.fromEntries(Object.entries(assets.weaponEffects||{}).map(([level,clip])=>["weapon"+level,{flight:clip}]));
+      for(const [level,clip] of Object.entries(assets.hunterWeaponEffects||{}))weaponClips["hunterWeapon"+level]={flight:clip};
       this.spellEffects=new FiestaSpellEffects(this,{...assets.spellEffects,...weaponClips,...(assets.dropEffect?{drop:{flight:assets.dropEffect}}:{})},binary);
       this.scene=assets.scene.map(m=>this.mesh(m));
       this.scenes={roumen:this.scene,...Object.fromEntries(Object.entries(assets.maps||{}).map(([id,map])=>[id,map.scene.map(m=>this.mesh(m))]))};
@@ -154,7 +155,7 @@
     mesh(m){
       const gl=this.gl,indices=binary(m.i,Uint16Array);
       const mesh={p:this.buffer(binary(m.p,Float32Array)),n:this.buffer(binary(m.n,Int8Array)),
-        uv:this.buffer(binary(m.uv,Float32Array)),i:this.buffer(indices,gl.ELEMENT_ARRAY_BUFFER),count:indices.length,t:m.t,bounds:m.bounds,effectAnchors:m.effectAnchors,effectAxes:m.effectAxes,weaponId:m.weaponId,armorSlot:m.armorSlot,armorSet:m.armorSet};
+        uv:this.buffer(binary(m.uv,Float32Array)),i:this.buffer(indices,gl.ELEMENT_ARRAY_BUFFER),count:indices.length,t:m.t,bounds:m.bounds,effectAnchors:m.effectAnchors,effectAxes:m.effectAxes,weaponId:m.weaponId,weaponSockets:m.weaponSockets,armorSlot:m.armorSlot,armorSet:m.armorSet};
       if(m.frames)mesh.frames=m.frames.map(f=>this.buffer(Float32Array.from(binary(f,Int16Array),n=>n/4096)));
       return mesh;
     }
@@ -175,7 +176,7 @@
       attr("aNormal",m.n,3,gl.BYTE,true);attr("aUV",m.uv,2,gl.FLOAT);
       gl.uniform4f(l.uObject,x,y,z,angle);gl.uniform3f(l.uAnim,f[2],scale,mode===3?1:0);
       gl.uniform4f(l.uSurface,mode,hit,this.step,occlude?1:0);
-      const glow=m.effectAnchors&&this.assets.weaponTextures?.[this.weaponLevel];
+      const glow=m.effectAnchors?this.assets.weaponTextures?.[this.weaponLevel]:m.weaponId&&this.assets.hunterWeaponTextures?.[this.weaponLevel];
       gl.uniform1f(l.uWeaponGlow,glow?1:0);
       if(glow){gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,this.textures[glow]);gl.activeTexture(gl.TEXTURE0);}
       const armorName=this.armorLevel>15?"enchanter":this.armorLevel>10?"wizardly":this.armorLevel>5?"silk":"magic";
@@ -195,7 +196,16 @@
       const count=idle||seated?6:10,base=seated?16:cross?(idle?44:34):idle?10:0,f=((phase%1)+1)%1*count;
       const frame=selectionFrame||[base+Math.floor(f),base+(Math.floor(f)+1)%count,f%1];
       if(cast){
-        const clip=key==='hunter'?(cross?this.assets.hunterAttack?.crossbow:this.assets.hunterAttack):this.assets.spells[cast.kind],elapsed=cast.elapsed;
+        const skill=key==='hunter'&&this.assets.hunterAttack?.skills?.[cross?'crossbow':'bow']?.[cast.kind];
+        let elapsed=cast.elapsed,phase;
+        if(skill){
+          elapsed*=skill.duration/cast.duration;
+          for(const candidate of skill.phases){
+            if(elapsed<candidate.duration){phase=candidate;break;}
+            elapsed-=candidate.duration;
+          }
+        }
+        const clip=skill?phase:key==='hunter'?(cross?this.assets.hunterAttack?.crossbow:this.assets.hunterAttack):this.assets.spells[cast.kind];
         if(clip&&elapsed<clip.duration){
           const sample=elapsed/clip.duration*(clip.count-1);
           const i=Math.floor(sample);
@@ -211,12 +221,15 @@
         if(seated&&part.weaponId)continue;
         if(part.weaponId&&part.weaponId!==(this.currentWeapon||'longbow'))continue;
         if(seated&&part.t==="shotstaff.dds")continue;
-        if(key==="mage"&&!seated&&part.effectAnchors){
-          const a=part.effectAnchors[frame[0]],b=part.effectAnchors[frame[1]],t=frame[2];
+        if(!seated&&(part.effectAnchors||part.weaponSockets)){
+          const sockets=part.weaponSockets||[{points:part.effectAnchors,axes:part.effectAxes}];
+          this.weaponAnchor=sockets.map(socket=>{
+          const a=socket.points[frame[0]],b=socket.points[frame[1]],t=frame[2];
           const point=a.map((v,i)=>(v+(b[i]-v)*t)*height),co=Math.cos(angle),si=Math.sin(angle);
-          const axes=part.effectAxes,axis=axes&&axes[frame[0]].map((v,i)=>v+(axes[frame[1]][i]-v)*t);
-          this.weaponAnchor={x:x+co*point[0]-si*point[1],y:y+si*point[0]+co*point[1],z:z+point[2],angle,
+          const axes=socket.axes,axis=axes&&axes[frame[0]].map((v,i)=>v+(axes[frame[1]][i]-v)*t);
+          return {x:x+co*point[0]-si*point[1],y:y+si*point[0]+co*point[1],z:z+point[2],angle,
             axis:axis?[co*axis[0]-si*axis[1],si*axis[0]+co*axis[1],axis[2]]:null};
+          });
         }
         this.drawMesh(part,x,y,z,height,angle,0,hit,frame);
       }
@@ -248,7 +261,7 @@
       this.resize();if(!this.w||!this.h)return;
       const gl=this.gl,l=this.locations,p=run.player,c=this.cam;
       const dungeon=!title&&run.area==='specialization';gl.clearColor(dungeon?.025:.14,dungeon?.02:.37,dungeon?.055:.40,1);gl.uniform1f(l.uDungeon,dungeon?1:0);gl.uniform1f(l.uMirror,0);
-      this.weaponLevel=title||run.classId==='hunter'?0:run.weaponLevel;this.currentWeapon=title?'longbow':run.weaponId||(run.classId==='hunter'?'shortbow':'shortstaff');this.armorLevel=run.armorLevel||0;this.armorEquipment=run.armorEquipment||{};
+      this.weaponLevel=title?0:run.weaponLevel;this.currentWeapon=title?'longbow':run.weaponId||(run.classId==='hunter'?'shortbow':'shortstaff');this.armorLevel=run.armorLevel||0;this.armorEquipment=run.armorEquipment||{};
       if(title||run.phase==="playing")this.step+=dt;
       if(title){
         const portrait=this.w<=700&&this.h>520;
@@ -341,7 +354,6 @@
         const [x,y]=this.screen(g.x,g.y,.32+.09*Math.sin(g.age*5)),size=Math.max(20,scale*.7),icon=this.dropIcons[g.material];
         if(icon)c.drawImage(icon,x-size/2,y-size/2,size,size);
       }
-      for(const shot of run.shots){if(!shot.kind?.startsWith('hunter_'))continue;const [x,y]=this.screen(shot.x,shot.y,.95),[tx,ty]=this.screen(shot.target.x,shot.target.y,.95),angle=Math.atan2(ty-y,tx-x);c.save();c.translate(x,y);c.rotate(angle);c.strokeStyle='#fff1c1';c.lineWidth=2;c.beginPath();c.moveTo(-11,0);c.lineTo(8,0);c.lineTo(4,-3);c.moveTo(8,0);c.lineTo(4,3);c.stroke();c.restore();}
       c.save();c.globalCompositeOperation="lighter";
       for(const f of run.effects){if(f.type==="spell")continue;const age=1-f.life/f.max;c.globalAlpha=Math.max(0,1-age);
         if(f.type==="ring"){ring(f.x,f.y,.12,Math.max(.05,f.size*age),f.color,2.2);continue;}

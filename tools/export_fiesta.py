@@ -650,7 +650,7 @@ def convert():
     dropEffect=native_effect('GrdItemEffect_Loop01','resitem/GroundItem')
     worldmap=worldmap_art()
     menu=menu_art()
-    return dict(actors=characters, spells=spells,hunterAttack=hunterAttack, selectionClips=selection_animations, selectionSlots=selectionSlots, spellEffects=effects, weaponEffects=weaponEffects,weaponTextures=weaponTextures, forge=forge, character=character, worldmap=worldmap, menu=menu,scene=scene, maps={'bay':{'scene':bayScene,'nav':bayNav},'specialization':shadow},room=room,backdrop=backdrop,drops=drops,pets=pets,armorTextures=armorTextures,hunterArmorTextures=hunterArmorTextures,armorIcons=armorIcons,dropIcons=dropIcons,skillIcons=skillIcons,dropEffect=dropEffect,textures=textures, nav=nav, sources=sorted(sources))
+    return dict(actors=characters, spells=spells,hunterAttack=hunterAttack, selectionClips=selection_animations, selectionSlots=selectionSlots, spellEffects=effects, weaponEffects=weaponEffects,hunterWeaponEffects={str(level):native_effect(f"ItemEffect{level+35:03d}") for level in range(5,11)},weaponTextures=weaponTextures,hunterWeaponTextures={**weaponTextures,"9":weaponTextures["4"]}, forge=forge, character=character, worldmap=worldmap, menu=menu,scene=scene, maps={'bay':{'scene':bayScene,'nav':bayNav},'specialization':shadow},room=room,backdrop=backdrop,drops=drops,pets=pets,armorTextures=armorTextures,hunterArmorTextures=hunterArmorTextures,armorIcons=armorIcons,dropIcons=dropIcons,skillIcons=skillIcons,dropEffect=dropEffect,textures=textures, nav=nav, sources=sorted(sources))
 
 
 def main():

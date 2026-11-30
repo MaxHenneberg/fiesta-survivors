@@ -99,6 +99,8 @@
         "multi": {"$ref": "#/$defs/skill", "description": "Mehrfachschuss: Abklingzeit, Schaden, Reichweite und Maximalziele."},
         "rank_damage": {"type": "number", "description": "Zusatzschaden pro Rang offensiver Jägerfertigkeiten."},
         "dot_duration": {"type": "number", "exclusiveMinimum": 0, "description": "Dauer von Gift- und Blutungseffekten."},
+        "aim": {"type":"object","properties":{"cooldown":{"type":"number","exclusiveMinimum":0},"duration":{"type":"number","exclusiveMinimum":0}},"required":["cooldown","duration"],"additionalProperties":false},
+        "protection": {"type":"object","properties":{"cooldown":{"type":"number","exclusiveMinimum":0},"duration":{"type":"number","exclusiveMinimum":0}},"required":["cooldown","duration"],"additionalProperties":false},
         "critical_chance": {"type": "number", "minimum": 0, "maximum": 1, "description": "Grundchance eines kritischen Treffers."},
         "critical_rank": {"type": "number", "minimum": 0, "description": "Zusätzliche kritische Chance je Rang von Ziel der Natur."},
         "critical_max": {"type": "number", "minimum": 0, "maximum": 1, "description": "Obergrenze der kritischen Chance."},

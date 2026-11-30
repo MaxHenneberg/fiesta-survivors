@@ -10,7 +10,23 @@ class HunterExportTest(unittest.TestCase):
         self.assertEqual(attack['start'],22)
         self.assertGreater(attack['duration'],0)
         self.assertEqual(attack['crossbow']['start'],50)
-        self.assertTrue(all(len(part['frames'])==194 for part in parts))
+        frame_count = len(parts[0]['frames'])
+        self.assertTrue(all(len(part['frames']) == frame_count for part in parts))
+        for skills in attack['skills'].values():
+            self.assertEqual(set(skills), {'hunter_'+key for key in ('aimed','power','poison','bone','multi','aim','protection')})
+            for clip in skills.values():
+                self.assertGreater(clip['release'], 0)
+                self.assertLessEqual(clip['release'], clip['duration'])
+                for phase in clip['phases']:
+                    self.assertGreaterEqual(phase['start'], 194)
+                    self.assertLessEqual(phase['start'] + phase['count'], frame_count)
+        weapons = [part for part in parts if 'weaponSockets' in part]
+        self.assertEqual(len(weapons), 5)
+        for weapon in weapons:
+            first,second = weapon['weaponSockets']
+            self.assertNotEqual(first['points'][0],second['points'][0])
+            self.assertEqual(len(first['points']),frame_count)
+            self.assertEqual(len(second['axes']),frame_count)
         self.assertEqual(len(game.selection_animations['hunter']),3)
         self.assertEqual({p['weaponId'] for p in parts if 'weaponId' in p},{'shortbow','longbow','lightbow','battlebow','crossbow'})
         self.assertIn('reschar/Archer-m/Archer-m.nif',game.sources)

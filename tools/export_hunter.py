@@ -2,6 +2,39 @@
 import numpy as np
 import export_fiesta as game
 
+def spell_clips(data, path, poses):
+    # ActiveSkillView uses the swing for instant attacks and ready/cast/swing
+    # for channeled shots. Keep each phase's timing and the KF release marker.
+    cache = {}
+    weapons = {}
+    for weapon, suffix in [('bow', 'Bow'), ('crossbow', 'Cbow')]:
+        aimed = 'AimingShot' if weapon == 'bow' else 'AmingShot'
+        skills = {
+            'aimed': [f'{aimed}_{suffix}_{phase}' for phase in ('Rd', 'Cas', 'Sw')],
+            'power': [f'PowerShot_{suffix}_{phase}' for phase in ('Rd', 'Cas', 'Sw')],
+            'poison': [f'PuryImpact_{suffix}'], 'bone': [f'BoneArrow_{suffix}'],
+            'multi': [f'MultiShot_{suffix}'], 'aim': ['WindCharge'], 'protection': ['WolfCharge'],
+        }
+        weapons[weapon] = {}
+        for skill, names in skills.items():
+            phases = []
+            duration = release = 0.
+            for name in names:
+                if name not in cache:
+                    seq = game.read(path / f'Arc-m_Bip01_S_{name}.kf').roots[0]
+                    length = seq.stop_time - seq.start_time
+                    count = max(3, round(length * 12) + 1)
+                    hit = next((key.time for key in seq.text_keys.text_keys if key.value.lower() == b'hit'), length)
+                    cache[name] = dict(start=len(poses), count=count, duration=length, hit=hit)
+                    poses.extend(game.poses(data, seq, count, loop=False))
+                phase = cache[name]
+                phases.append(phase)
+                release = duration + phase['hit']
+                duration += phase['duration']
+            weapons[weapon]['hunter_' + skill] = dict(phases=phases, duration=duration, release=release)
+    return weapons
+
+
 def hunter():
     path=game.CLIENT/'reschar/Archer-m'
     data=game.read(path/'Archer-m.nif')
@@ -18,7 +51,8 @@ def hunter():
         cross=game.read(path/name).roots[0];clips.extend(game.poses(data,cross,count,loop=loop))
     attack['crossbow']={'start':50,'count':12,'duration':cross.stop_time-cross.start_time}
     game.selection_animations['hunter']=game.selection_clips(data,'Arc',clips)
-    chunks=[];armor_parts={}
+    attack['skills'] = spell_clips(data, path, clips)
+    chunks=[];armor_parts={};weapon_sockets={}
     for g in data.blocks:
         if not game.valid_geom(g) or not game.source(g) or g.flags&1:continue
         v,n,uv,idx=game.raw_geometry(g);frames=[]
@@ -53,6 +87,14 @@ def hunter():
     base=np.concatenate([p[0][0] for p in chunks]);height=base[:,2].max()-base[:,2].min()
     for weapon,filename in (('ShortBow','ShortBow'),('LongBow','LongBow'),('LightBow','LightBow'),('BattleBow','BattleBow'),('XBow','StealCrossBow')):
         item=game.read(game.CLIENT/'resitem'/(filename+'.nif'))
+        sockets = []
+        for marker in ('WUP01', 'WUP02'):
+            node = next(n for n in item.blocks if getattr(n, 'name', None) == marker.encode())
+            local = np.array(node.get_transform(item.roots[0]).as_list())
+            transforms = np.array([local @ pose[hand] for pose in clips])
+            sockets.append(dict(points=(transforms[:, 3, :3] / height).round(5).tolist(),
+                                axes=game.norm(transforms[:, 2, :3]).round(5).tolist()))
+        weapon_sockets[weapon.lower() if weapon != 'XBow' else 'crossbow'] = sockets
         for g in item.blocks:
             if not game.valid_geom(g) or not game.source(g) or g.flags&1:continue
             v,n,uv,idx=game.raw_geometry(g);v=v@np.array(g.get_transform(item.roots[0]).as_list())
@@ -63,6 +105,9 @@ def hunter():
         frames=frames/height;part=game.mesh(frames[0],n,uv,idx,tex)
         part['frames']=[game.pack(np.rint(np.clip(f,-7.99,7.99)*4096),'<i2') for f in frames]
         if chunk_index in armor_parts:part['armorSlot'],part['armorSet']=armor_parts[chunk_index]
-        if weapon:part['weaponId']=weapon
+        if weapon:
+            part['weaponId'] = weapon
+            if weapon in weapon_sockets:
+                part['weaponSockets'] = weapon_sockets.pop(weapon)
         parts.append(part)
     return parts,attack

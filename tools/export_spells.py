@@ -8,6 +8,15 @@ import export_fiesta as game
 N = game.N
 FPS = 18
 FILES = {
+    "hunter_arrow": (None, "Arrow", None),
+    "hunter_aimed": ("AimingShotSw1_CS", "AimingShotSho1", "AimingShotLEA1"),
+    "hunter_power": ("PowerShotSw1_CS", "PowerShotSho1", "PowerShotLEA1"),
+    "hunter_poison": ("FulyImpactBowReady", "FulyImpactSho", "FulyImpactDem"),
+    "hunter_poison_crossbow": ("FulyImpactCBowReady", None, None),
+    "hunter_bone": ("BoneArrowReadyBow", "BoneArrowSho1", "BoneArrowDem"),
+    "hunter_multi": ("MultiShotReadyBow1st", None, "MultiShotDem_CS"),
+    "hunter_aim": ("StaWindChargeLCSw1", None, None),
+    "hunter_protection": ("WolfClaw3rd", None, None),
     "bolt": ("MagicMissileReady_CS", "MagicMissileShot", "MagicMissileDem"),
     "fire": ("FireBoltSw1_CS", "FireBoltSho1", "FireBoltLEA1"),
     "ice": ("IceBoltSw1_CS", "IceBoltSho1", "IceBoltLEA1"),
