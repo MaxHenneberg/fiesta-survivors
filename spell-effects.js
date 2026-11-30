@@ -56,6 +56,7 @@
   class SpellEffects {
     constructor(renderer,data,decode){
       this.r=renderer;
+      this.shotOrigins=new WeakMap();
       const gl=this.gl=renderer.gl;
       const program=this.program=gl.createProgram();
       for(const [type,source] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]){
@@ -173,10 +174,24 @@
         }
       }
       if(!ground)for(const s of run.shots){
-        const dx=s.target.x-s.x,dy=s.target.y-s.y;
+        const age=run.time-s.start;
+        if(age<0)continue;
         const hunter=s.kind?.startsWith("hunter_");
+        let x=s.x,y=s.y,z=.95;
+        if(hunter&&weapon?.length===2){
+          let origin=this.shotOrigins.get(s);
+          const distance=Math.hypot(s.target.x-s.x,s.target.y-s.y);
+          if(!origin){
+            const [a,b]=weapon;
+            origin={dx:(a.x+b.x)/2-x,dy:(a.y+b.y)/2-y,dz:(a.z+b.z)/2-z,range:distance};
+            this.shotOrigins.set(s,origin);
+          }
+          const weight=Math.min(1,distance/Math.max(.01,origin.range));
+          x+=origin.dx*weight;y+=origin.dy*weight;z+=origin.dz*weight;
+        }
+        const dx=s.target.x-x,dy=s.target.y-y;
         const angle=hunter?Math.atan2(dx,-dy)-r.cam.angle:Math.atan2(-dx,dy);
-        this.clip(s.kind,"flight",s.x,s.y,.95,angle,run.time-s.start,.043,hunter?-100:100);
+        this.clip(s.kind,"flight",x,y,z,angle,age,.043,hunter?-100:100);
       }
       const weaponClip=(run.classId==="hunter"?"hunterWeapon":"weapon")+run.weaponLevel;
       if(!ground&&this.clips[weaponClip])for(const socket of weapon||[]){

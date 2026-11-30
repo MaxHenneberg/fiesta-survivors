@@ -210,6 +210,8 @@
     castHunter(dt,nearby){
       const p=this.player,skills=balance().player.skills.hunter;
       const targets=nearby.filter(n=>n.e.hp>0);
+      // Keep aimed volleys on the boss when ordinary enemies crowd its hitbox.
+      if(this.boss)targets.sort((a,b)=>Number(b.e===this.boss)-Number(a.e===this.boss));
       let next=null;
       for(const {id} of hunterUpgrades){
         if(!p[id])continue;
@@ -222,7 +224,7 @@
       this.animateCast(next,target);
       const clip=this.hunterClips?.[this.weaponType]?.[next];
       // Fit the complete native gesture into the survivor's attack cadence.
-      const duration=Math.min(clip?.duration||p.interval,p.interval);
+      const duration=Math.min(clip?.duration||skills.cast_interval,skills.cast_interval);
       p.cast.duration=duration;
       this.hunterCastUntil=this.time+duration;
       if(next==="hunter_aim"||next==="hunter_protection"){
@@ -230,6 +232,7 @@
         return;
       }
       const release=clip?duration*clip.release/clip.duration:0;
+      if(next==="hunter_multi")this.spellEffect("hunter_multi_release","cast",p,{delay:release});
       const selected=next==="hunter_multi"?targets.filter(n=>Math.hypot(n.e.x-target.x,n.e.y-target.y)<config.range).slice(0,config.max_targets):targets.slice(0,1);
       for(const {e} of selected){
         this.shots.push({x:p.x,y:p.y,oldX:p.x,oldY:p.y,target:e,life:1.2,start:this.time+release,kind:next,

@@ -31,4 +31,4 @@ Kommandos aus dem Repository-Stamm ausführen. Für den Browserimport eine Fiest
 
 [.github/workflows/pages.yml](.github/workflows/pages.yml) reagiert auf Pushes nach `main` und auf manuelle Auslösung. Der Job stellt in `dist/` ausgewählte HTML-, CSS- und JavaScript-Dateien sowie `tools/`, `vendor/` und `balancing/` zusammen und veröffentlicht das Ergebnis auf GitHub Pages. Neue Dateien im Repository-Stamm müssen gegebenenfalls in die Kopierliste aufgenommen werden.
 
-Der eingecheckte Workflow enthält keinen PR-Trigger und keinen automatisierten Testjob. Für eine Story-Abnahme muss das tatsächliche Deployment separat dem jeweiligen PR-Commit zugeordnet werden. Die Abnahmebedingungen stehen in [AGENTS.md](AGENTS.md).
+[pr-preview.yml](.github/workflows/pr-preview.yml) baut für interne Pull Requests den jeweiligen Head-Commit unter `pr/<Nummer>/`. Das Deployment enthält am Stamm die Produktionsdateien von `main`. Browserprüfungen verwenden lokal importierte Clientdaten. Die Abnahmebedingungen stehen in [AGENTS.md](AGENTS.md).

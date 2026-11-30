@@ -57,6 +57,7 @@ jobs:
           }
           make_site "$GITHUB_WORKSPACE/production" "$GITHUB_WORKSPACE/dist"
           make_site "$GITHUB_WORKSPACE/preview" "$GITHUB_WORKSPACE/dist/pr/$PR_NUMBER"
+          git -C preview rev-parse HEAD > "dist/pr/$PR_NUMBER/commit.txt"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

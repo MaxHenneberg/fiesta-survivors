@@ -117,6 +117,7 @@
       },
       "rank_damage": 5,
       "dot_duration": 20,
+      "cast_interval": 0.5,
       "aim": {"cooldown": 300, "duration": 300},
       "protection": {"cooldown": 30, "duration": 8},
       "critical_chance": 0.15,

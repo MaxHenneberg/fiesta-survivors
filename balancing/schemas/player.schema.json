@@ -99,6 +99,7 @@
         "multi": {"$ref": "#/$defs/skill", "description": "Mehrfachschuss: Abklingzeit, Schaden, Reichweite und Maximalziele."},
         "rank_damage": {"type": "number", "description": "Zusatzschaden pro Rang offensiver Jägerfertigkeiten."},
         "dot_duration": {"type": "number", "exclusiveMinimum": 0, "description": "Dauer von Gift- und Blutungseffekten."},
+        "cast_interval": {"type":"number","exclusiveMinimum":0,"description":"Zeitfenster für die vollständige Jäger-Fertigkeitsbewegung."},
         "aim": {"type":"object","properties":{"cooldown":{"type":"number","exclusiveMinimum":0},"duration":{"type":"number","exclusiveMinimum":0}},"required":["cooldown","duration"],"additionalProperties":false},
         "protection": {"type":"object","properties":{"cooldown":{"type":"number","exclusiveMinimum":0},"duration":{"type":"number","exclusiveMinimum":0}},"required":["cooldown","duration"],"additionalProperties":false},
         "critical_chance": {"type": "number", "minimum": 0, "maximum": 1, "description": "Grundchance eines kritischen Treffers."},
@@ -111,7 +112,7 @@
         "dodge_increment": {"type": "number", "minimum": 0, "description": "Zusätzliche Ausweichchance pro Rang Ausweichen."},
         "dodge_max": {"type": "number", "minimum": 0, "maximum": 1, "description": "Obergrenze der Ausweichchance."},
         "protection_speed_modifier": {"type": "number", "minimum": 0, "description": "Geschwindigkeitsmultiplikator für Gegner unter Schutz der Natur."}
-      }, "required": ["aimed", "power", "poison", "bone", "multi", "rank_damage", "dot_duration", "critical_chance", "critical_rank", "critical_max", "critical_multiplier", "bow_first", "bow_rank", "crossbow_rank", "dodge_increment", "dodge_max", "protection_speed_modifier"], "additionalProperties": false}
+      }, "required": ["aimed", "power", "poison", "bone", "multi", "cast_interval", "aim", "protection", "rank_damage", "dot_duration", "critical_chance", "critical_rank", "critical_max", "critical_multiplier", "bow_first", "bow_rank", "crossbow_rank", "dodge_increment", "dodge_max", "protection_speed_modifier"], "additionalProperties": false}
     }, "required": ["mage", "hunter"], "additionalProperties": false}
   }
 }

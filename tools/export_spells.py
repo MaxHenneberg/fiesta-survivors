@@ -15,6 +15,7 @@ FILES = {
     "hunter_poison_crossbow": ("FulyImpactCBowReady", None, None),
     "hunter_bone": ("BoneArrowReadyBow", "BoneArrowSho1", "BoneArrowDem"),
     "hunter_multi": ("MultiShotReadyBow1st", None, "MultiShotDem_CS"),
+    "hunter_multi_release": ("MultiShotReadyBow2ed", None, None),
     "hunter_aim": ("StaWindChargeLCSw1", None, None),
     "hunter_protection": ("WolfClaw3rd", None, None),
     "bolt": ("MagicMissileReady_CS", "MagicMissileShot", "MagicMissileDem"),
@@ -39,7 +40,7 @@ def channel(interp, t, default, stepped=False):
     return game.sample_key(keys, t, default)
 
 
-def native_effect(name, directory="reseffect"):
+def native_effect(name, directory="reseffect", scoped=False):
     data = game.read(game.CLIENT / directory / (name + ".nif"))
     root = data.roots[0]
     parents = {c:n for n in data.blocks if isinstance(n,N.NiNode) for c in n.children if c}
@@ -97,7 +98,7 @@ def native_effect(name, directory="reseffect"):
         src=game.source(node) if isinstance(node,(N.NiParticleSystem,N.NiTriBasedGeom)) else None
         if not src:
             continue
-        tex=game.texture(src)
+        tex=game.texture(src, name if scoped else None)
         if isinstance(node,N.NiParticleSystem):
             mods={type(m).__name__:m for m in node.modifiers}
             emitter=next((m for k,m in mods.items() if k.endswith("Emitter")),None)
@@ -154,7 +155,7 @@ def native_effect(name, directory="reseffect"):
         alpha=controller(material,N.NiAlphaController)
         tp=next((p for p in node.properties if isinstance(p,N.NiTexturingProperty)),None)
         flip=controller(tp,N.NiFlipController)
-        art=[game.texture(s) for s in flip.sources] if flip else [tex]
+        art=[game.texture(s, name if scoped else None) for s in flip.sources] if flip else [tex]
         verts,_,uv,idx=game.raw_geometry(node)
         tint=[material.diffuse_color.r,material.diffuse_color.g,material.diffuse_color.b] if material else [1,1,1]
         frames=[];matrices=[]
@@ -183,5 +184,5 @@ def native_effect(name, directory="reseffect"):
 
 
 def spell_effects():
-    return {kind:{stage:native_effect(name) for stage,name in zip(("cast","flight","impact"),names) if name}
+    return {kind:{stage:native_effect(name, scoped=kind.startswith("hunter_")) for stage,name in zip(("cast","flight","impact"),names) if name}
             for kind,names in FILES.items()}
