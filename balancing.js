@@ -7,6 +7,9 @@
     for(const area of ['roumen','bay','specialization']){
       const map=balance.maps[area];
       if(!map?.mob||!Array.isArray(map.mob.wave_scaling)||!map.loot)throw Error('Ungültige Balance-Dateien für '+area+'.');
+      const boss = map.mob[map.mob.spawn?.boss];
+      if(typeof boss?.name !== 'string' || !boss.name.trim() || typeof boss.portrait !== 'string' || !boss.portrait.trim())
+        throw Error('Boss-Name oder Porträt fehlt für '+area+'.');
       for(const [id,item] of Object.entries(map.loot))if(!id.startsWith('_')&&(!Number.isFinite(item?.base_chance)||item.base_chance<0||item.base_chance>1||typeof item.boss_only!=='boolean'))throw Error('Ungültiger Loot-Eintrag: '+area+'/'+id+'.');
     }
     return balance;

@@ -77,7 +77,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
       upgrade:["STUFE "+run.level,"Wähle eine Fähigkeit","Eine dieser Fähigkeiten begleitet dich durch den restlichen Kampf."],
       paused:[location,"Pause","Gesammelte Beute: "+loot()],
       lost:[location,"Gefallen","Du hast "+clock(run.time)+" überlebt und "+run.kills+" Gegner besiegt. Beute: "+loot()+"."],
-      won:[location,area==='specialization'?"Schatten bezwungen":area==='bay'?"Bucht verteidigt":"Roumen ist gerettet",(area==='specialization'?"Dein dunkles Spiegelbild ist gefallen. ":area==='bay'?"Mara ist gefallen. ":"Der Schleimkönig ist gefallen. ")+run.kills+" besiegte Gegner in "+clock(run.time)+". Beute: "+loot()+"."+(run.bossWeapon?" Bosswaffe: "+run.bossWeapon+(run.bossWeaponNew?" erhalten.":" bereits vorhanden."):"")]
+      won:[location,area==='specialization'?"Schatten bezwungen":area==='bay'?"Bucht verteidigt":"Roumen ist gerettet",(bossDefinition().name+" ist gefallen. ")+run.kills+" besiegte Gegner in "+clock(run.time)+". Beute: "+loot()+"."+(run.bossWeapon?" Bosswaffe: "+run.bossWeapon+(run.bossWeaponNew?" erhalten.":" bereits vorhanden."):"")]
     }[phase];if(!info)return;
     [$("dialogEyebrow").textContent,$("dialogTitle").textContent,$("dialogBody").textContent]=info;
     if(phase==="upgrade"){
@@ -148,6 +148,31 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
   function drawMap(){mapBase.width=nav.w;mapBase.height=nav.h;const mc=mapBase.getContext("2d");mc.fillStyle="#153333";mc.fillRect(0,0,nav.w,nav.h);mc.fillStyle="#748b7b";
     for(const i of nav.walkable)mc.fillRect(i%nav.w,nav.h-1-Math.floor(i/nav.w),1,1);}
   drawMap();
+  const bossDefinition = () => {
+    const mobs = FiestaBalance.maps[run.area || 'roumen'].mob;
+    return mobs[run.boss?.type || mobs.spawn.boss];
+  };
+  let shownTarget;
+  function updateBossTarget(boss){
+    const bar = $("bossBar");
+    bar.hidden = !boss || boss.hp <= 0;
+    if(bar.hidden) return;
+    const target = bossDefinition();
+    if(shownTarget !== target){
+      shownTarget = target;
+      bar.dataset.boss = boss.type;
+      $("bossName").textContent = target.name;
+      const sprite = $("bossSprite"), mirror = target.portrait === 'player';
+      sprite.hidden = mirror;
+      if(!mirror) sprite.src = FIESTA_ASSETS.menu['mobPortrait' + target.portrait];
+      $("bossMirror").hidden = !mirror;
+    }
+    const health = Math.ceil(clamp(boss.hp, 0, boss.maxHP));
+    $("bossHP").style.setProperty('--hp-missing', (100 - clamp(boss.hp / boss.maxHP * 100, 0, 100)) + '%');
+    $("bossHealthText").textContent = health + ' / ' + boss.maxHP;
+    $("bossProgress").setAttribute('aria-valuenow', health);
+    $("bossProgress").setAttribute('aria-valuemax', boss.maxHP);
+  }
   function hud(){
     const p=run.player,hp=Math.max(0,Math.min(100,p.hp/p.maxHP*100)),xp=run.level>=Object.keys(FiestaBalance.character).length?100:Math.max(0,Math.min(100,run.xp/run.need*100));
     $("hpText").textContent=p.hp+" / "+p.maxHP;$("hpBar").style.width=hp+"%";
@@ -159,7 +184,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
     [...$("hudExpOrbs").children].forEach((orb,i)=>orb.hidden=i>=completed);
     $("time").textContent=clock(run.time);$("wave").textContent=run.bossSent?"ENDKAMPF":"WELLE "+run.wave;$("kills").textContent=run.kills;
     $("dashLabel").textContent=p.dash>0?p.dash.toFixed(1).replace(".",",")+" s":"Spurt";$("dash").disabled=p.dash>0;
-    $("bossBar").hidden=!run.boss||run.boss.hp<=0;if(run.boss){$("bossBar").querySelector('span').textContent=run.boss.type==='mirror'?'Dunkles Spiegelbild':run.boss.type==='mara'?'Mara':'Schleimkönig';$("bossHP").style.width=clamp(run.boss.hp/run.boss.maxHP*100,0,100)+"%";}
+    updateBossTarget(run.boss);
     map.drawImage(mapBase,0,0,126,126);const x=(p.x-nav.x)/nav.step/nav.w*126,y=126-(p.y-nav.y)/nav.step/nav.h*126;
     map.fillStyle="#fff1ac";map.beginPath();map.arc(x,y,4,0,Math.PI*2);map.fill();
     if(run.boss&&run.boss.hp>0){map.fillStyle="#ff9679";map.fillRect((run.boss.x-nav.x)/nav.step/nav.w*126-2,124-(run.boss.y-nav.y)/nav.step/nav.h*126,5,5);}
@@ -170,7 +195,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
     if(run.phase==="playing"){
       const n=Math.ceil(dt/(1/50));for(let i=0;i<n;i++)run.tick(dt/n,controls());
       for(const event of run.events.splice(0)){
-        if(event==="wave")toast("Welle "+run.wave);if(event==="boss")toast(run.boss?.type==='mirror'?"Dein Spiegelbild erscheint!":run.boss?.type==='mara'?"Mara naht!":"Der Schleimkönig naht!");
+        if(event==="wave")toast("Welle "+run.wave);if(event==="boss")toast(bossDefinition().name+" erscheint!");
         if(event.startsWith("stone:"))toast("+1 "+event.slice(6),1.1);
         if(event.startsWith("armor:"))toast((forge.armorCatalog.items[event.slice(6)]?.name||"Rüstung")+" gefunden",1.5);
       }

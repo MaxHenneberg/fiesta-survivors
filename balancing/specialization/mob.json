@@ -1,29 +1,39 @@
 {
   "slime": {
+    "name": "Schleim",
+    "portrait": "Slime",
     "base_hp": 12,
     "base_dmg": 7,
     "speed": 1.72,
     "xp": 1
   },
   "kebing": {
+    "name": "Kebing",
+    "portrait": "Kebing",
     "base_hp": 27,
     "base_dmg": 9,
     "speed": 2.12,
     "xp": 2
   },
   "bat": {
+    "name": "Fledermaus",
+    "portrait": "Bat",
     "base_hp": 15,
     "base_dmg": 6,
     "speed": 3.3,
     "xp": 2
   },
   "mushroom": {
+    "name": "Pilz",
+    "portrait": "Mushroom",
     "base_hp": 55,
     "base_dmg": 14,
     "speed": 1.46,
     "xp": 4
   },
   "mirror": {
+    "name": "Dunkles Spiegelbild",
+    "portrait": "player",
     "base_hp": 260,
     "base_dmg": 12,
     "speed": 2.45,

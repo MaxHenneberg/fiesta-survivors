@@ -1,23 +1,31 @@
 {
   "maracrew": {
+    "name": "Mara-Pirat",
+    "portrait": "MaraCrew",
     "base_hp": 15,
     "base_dmg": 7,
     "speed": 1.8,
     "xp": 1
   },
   "marasailor": {
+    "name": "Mara-Matrose",
+    "portrait": "MaraSailor",
     "base_hp": 26,
     "base_dmg": 9,
     "speed": 2.1,
     "xp": 2
   },
   "maraelite": {
+    "name": "Mara-Elite",
+    "portrait": "MaraElite",
     "base_hp": 50,
     "base_dmg": 14,
     "speed": 1.6,
     "xp": 4
   },
   "mara": {
+    "name": "Mara",
+    "portrait": "Mara",
     "base_hp": 620,
     "base_dmg": 21,
     "speed": 1.95,

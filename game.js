@@ -6,18 +6,18 @@
   const mobOf=(area,type)=>mapOf(area).mob[type]||Object.values(balance().maps).map(m=>m.mob[type]).find(Boolean);
   function waveAt(area,time){const waves=mapOf(area).mob.wave_scaling;let remaining=Math.max(0,time),index=0;while(index<waves.length-1&&remaining>=waves[index].duration){remaining-=waves[index].duration;index++;}const w=waves[index],previous=waves[index-1],t=Math.max(0,Math.min(1,remaining/w.duration)),interpolate=(key,initial)=>{const from=previous?.[key]??initial,to=w[key]??from;return from+(to-from)*t;};return {index:index+1,hp:interpolate('hp_modifer_end',1),dmg:interpolate('dmg_modifer_end',1),loot:interpolate('loot_modifier_end',1),lootProgress:interpolate('loot_progress_end',0),speed:w.speed_modifier??1};}
   const creatures = {
-    slime: {name:"Schleim", size:1.05, color:"#b1e384"},
-    kebing:{name:"Kebing", size:1.35, color:"#81c49f"},
-    bat:{name:"Fledermaus", size:1.08, color:"#cb9ce1"},
-    mushroom:{name:"Pilz", size:1.92, color:"#f49b73"},
-    maracrew:{name:"Mara-Pirat", size:1.6, color:"#d3aa75"},
-    marasailor:{name:"Mara-Matrose", size:1.7, color:"#d3aa75"},
-    maraelite:{name:"Mara-Elite", size:1.9, color:"#d3aa75"},
-    mara:{name:"Mara", size:3.0, color:"#d3aa75"},
-    kingslime:{name:"Schleimkönig", size:3.70, color:"#a8e580"},
-    mirror:{name:"Dunkles Spiegelbild", size:2.18, color:"#ac8ad4"}
+    slime: {size:1.05, color:"#b1e384"},
+    kebing:{size:1.35, color:"#81c49f"},
+    bat:{size:1.08, color:"#cb9ce1"},
+    mushroom:{size:1.92, color:"#f49b73"},
+    maracrew:{size:1.6, color:"#d3aa75"},
+    marasailor:{size:1.7, color:"#d3aa75"},
+    maraelite:{size:1.9, color:"#d3aa75"},
+    mara:{size:3.0, color:"#d3aa75"},
+    kingslime:{size:3.70, color:"#a8e580"},
+    mirror:{size:2.18, color:"#ac8ad4"}
   };
-  for(const [id,creature] of Object.entries(creatures))for(const [field,key] of [["hp","base_hp"],["damage","base_dmg"],["speed","speed"],["xp","xp"]])Object.defineProperty(creature,field,{enumerable:true,get(){for(const map of Object.values(balance().maps))if(map.mob[id])return map.mob[id][key];}});
+  for(const [id,creature] of Object.entries(creatures))for(const [field,key] of [["name","name"],["hp","base_hp"],["damage","base_dmg"],["speed","speed"],["xp","xp"]])Object.defineProperty(creature,field,{enumerable:true,get(){for(const map of Object.values(balance().maps))if(map.mob[id])return map.mob[id][key];}});
   // Ranks and icons are keyed to the original ActiveSkillView/PassiveSkillView tables.
   // All implemented skills participate in the run's pool from the first level-up.
   const upgrades = [

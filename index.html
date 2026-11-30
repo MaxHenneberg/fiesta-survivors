@@ -63,7 +63,13 @@
     </div>
     <div class="clock-box"><div id="time">0:00</div><small id="wave">WELLE 1</small></div>
     <div class="kill-count"><span aria-hidden="true">⚔</span> <b id="kills">0</b><small> BESIEGT</small></div>
-    <div class="boss-bar" hidden id="bossBar"><span>Schleimkönig</span><div class="track hp"><i id="bossHP"></i></div></div>
+    <div class="monster-target" hidden id="bossBar" role="group" aria-labelledby="bossName">
+      <strong id="bossName"></strong>
+      <div id="bossProgress" role="progressbar" aria-label="Boss-Lebenspunkte" aria-valuemin="0"><i id="bossHP"></i></div>
+      <span id="bossHealthText" aria-hidden="true"></span>
+      <img id="bossSprite" alt="" hidden>
+      <canvas id="bossMirror" width="128" height="128" aria-hidden="true" hidden></canvas>
+    </div>
   </section>
   <div id="toast" aria-live="polite"></div>
   <div id="bottom" hidden><div class="mini"><canvas id="map" width="126" height="126" aria-label="Karte des Hafenmarkts"></canvas><span>ROUMEN</span></div>

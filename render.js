@@ -221,8 +221,8 @@
         this.drawMesh(part,x,y,z,height,angle,0,hit,frame);
       }
     }
-    portrait(run){
-      const canvas=document.getElementById('hudPortrait');if(!canvas)return;
+    portrait(classId, canvas, mirror=false){
+      if(!canvas)return;
       const gl=this.gl,l=this.locations,size=128;
       if(!this.portraitBuffer){
         const frame=this.portraitBuffer=gl.createFramebuffer(),texture=gl.createTexture(),depth=gl.createRenderbuffer();
@@ -235,9 +235,10 @@
       }
       gl.bindFramebuffer(gl.FRAMEBUFFER,this.portraitBuffer);gl.viewport(0,0,size,size);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       gl.uniform4f(l.uCamera,0,0,1.83,0);gl.uniform4f(l.uView,1.8,1.8,0,1);gl.uniform2f(l.uViewport,size,size);
-      gl.uniform1f(l.uDungeon,0);gl.uniform1f(l.uMirror,0);gl.activeTexture(gl.TEXTURE0);
+      gl.uniform1f(l.uDungeon,0);gl.uniform1f(l.uMirror,mirror?1:0);gl.activeTexture(gl.TEXTURE0);
       const weaponAnchor=this.weaponAnchor;
-      this.actor(run.classId==='hunter'?'hunter':'mage',0,0,0,2.18,0,0,true);
+      this.actor(classId==='hunter'?'hunter':'mage',0,0,0,2.18,0,0,true);
+      gl.uniform1f(l.uMirror,0);
       this.weaponAnchor=weaponAnchor;
       const pixels=new Uint8Array(size*size*4),image=canvas.getContext('2d').createImageData(size,size);gl.readPixels(0,0,size,size,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
       for(let y=0;y<size;y++)image.data.set(pixels.subarray((size-1-y)*size*4,(size-y)*size*4),y*size*4);
@@ -325,8 +326,12 @@
         gl.uniform1f(l.uMirror,0);
       }
       if(run.pet)for(const mesh of this.petMeshes[run.pet.id]||[])this.drawMesh(mesh,run.pet.x,run.pet.y,.35+.12*Math.sin(this.step*5),.9,run.pet.angle);
-      if((this.portraitClock=(this.portraitClock||0)-dt)<=0){this.portraitClock=.25;this.portrait(run);}
+      if((this.portraitClock=(this.portraitClock||0)-dt)<=0){this.portraitClock=.25;this.portrait(run.classId,document.getElementById('hudPortrait'));}
       this.ctx.clearRect(0,0,this.w,this.h);
+      if(run.boss?.hp>0 && FiestaBalance.maps[run.area || 'roumen'].mob[run.boss.type].portrait==='player' && this.lastMirrorPortrait!==run.boss){
+        this.portrait(run.boss.classId || run.classId,document.getElementById('bossMirror'),true);
+        this.lastMirrorPortrait=run.boss;
+      }
       this.spellEffects.draw(run,false,this.weaponAnchor);this.effects(run);
     }
     effects(run){

@@ -103,6 +103,7 @@ const media=["ressound/Field_BRIGHT02.mp3",...["SFX_Click.wav","SFX_LearnSkill.w
       await page.locator('#overlay .choice').first().click();
     }
     fs.writeFileSync(path.join(dir,'balance-nav.json'),JSON.stringify(await page.evaluate(()=>({roumen:window.__testAssets.nav,bay:window.__testAssets.maps.bay.nav,specialization:window.__testAssets.maps.specialization.nav}))));
+    const mirrorPortraits = {};
     // Exercise real imported navigation masks and the real UI reward callback for each boss.
     for(const [area,type] of [['roumen','kingslime'],['bay','mara'],['specialization','mirror']])for(const cls of ['mage','hunter']){
       const result=await page.evaluate(({area,type,cls})=>{
@@ -112,14 +113,56 @@ const media=["ressound/Field_BRIGHT02.mp3",...["SFX_Click.wav","SFX_LearnSkill.w
         if(r.boss)return {error:'boss appeared early'};
         r.time=299.99;r.tick(.02);
         if(!r.boss||r.boss.type!==type)return {error:'wrong or missing boss',type:r.boss?.type};
-        const bossClass=r.boss.classId;r.hurt(r.boss,r.boss.hp);
-        return {phase:r.phase,bossClass,profile:JSON.parse(localStorage.getItem('fiesta-survivors.gear.v2'))};
+        return {bossClass:r.boss.classId,maxHP:r.boss.maxHP};
       },{area,type,cls});
       assert.equal(result.error,undefined,`${area}/${cls}: ${JSON.stringify(result)}`);
-      assert.equal(result.phase,'won');if(type==='mirror')assert.equal(result.bossClass,cls);
+      const target = page.locator('#bossBar');
+      await target.waitFor({state:'visible'});
+      await page.waitForFunction(t=>document.querySelector('#bossBar').dataset.boss===t,type);
+      assert.match(await target.evaluate(e=>getComputedStyle(e).backgroundImage),/^url\("data:image\/png/);
+      assert.equal(await page.locator('#bossName').textContent(),{kingslime:'Schleimkönig',mara:'Mara',mirror:'Dunkles Spiegelbild'}[type]);
+      if(type==='mirror'){
+        assert.equal(result.bossClass,cls);
+        await page.waitForFunction(()=>window.__testRun.boss===window.__testRun.enemies.find(e=>e.type==='mirror') && document.querySelector('#bossMirror').getContext('2d').getImageData(0,0,128,128).data.some(v=>v));
+        mirrorPortraits[cls]=await page.locator('#bossMirror').evaluate(e=>e.toDataURL());
+      }else{
+        assert(await page.locator('#bossSprite').evaluate((e,k)=>e.src===window.__testAssets.menu[k]&&e.naturalWidth===38,type==='mara'?'mobPortraitMara':'mobPortraitKingSlime'));
+      }
+      await page.evaluate(()=>{const r=window.__testRun;r.hurt(r.boss,r.boss.maxHP/2);});
+      await page.waitForFunction(max=>document.querySelector('#bossProgress').getAttribute('aria-valuenow')===String(Math.ceil(max/2)),result.maxHP);
+      if(cls==='mage') await target.screenshot({path:path.join(dir,'boss-'+type+'.png')});
+      const profile=await page.evaluate(()=>{const r=window.__testRun;r.hurt(r.boss,r.boss.hp);return JSON.parse(localStorage.getItem('fiesta-survivors.gear.v2'));});
+      await target.waitFor({state:'hidden'});
+      assert.equal(await page.evaluate(()=>window.__testRun.phase),'won');
       const reward=area==='roumen'?(cls==='mage'?'longstaff':'longbow'):area==='bay'?(cls==='mage'?'magicstaff':'lightbow'):(cls==='mage'?'roumenstaff':'crossbow');
-      assert((cls==='mage'?result.profile.staffs:result.profile.hunter.bows).includes(reward),`${area}/${cls} did not persist ${reward}`);
+      assert((cls==='mage'?profile.staffs:profile.hunter.bows).includes(reward),`${area}/${cls} did not persist ${reward}`);
     }
+    assert.notEqual(mirrorPortraits.hunter,mirrorPortraits.mage);
+    // A balance reload can replace the boss, its visible name, portrait and HP.
+    const configPath='**/balancing/roumen/mob.json';
+    await page.route(configPath,async route=>{
+      const original=await route.fetch(), config=await original.json();
+      config.spawn.boss='kebing';
+      Object.assign(config.kebing,{name:'Kebing der Hafenwache',portrait:'Bat',base_hp:1777});
+      await route.fulfill({json:config});
+    });
+    await page.evaluate(async()=>{
+      await window.FiestaBalanceReload();
+      const r=window.__testRun;
+      r.nav=new FiestaGame.Harbor(window.__testAssets.nav);r.area='roumen';r.start();
+      r.time=FiestaBalance.maps.roumen.mob.spawn.boss_time;r.tick(.01);
+      r.player.inv=30;
+    });
+    await page.waitForFunction(()=>document.querySelector('#bossName').textContent==='Kebing der Hafenwache');
+    assert.equal(await page.locator('#bossProgress').getAttribute('aria-valuemax'),'1777');
+    assert(await page.locator('#bossSprite').evaluate(e=>e.src===window.__testAssets.menu.mobPortraitBat));
+    for(const viewport of [{width:390,height:844},{width:667,height:375},{width:1100,height:720}]){
+      await page.setViewportSize(viewport);
+      const target=await page.locator('#bossBar').boundingBox(),toast=await page.locator('#toast').boundingBox();
+      assert(target.x>=0 && target.x+target.width<=viewport.width && target.y+target.height<=toast.y,'boss and announcement must fit separately');
+    }
+    await page.unroute(configPath);
+    await page.evaluate(()=>window.FiestaBalanceReload());
     await page.evaluate(()=>{const r=window.__testRun;r.nav=new FiestaGame.Harbor(window.__testAssets.nav);r.area='roumen';r.start();});
     await page.screenshot({path:path.join(dir,"magegame.jpg")});
     await page.keyboard.down("KeyD");await page.waitForTimeout(200);await page.keyboard.up("KeyD");

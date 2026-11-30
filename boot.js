@@ -76,7 +76,7 @@
   };
   (async()=>{if(location.protocol==="file:"){status("Für den lokalen Start bitte Start.cmd im Projektordner öffnen.");return;}
     try{
-      db=await connect();const value=await load();if(value?.pack?.spells && value.pack.forge?.flashes && value.pack.menu && job===0)open(value);
+      db=await connect();const value=await load();if(value?.pack?.spells && value.pack.forge?.flashes && value.pack.menu?.mobPortraitKingSlime && job===0)open(value);
     }catch(e){console.warn("Lokaler Spielstand",e);}
   })();
 })();

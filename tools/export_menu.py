@@ -4,6 +4,29 @@ import export_fiesta as game
 from export_forge import raster, png
 
 
+def boss_art(sprites, base):
+    target = sprites('TargetWin.nif', ['Frame', 'Panel01', 'Panel02', 'SPground',
+                     'TargetMark_Boss', 'Fill_HP_01', 'Fill_HP_02', 'Fill_HP_03'])
+    frame = Image.new('RGBA', (405, 116))
+    for name in ('Frame', 'Panel01', 'Panel02', 'SPground', 'TargetMark_Boss'):
+        position, image = target[name]
+        frame.alpha_composite(image, position)
+    health = Image.new('RGBA', (155, 16))
+    for name in ('Fill_HP_01', 'Fill_HP_02', 'Fill_HP_03'):
+        (x, y), image = target[name]
+        health.alpha_composite(image, (x - 4, y - 27))
+    result = {'bossFrame': png(frame), 'bossHealth': png(health)}
+    for actor, _, _ in game.ACTORS.values():
+        if actor == 'Mage-m':
+            continue
+        path = base / 'MobPortrait' / (actor + '.png')
+        game.sources.add(path.relative_to(game.CLIENT).as_posix())
+        with Image.open(path) as image:
+            # Native portraits occupy the top-left 38 pixels of a 64px texture.
+            result['mobPortrait' + actor] = png(image.convert('RGBA').crop((0, 0, 38, 38)))
+    return result
+
+
 def menu_art():
     base = game.CLIENT / 'resmenu/game'
     atlases = {}
@@ -38,6 +61,7 @@ def menu_art():
     return {'inventory': png(icons['InventoryNor'][1]), 'quest': png(icons['QuestNor'][1]),
             'panel': png(panel), 'button': png(dialog['Btn01Nor'][1]),
             'buttonHover': png(dialog['Btn01Over'][1]),
+            **boss_art(sprites, base),
             'hudPortraitFrame': png(gauge['Panel01'][1]),
             'hudHealthPanel': png(gauge['Panel04'][1]),
             'hudHealthBack': png(gauge['Panel02'][1]),
