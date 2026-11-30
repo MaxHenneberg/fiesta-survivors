@@ -257,11 +257,19 @@ def skinned_frames(vertices, clips, skin, bones=None):
         weights = np.array([w.weight for w in offset.vertex_weights])[:, None]
         bindings.append((bones[bone.name] if bones is not None else bone, ids, weights,
                          vertices[ids], np.array(offset.get_transform().as_list())))
+    # Some original NIFs (notably Goblin) contain duplicated vertex weights.
+    # Normalize per vertex so doubled weights cannot stretch parts of the mesh.
+    weight_sum = np.zeros((len(vertices), 1))
+    for _, ids, weights, _, _ in bindings:
+        np.add.at(weight_sum, ids, weights)
+    needs_normalization = np.any(np.abs(weight_sum - 1) > 1e-4)
     frames = []
     for pose in clips:
         positions = np.zeros((len(vertices), 3))
         for bone, ids, weights, points, bind in bindings:
             positions[ids] += (points @ (bind @ pose[bone]))[:, :3] * weights
+        if needs_normalization:
+            np.divide(positions, weight_sum, out=positions, where=weight_sum > 0)
         frames.append(positions)
     return frames
 
