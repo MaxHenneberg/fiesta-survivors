@@ -18,6 +18,8 @@
     flyingstaff:{size:1.65,color:"#c7addc"},
     ghost:{size:1.9,color:"#abc4de"},
     zombieking:{size:3.6,color:"#acbd75",model:"zombie"},
+    goblin:{size:1.7,color:"#c7ba85"}, goblinmage:{size:1.7,color:"#c7ba85"}, werebear:{size:2.2,color:"#a78963"}, goblinking:{size:3.4,color:"#c7ba85",model:"goblinking"},
+    prisoner:{size:1.8,color:"#c7ba85"}, torturer:{size:2.1,color:"#b6a180"}, torturerking:{size:3.3,color:"#b6a180",model:"torturer"},
     kingslime:{size:3.70, color:"#a8e580"},
     skeleton:{size:1.7,color:"#d6d8d1"},
     skelwarrior:{size:1.95,color:"#c7c0a2"},

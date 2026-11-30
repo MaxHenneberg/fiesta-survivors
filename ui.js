@@ -65,7 +65,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
   const pressed=new Set();let last=0,lastPhase="",toastTime=0,muted=false,best=0,renderer;
   const clock=n=>Math.floor(n/60)+":"+String(Math.floor(n%60)).padStart(2,"0");
   try{best=Number(localStorage.getItem("fiesta-survivors.best.v2"))||0;muted=localStorage.getItem("fiesta-survivors.muted")==="1";}catch{}
-  const areaNames={roumen:"Roumen",bay:"Bucht der Gier",specialization:"Schattenverlies",moon:"Mondscheingrab"};
+  const areaNames={roumen:"Roumen",bay:"Bucht der Gier",specialization:"Schattenverlies",moon:"Mondscheingrab",goblin:"Goblinlager",scaffold:"Schafottplatz"};
   const music=new Audio(media.music);music.loop=true;music.volume=.19;
   function sound(name){if(!muted&&media[name]){const a=new Audio(media[name]);a.volume=.26;a.play().catch(()=>{});}}
   function syncAudio(){const text=muted?"Ton einschalten":"Ton ausschalten";$("audio").title=text;$("audio").setAttribute("aria-label",text);$("audio").setAttribute("aria-pressed",String(!muted));$("audio").style.opacity=muted?".65":"1";
@@ -86,7 +86,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
   const worldmap=FiestaWorldMap.create({assets:FIESTA_ASSETS.worldmap,
     moonAccess:()=>selectedClass==='hunter'?'hunter':profile.shadowCleared?null:'locked',
     onSelect:id=>{
-    if(id==='moon'&&(selectedClass!=='mage'||!profile.shadowCleared))return;
+    if(['moon','goblin','scaffold'].includes(id)&&(selectedClass!=='mage'||!profile.shadowCleared))return;
     area=id;nav=new Harbor(id==='roumen'?FIESTA_ASSETS.nav:FIESTA_ASSETS.maps[id].nav);run.nav=nav;run.area=id;renderer.setMap(id);
     const name=areaNames[id];
     document.querySelector('.mini span').textContent=name.toUpperCase();$('map').setAttribute('aria-label','Karte: '+name);
@@ -104,7 +104,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
       upgrade:["STUFE "+run.level,"Wähle eine Fähigkeit","Eine dieser Fähigkeiten begleitet dich durch den restlichen Kampf."],
       paused:[location,"Pause","Gesammelte Beute: "+loot()],
       lost:[location,"Gefallen","Du hast "+clock(run.time)+" überlebt und "+run.kills+" Gegner besiegt. Beute: "+loot()+"."],
-      won:[location,area==='specialization'?"Schatten bezwungen":area==='bay'?"Bucht verteidigt":area==='moon'?"Zombiekönig bezwungen":"Roumen ist gerettet",(bossDefinition().name+" ist gefallen. ")+run.kills+(run.kills===1?" besiegter Gegner in ":" besiegte Gegner in ")+clock(run.time)+". Beute: "+loot()+"."+run.bossRewards.map(text=>" "+text).join("")]
+      won:[location,area==='specialization'?"Schatten bezwungen":area==='bay'?"Bucht verteidigt":area==='moon'?"Zombiekönig bezwungen":area==='goblin'?"Goblinkönig bezwungen":area==='scaffold'?"Folterkönig bezwungen":"Roumen ist gerettet",(bossDefinition().name+" ist gefallen. ")+run.kills+(run.kills===1?" besiegter Gegner in ":" besiegte Gegner in ")+clock(run.time)+". Beute: "+loot()+"."+run.bossRewards.map(text=>" "+text).join("")]
     }[phase];if(!info)return;
     [$("dialogEyebrow").textContent,$("dialogTitle").textContent,$("dialogBody").textContent]=info;
     if(phase==="upgrade"){
@@ -161,9 +161,11 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
   $("overlay").addEventListener("keydown",e=>{if(e.key!=="Tab")return;const b=[...$("options").querySelectorAll("button")];
     if(e.shiftKey&&document.activeElement===b[0]){e.preventDefault();b.at(-1).focus();}else if(!e.shiftKey&&document.activeElement===b.at(-1)){e.preventDefault();b[0].focus();}});
   const map=$("map").getContext("2d"),mapBase=document.createElement("canvas");
-  const mapImages={roumen:new Image(),bay:new Image(),moon:new Image()}, mapMarker=new Image();
+  const mapImages={roumen:new Image(),bay:new Image(),moon:new Image(),goblin:new Image(),scaffold:new Image()}, mapMarker=new Image();
   mapImages.roumen.src=FIESTA_ASSETS.menu.minimapRoumen;
   mapImages.moon.src=FIESTA_ASSETS.menu.minimapMoon;
+  mapImages.goblin.src=FIESTA_ASSETS.menu.minimapGoblin;
+  mapImages.scaffold.src=FIESTA_ASSETS.menu.minimapScaffold;
   mapImages.bay.src=FIESTA_ASSETS.menu.minimapBay;
   mapMarker.src=FIESTA_ASSETS.menu.minimapMarker;
   function drawMap(){mapBase.width=nav.w;mapBase.height=nav.h;const mc=mapBase.getContext("2d");mc.fillStyle="#153333";mc.fillRect(0,0,nav.w,nav.h);mc.fillStyle="#748b7b";
@@ -267,7 +269,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
     updateBossTarget(run.boss);
     const nativeMap=mapImages[area],size=138;
     if(nativeMap?.complete && nativeMap.naturalWidth){
-      const origin=area==='bay'?{x:170,y:296}:area==='moon'?{x:147,y:144}:{x:184,y:56};
+      const origin=area==='bay'?{x:170,y:296}:area==='moon'?{x:147,y:144}:area==='goblin'?{x:205,y:193}:area==='scaffold'?{x:129,y:153}:{x:184,y:56};
       const scale=area==='bay'?1:2;
       const x=(origin.x+p.x)*scale,y=512-(origin.y+p.y)*scale;
       map.clearRect(0,0,size,size);

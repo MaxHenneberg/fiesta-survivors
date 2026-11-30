@@ -481,6 +481,14 @@
   }
 };
  Object.assign(items,{
+  "1512":{"id": "1512", "classId": "mage", "tier": 2, "slot": "feet", "requiredLevel": 30, "name": "Seidene Schuhe", "texture": "silkboots.dds", "icon": "1512", "iconFile": "ItemEqu001", "iconIndex": 36, "sourceName": "SilkBoots", "dropEligible": true},
+  "1513":{"id": "1513", "classId": "mage", "tier": 2, "slot": "head", "requiredLevel": 30, "name": "Seidener Hut", "texture": null, "icon": "1513", "iconFile": "ItemEqu001", "iconIndex": 37, "sourceName": "SilkHat", "dropEligible": true},
+  "1514":{"id": "1514", "classId": "mage", "tier": 2, "slot": "legs", "requiredLevel": 30, "name": "Seidene Hose", "texture": "silkpants.dds", "icon": "1514", "iconFile": "ItemEqu001", "iconIndex": 38, "sourceName": "SilkPants", "dropEligible": true},
+  "1515":{"id": "1515", "classId": "mage", "tier": 2, "slot": "body", "requiredLevel": 40, "name": "Seidenes Hemd", "texture": "silkshirt.dds", "icon": "1515", "iconFile": "ItemEqu001", "iconIndex": 39, "sourceName": "SilkShirt", "dropEligible": true},
+  "1516":{"id": "1516", "classId": "mage", "tier": 2, "slot": "feet", "requiredLevel": 44, "name": "Seelenschuhe", "texture": "mentalboots.dds", "icon": "1516", "iconFile": "ItemEqu001", "iconIndex": 40, "sourceName": "MentalBoots", "dropEligible": true},
+  "1517":{"id": "1517", "classId": "mage", "tier": 2, "slot": "head", "requiredLevel": 46, "name": "Seelenkappe", "texture": null, "icon": "1517", "iconFile": "ItemEqu001", "iconIndex": 41, "sourceName": "MentalHat", "dropEligible": true},
+  "1518":{"id": "1518", "classId": "mage", "tier": 2, "slot": "legs", "requiredLevel": 48, "name": "Seelenhose", "texture": "mentalpants.dds", "icon": "1518", "iconFile": "ItemEqu001", "iconIndex": 42, "sourceName": "MentalPants", "dropEligible": true},
+  "1519":{"id": "1519", "classId": "mage", "tier": 2, "slot": "body", "requiredLevel": 50, "name": "Seelenumhang", "texture": "mentalshirt.dds", "icon": "1519", "iconFile": "ItemEqu001", "iconIndex": 43, "sourceName": "MentalShirt", "dropEligible": true},
   "1508":{"id": "1508", "classId": "mage", "tier": 2, "slot": "feet", "requiredLevel": 20, "name": "Entzückende Schuhe", "texture": "delightboots.dds", "icon": "1508", "iconFile": "ItemEqu000", "iconIndex": 61, "sourceName": "DelightBoots", "dropEligible": true},
   "1509":{"id": "1509", "classId": "mage", "tier": 2, "slot": "head", "requiredLevel": 20, "name": "Entzückender Hut", "texture": null, "icon": "1509", "iconFile": "ItemEqu000", "iconIndex": 60, "sourceName": "DelightHat", "dropEligible": true},
   "1510":{"id": "1510", "classId": "mage", "tier": 2, "slot": "legs", "requiredLevel": 20, "name": "Entzückende Hose", "texture": "delightpants.dds", "icon": "1510", "iconFile": "ItemEqu000", "iconIndex": 62, "sourceName": "DelightPants", "dropEligible": true},

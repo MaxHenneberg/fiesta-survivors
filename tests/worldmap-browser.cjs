@@ -28,7 +28,14 @@ const root=path.resolve(__dirname,'..'),read=p=>fs.readFileSync(path.join(root,p
     await page.click('#worldmapGo');assert.equal(await page.evaluate(()=>window.selected),'moon');
     await page.click('#open');await page.locator('#moonSelect').focus();await page.keyboard.press('Enter');
     assert.equal(await page.locator('#moonSelect').getAttribute('aria-pressed'),'true');
-    await page.keyboard.press('Escape');assert.equal(await page.locator('#worldmap').isHidden(),true);await page.close();
+    await page.keyboard.press('Escape');assert.equal(await page.locator('#worldmap').isHidden(),true);
+    for(const [id,name] of [['goblin','Goblinlager'],['scaffold','Schafottplatz']]){
+      await page.click('#open');await page.locator('#'+id+'Select').focus();await page.keyboard.press('Enter');
+      assert.equal(await page.locator('#worldmapSelection').innerText(),name);
+      assert.equal(await page.locator('#'+id+'Select').getAttribute('aria-pressed'),'true');
+      await page.click('#worldmapGo');assert.equal(await page.evaluate(()=>window.selected),id);
+    }
+    await page.close();
   }
   console.log('Original world map area selection and keyboard dismissal passed on desktop.');
 }finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

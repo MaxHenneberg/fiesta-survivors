@@ -401,7 +401,7 @@
         this.ctx.clearRect(0,0,this.w,this.h);
         return;
       }
-      if(!dungeon&&run.area!=='moon')this.drawMesh(this.water,0,0,-8.0,1,0,1);
+      if(!dungeon&&!['moon','goblin','scaffold'].includes(run.area))this.drawMesh(this.water,0,0,-8.0,1,0,1);
       for(const m of this.scene){
         const [x0,y0,x1,y1]=m.bounds;
         if(x1<c.x-radius||y1<c.y-radius||x0>c.x+radius||y0>c.y+radius)continue;

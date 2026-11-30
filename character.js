@@ -85,6 +85,12 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
       ['1509','1511','1510','1508'].forEach((key,i)=>drawArmor(key,i,'Mondscheingrab'));
       drawWeapon('zeststaff',4,'Fundort: Mondscheingrab · Zombiekönig');
       drawWeapon('powerwand',5,'Fundort: Mondscheingrab · Zombiekönig');
+      ['1513','1515','1514','1512'].forEach((key,i)=>drawArmor(key,6+i,'Goblinlager'));
+      drawWeapon('powerstaff',10,'Fundort: Goblinlager · Goblinkönig');
+      drawWeapon('spiritwand',11,'Fundort: Goblinlager · Goblinkönig');
+      ['1517','1519','1518','1516'].forEach((key,i)=>drawArmor(key,12+i,'Schafottplatz'));
+      drawWeapon('spiritstaff',16,'Fundort: Schafottplatz · Folterkönig');
+      drawWeapon('fairywand',17,'Fundort: Schafottplatz · Folterkönig');
       return;
     }
     const sets=hunter?[['1001','1003','1002','1000'],['1005','1007','1006','1004']]:[['1501','1503','1502','1500'],['1505','1507','1506','1504']];

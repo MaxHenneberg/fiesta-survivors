@@ -69,7 +69,7 @@ def menu_art():
         (x, y), image = minimap[name]
         minimap_frame.alpha_composite(image, (x - 26, y))
     maps = {}
-    for area, filename in (('Roumen', 'Rou.DDS'), ('Bay', 'RouCos03.DDS'), ('Moon', 'EldCem01.DDS')):
+    for area, filename in (('Roumen', 'Rou.DDS'), ('Bay', 'RouCos03.DDS'), ('Moon', 'EldCem01.DDS'), ('Goblin', 'EldGbl01.DDS'), ('Scaffold', 'EldPri02.DDS')):
         path = game.CLIENT / 'resmenu/minimap' / filename
         game.sources.add(path.relative_to(game.CLIENT).as_posix())
         with Image.open(path) as image:
