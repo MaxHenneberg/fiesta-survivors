@@ -15,6 +15,10 @@
     maraelite:{name:"Mara-Elite", size:1.9, color:"#d3aa75"},
     mara:{name:"Mara", size:3.0, color:"#d3aa75"},
     kingslime:{name:"Schleimkönig", size:3.70, color:"#a8e580"},
+    skeleton:{name:"Skelett",size:1.7,color:"#d6d8d1"},
+    skelwarrior:{name:"Skelettkrieger",size:1.95,color:"#c7c0a2"},
+    skelarcher:{name:"Skelettbogenschütze",size:1.85,color:"#9fb8b8"},
+    skelknight:{name:"Skelettritter",size:2.18,color:"#afa6c6"},
     mirror:{name:"Dunkles Spiegelbild", size:2.18, color:"#ac8ad4"}
   };
   for(const [id,creature] of Object.entries(creatures))for(const [field,key] of [["hp","base_hp"],["damage","base_dmg"],["speed","speed"],["xp","xp"]])Object.defineProperty(creature,field,{enumerable:true,get(){for(const map of Object.values(balance().maps))if(map.mob[id])return map.mob[id][key];}});
@@ -49,6 +53,12 @@
       this.queue=new Int32Array(this.size);
       this.walkable=[];
       for(let i=0;i<this.size;i++) if(!this.wall(i)) this.walkable.push(i);
+      if(this.rooms){
+        this.baseMask=this.blocked.slice();
+        this.roomCells=this.rooms.map(room=>this.walkable.filter(i=>{
+          const p=this.point(i);return this.insideRoom(room,p);
+        }));
+      }
       this.origin=this.nearest(data.spawn?.x??1.75,data.spawn?.y??15.75);
       this.route(-1);
     }
@@ -56,6 +66,22 @@
     cell(x,y){const c=Math.floor((x-this.x)/this.step),r=Math.floor((y-this.y)/this.step);return c<0||c>=this.w||r<0||r>=this.h?-1:r*this.w+c;}
     point(i){return {x:this.x+(i%this.w+.5)*this.step,y:this.y+(Math.floor(i/this.w)+.5)*this.step};}
     nearest(x,y){let best=0,min=Infinity;for(const i of this.walkable){const p=this.point(i),d=(x-p.x)**2+(y-p.y)**2;if(d<min){min=d;best=i;}}return best;}
+    insideRoom(room,p){
+      const [left,bottom,right,top]=room.bounds;
+      return p.x>=left&&p.x<=right&&p.y>=bottom&&p.y<=top;
+    }
+    setDoors(openCount){
+      this.blocked.set(this.baseMask);
+      for(const room of this.rooms.slice(openCount)){
+        if(!room.exit)continue;
+        const [x,y,dx,dy]=room.exit;
+        for(const i of this.walkable){
+          const p=this.point(i),along=(p.x-x)*dx+(p.y-y)*dy,across=(p.x-x)*dy-(p.y-y)*dx;
+          if(Math.abs(along)<=.5 && Math.abs(across)<=2.9)this.blocked[i>>3]|=1<<(i&7);
+        }
+      }
+      this.target=undefined;
+    }
     fits(x,y,r=.16){return !this.wall(this.cell(x-r,y-r))&&!this.wall(this.cell(x+r,y-r))&&!this.wall(this.cell(x-r,y+r))&&!this.wall(this.cell(x+r,y+r));}
     route(index){
       if(index===this.target)return;
@@ -101,10 +127,57 @@
           aura:0,magnet:balance().player.magnet_radius,speed:balance().player.movement.speed,inv:0,dash:0,dashMax:balance().player.movement.dash_cooldown,dashTime:0,dx:0,dy:-1},
         enemies:[],shots:[],gems:[],materials:{Elrue:0,Lix:0,Xir:0,Karis:0},effects:[],events:[],ranks:{},choices:[],nextId:0,
         spawnClock:0,attackClock:balance().player.initial_attack_delay,pulseClock:balance().player.initial_aura_delay,spellClocks:{fire:0,ice:0,lightning:0},bossSent:false,boss:null,routeClock:0});
+      this.dungeon=null;
+      if(this.area==='specialization'&&this.nav.rooms){
+        this.dungeon={room:0,elapsed:0,cleared:[],crossing:false,darkness:0,poisonDamage:0};
+        this.nav.setDoors(0);
+      }
       this.nav.route(this.nav.origin);
     }
     start(weaponBonus=0,weaponLevel=0,defense=0,classId="mage",weaponType="bow"){this.reset();this.classId=classId==="hunter"?"hunter":"mage";this.weaponId=this.classId==="hunter"?"shortbow":"shortstaff";this.weaponType=weaponType;this.weaponLevel=weaponLevel;this.weaponBonus=weaponBonus;this.player.defense=Math.max(0,defense);this.player.power+=weaponBonus;if(this.classId==="hunter")Object.assign(this.player,{hp:balance().character[1].hp*balance().player.classes.hunter.hp_modifier,maxHP:balance().character[1].hp*balance().player.classes.hunter.hp_modifier,power:this.player.power+balance().player.classes.hunter.power-balance().player.classes.mage.power,hunter_aimed:0,hunter_power:0,hunter_bow:0,hunter_crossbow:0,hunter_dodge:0,hunter_poison:0,hunter_bone:0,hunter_multi:0,hunter_aim:0,hunter_protection:0});if(this.classId==="mage")this.ranks.power=1;this.phase="playing";if(mapOf(this.area).mob.spawn.initial_count)for(let n=0;n<mapOf(this.area).mob.spawn.initial_count;n++)this.spawn(this.area==='bay'?'maracrew':'slime',5+n,10+n);}
-    lootModifier(){return waveAt(this.area,this.time).loot;}
+    updateDungeon(dt){
+      const state=this.dungeon,nav=this.nav,rooms=nav.rooms,p=this.player;
+      const room=rooms[state.room],waves=mapOf(this.area).mob.wave_scaling;
+      if(state.crossing){
+        if(nav.insideRoom(rooms[state.room+1],p)){
+          state.room++;state.elapsed=0;state.crossing=false;
+          this.wave=state.room+1;this.events.push("wave");
+        }
+      }else if(nav.insideRoom(room,p)){
+        state.elapsed=Math.min(waves[state.room].duration,state.elapsed+dt);
+        if(state.elapsed>=waves[state.room].duration&&state.room<rooms.length-1&&!this.enemies.some(e=>e.hp>0)){
+          state.crossing=true;state.cleared.push(this.time);
+          nav.setDoors(state.room+1);this.routeClock=0;this.events.push("door");
+          if(state.room===rooms.length-2){
+            this.spawn("skelwarrior",0,0,[73,108.75]);
+            this.spawn("skelarcher",0,0,[55,96]);
+          }
+        }
+      }
+      const onFinalPassage=state.room===rooms.length-2&&state.crossing&&!nav.insideRoom(room,p);
+      state.darkness=clamp(state.darkness+dt*(onFinalPassage?1.4:-1.1),0,1);
+      for(let i=0;i<state.cleared.length;i++){
+        if(!nav.insideRoom(rooms[i],p))continue;
+        const edge=this.fogDistance(i,p.x,p.y);
+        if(edge<=0){
+          state.poisonDamage+=dt*p.maxHP*.16;
+          const damage=Math.floor(state.poisonDamage);
+          state.poisonDamage-=damage;p.hp=Math.max(0,p.hp-damage);
+          if(!p.hp){this.phase="lost";this.events.push("end");}
+        }
+      }
+    }
+    fogDistance(index,x,y){
+      const [left,bottom,right,top]=this.nav.rooms[index].bounds;
+      const depth=Math.max(0,this.time-this.dungeon.cleared[index]-.8)*1.35;
+      return Math.min(x-left,right-x,y-bottom,top-y)-depth;
+    }
+    combatTime(){
+      if(!this.dungeon)return this.time;
+      const waves=mapOf(this.area).mob.wave_scaling;
+      return waves.slice(0,this.dungeon.room).reduce((t,w)=>t+w.duration,0)+this.dungeon.elapsed;
+    }
+    lootModifier(){return waveAt(this.area,this.combatTime()).loot;}
     pause(){if(this.phase==="playing")this.phase="paused";else if(this.phase==="paused")this.phase="playing";}
     dash(){
       const p=this.player;
@@ -113,11 +186,12 @@
       this.fx("ring",p.x,p.y,"#89e8e8",.35,1.5);this.events.push("dash");
     }
     fx(type,x,y,color,life,size=1){this.effects.push({type,x,y,color,life,max:life,size});}
-    spawn(type,near=9,far=17){
+    spawn(type,near=9,far=17,position=null){
       const nav=this.nav,p=this.player,stats=mobOf(this.area,type);
-      let choice=-1,best=-1;
-      for(let j=0;j<130;j++){
-        const i=nav.walkable[Math.floor(this.random()*nav.walkable.length)],dist=nav.distance[i]*nav.step;
+      let choice=position?nav.nearest(...position):-1,best=-1;
+      const cells=this.dungeon?nav.roomCells[this.dungeon.room]:nav.walkable;
+      for(let j=0;!position&&j<130;j++){
+        const i=cells[Math.floor(this.random()*cells.length)],dist=nav.distance[i]*nav.step;
         if(dist<near||dist>far*2)continue;
         const pt=nav.point(i),range=Math.hypot(pt.x-p.x,pt.y-p.y);
         if(range<near*.65||range>far)continue;
@@ -125,7 +199,7 @@
         if(score>best){choice=i;best=score;} if(j>12&&choice>=0)break;
       }
       if(choice<0)return null;
-      const wave=waveAt(this.area,this.time),boss=type===mapOf(this.area).mob.spawn.boss;
+      const wave=waveAt(this.area,this.combatTime()),boss=type===mapOf(this.area).mob.spawn.boss;
       const strength=boss?1:wave.hp,damageStrength=boss?1:wave.dmg;
       const e={...nav.point(choice),type,hp:Math.round(stats.base_hp*strength),maxHP:Math.round(stats.base_hp*strength),strength:damageStrength,angle:0,hit:0,
         seed:this.random()*10,id:++this.nextId,charge:0,chargeClock:balance().player.slime_initial_charge_delay};
@@ -157,7 +231,7 @@
       if(e.hp>0)return;
       this.kills++;
       this.fx("burst",e.x,e.y,creatures[e.type].color,.40,1.2);
-      const loot=mapOf(this.area).loot,wave=waveAt(this.area,this.time),boss=e.type===mapOf(this.area).mob.spawn.boss;
+      const loot=mapOf(this.area).loot,wave=waveAt(this.area,this.combatTime()),boss=e.type===mapOf(this.area).mob.spawn.boss;
       for(const [group,settings] of Object.entries(loot._groups||{})){
         const candidates=Object.entries(loot).filter(([id,item])=>item.group===group&&(!item.boss_only||boss)&&this.time>=(item.available_after||0)&&(!item.class||item.class===this.classId)&&this.canDropGrouped?.(id,item)!==false);
         const total=candidates.reduce((sum,[,item])=>sum+(item.base_chance??1),0);
@@ -175,7 +249,7 @@
         this.phase="won";this.events.push("end");return;
       }
       const experience=mapOf(this.area).loot.experience;
-      if(experience&&!experience.boss_only&&(experience.base_chance>=1||this.random()<experience.base_chance*waveAt(this.area,this.time).loot))this.gems.push({x:e.x,y:e.y,value:Math.ceil(mobOf(this.area,e.type).xp*mapOf(this.area).mob.xp_multiplier),age:0});
+      if(experience&&!experience.boss_only&&(experience.base_chance>=1||this.random()<experience.base_chance*waveAt(this.area,this.combatTime()).loot))this.gems.push({x:e.x,y:e.y,value:Math.ceil(mobOf(this.area,e.type).xp*mapOf(this.area).mob.xp_multiplier),age:0});
       this.onWeaponDrop?.(this,e,wave.loot);
     }
     levelUp(){
@@ -244,22 +318,26 @@
       if(this.phase!=="playing")return;
       const p=this.player;
       this.time+=dt;
-      const nextWave=waveAt(this.area,this.time).index;
-      if(nextWave!==this.wave){this.wave=nextWave;this.events.push("wave");}
+      const nextWave=waveAt(this.area,this.combatTime()).index;
+      if(!this.dungeon&&nextWave!==this.wave){this.wave=nextWave;this.events.push("wave");}
       p.inv=Math.max(0,p.inv-dt);p.dash=Math.max(0,p.dash-dt);p.dashTime=Math.max(0,p.dashTime-dt);
       const len=Math.hypot(input.x,input.y);p.move=len>.02||p.dashTime>0;
       if(len>.02 && p.dashTime===0){p.dx=input.x/len;p.dy=input.y/len;p.angle=Math.atan2(p.dx,-p.dy);}
       if(p.move){const speed=p.dashTime>0?balance().player.movement.dash_speed:p.speed;this.nav.move(p,p.dx*speed*dt,p.dy*speed*dt);}
+      if(this.dungeon){this.updateDungeon(dt);if(this.phase!=="playing")return;}
       this.routeClock-=dt;
       if(this.routeClock<=0){this.nav.route(this.nav.cell(p.x,p.y));this.routeClock=.10;}
       this.spawnClock-=dt;
       const spawn=mapOf(this.area).mob.spawn;
-      if(this.spawnClock<=0 && this.enemies.length<spawn.max_enemies){
+      const state=this.dungeon;
+      const waveEnded=state&&state.elapsed>=mapOf(this.area).mob.wave_scaling[state.room].duration;
+      if(!waveEnded && !state?.crossing && this.spawnClock<=0 && this.enemies.length<spawn.max_enemies){
         this.spawnClock=Math.max(spawn.interval_min,spawn.interval_start-this.time*spawn.interval_per_second)*(this.bossSent?spawn.boss_interval_modifier:1);
         const r=this.random(),kind=spawn.pool.find(e=>(e.after===0||this.time>e.after)&&r<e.below).mob;
         this.spawn(kind);
       }
-      if(this.time>=spawn.boss_time&&!this.bossSent){
+      const bossReady=state?state.room===this.nav.rooms.length-1&&waveEnded:this.time>=spawn.boss_time;
+      if(bossReady&&!this.bossSent){
         const type=spawn.boss;
         this.boss=this.spawn(type,6,12);
         if(!this.boss){const pos=this.nav.point(this.nav.nearest(p.x,p.y)),stats=mobOf(this.area,type);this.boss={...pos,type,hp:stats.base_hp,maxHP:stats.base_hp,strength:1,angle:0,hit:0,seed:0,id:++this.nextId,charge:0,chargeClock:balance().player.slime_initial_charge_delay};this.enemies.push(this.boss);}
@@ -287,7 +365,7 @@
         }
         const target=this.nav.toward(e,p),dx=target.x-e.x,dy=target.y-e.y,dl=Math.hypot(dx,dy)||1;
         e.slow=Math.max(0,(e.slow||0)-dt);
-        const speed=stats.speed*waveAt(this.area,this.time).speed*(e.charge>0?balance().player.boss_abilities.slime_charge_speed_modifier:1)*(e.slow>0?balance().player.boss_abilities.slow_speed_modifier:1)*(p.hunter_protection?balance().player.skills.hunter.protection_speed_modifier:1);
+        const speed=stats.speed*waveAt(this.area,this.combatTime()).speed*(e.charge>0?balance().player.boss_abilities.slime_charge_speed_modifier:1)*(e.slow>0?balance().player.boss_abilities.slow_speed_modifier:1)*(p.hunter_protection?balance().player.skills.hunter.protection_speed_modifier:1);
         if(dist>.33){this.nav.move(e,dx/dl*speed*dt,dy/dl*speed*dt,.085);e.angle=Math.atan2(dx,-dy);}
         if(dist<(e.type==="kingslime"?balance().player.slime_hit_radius:balance().player.enemy_hit_radius)&&p.inv<=0){
           if(p.hunter_dodge&&this.random()<p.hunter_dodge){p.inv=balance().player.dodge_invulnerability;continue;}
