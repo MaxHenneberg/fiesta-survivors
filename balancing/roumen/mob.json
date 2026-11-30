@@ -4,7 +4,7 @@
     "portrait": "Slime",
     "base_hp": 12,
     "base_dmg": 7,
-    "speed": 1.72,
+    "speed": 2.3,
     "xp": 1
   },
   "kebing": {
@@ -12,7 +12,7 @@
     "portrait": "Kebing",
     "base_hp": 27,
     "base_dmg": 9,
-    "speed": 2.12,
+    "speed": 2.5,
     "xp": 2
   },
   "bat": {
@@ -20,7 +20,7 @@
     "portrait": "Bat",
     "base_hp": 15,
     "base_dmg": 6,
-    "speed": 3.3,
+    "speed": 3,
     "xp": 2
   },
   "mushroom": {
@@ -28,20 +28,20 @@
     "portrait": "Mushroom",
     "base_hp": 55,
     "base_dmg": 14,
-    "speed": 1.46,
-    "xp": 4
+    "speed": 2.5,
+    "xp": 5
   },
   "kingslime": {
     "name": "Schleimkönig",
     "portrait": "KingSlime",
     "base_hp": 1240,
     "base_dmg": 21,
-    "speed": 1.95,
+    "speed": 1.8,
     "xp": 0
   },
   "wave_scaling": [
     {
-      "duration": 1,
+      "duration": 30,
       "hp_modifer_end": 1.2,
       "dmg_modifer_end": 1.0975,
       "loot_modifier_end": 1,
@@ -56,11 +56,11 @@
       }
     },
     {
-      "duration": 1,
+      "duration": 30,
       "hp_modifer_end": 1.5,
       "dmg_modifer_end": 1.195,
       "loot_modifier_end": 1,
-      "speed_modifier": 1.045,
+      "speed_modifier": 1.5,
       "loot_progress_end": 0.3,
       "spawn_speed_multiplier": 1,
       "spawn_rarity": {
@@ -71,11 +71,11 @@
       }
     },
     {
-      "duration": 1,
+      "duration": 30,
       "hp_modifer_end": 2,
       "dmg_modifer_end": 1.2925,
       "loot_modifier_end": 1,
-      "speed_modifier": 1.09,
+      "speed_modifier": 2,
       "loot_progress_end": 0.45,
       "spawn_speed_multiplier": 1,
       "spawn_rarity": {
@@ -86,11 +86,11 @@
       }
     },
     {
-      "duration": 1,
+      "duration": 30,
       "hp_modifer_end": 2.5,
       "dmg_modifer_end": 1.39,
       "loot_modifier_end": 1,
-      "speed_modifier": 1.135,
+      "speed_modifier": 2.1,
       "loot_progress_end": 0.6,
       "spawn_speed_multiplier": 1,
       "spawn_rarity": {
@@ -101,11 +101,11 @@
       }
     },
     {
-      "duration": 5,
+      "duration": 30,
       "hp_modifer_end": 4,
       "dmg_modifer_end": 1.65,
       "loot_modifier_end": 1,
-      "speed_modifier": 1.18,
+      "speed_modifier": 2.2,
       "loot_progress_end": 1,
       "spawn_speed_multiplier": 1,
       "spawn_rarity": {

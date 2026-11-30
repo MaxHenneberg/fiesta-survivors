@@ -2,40 +2,40 @@
   "maracrew": {
     "name": "Mara-Pirat",
     "portrait": "MaraCrew",
-    "base_hp": 15,
-    "base_dmg": 7,
-    "speed": 1.8,
+    "base_hp": 21,
+    "base_dmg": 14,
+    "speed": 2.3,
     "xp": 1
   },
   "marasailor": {
     "name": "Mara-Matrose",
     "portrait": "MaraSailor",
-    "base_hp": 26,
-    "base_dmg": 9,
-    "speed": 2.1,
+    "base_hp": 42,
+    "base_dmg": 15,
+    "speed": 2.5,
     "xp": 2
   },
   "maraelite": {
     "name": "Mara-Elite",
     "portrait": "MaraElite",
-    "base_hp": 50,
-    "base_dmg": 14,
-    "speed": 1.6,
-    "xp": 4
+    "base_hp": 85,
+    "base_dmg": 25,
+    "speed": 2.2,
+    "xp": 5
   },
   "mara": {
     "name": "Mara",
     "portrait": "Mara",
-    "base_hp": 620,
-    "base_dmg": 21,
-    "speed": 1.95,
+    "base_hp": 1900,
+    "base_dmg": 45,
+    "speed": 1.8,
     "xp": 0
   },
   "wave_scaling": [
     {
-      "duration": 45,
-      "hp_modifer_end": 1.20725,
-      "dmg_modifer_end": 1.20725,
+      "duration": 30,
+      "hp_modifer_end": 1.2,
+      "dmg_modifer_end": 1.0975,
       "loot_modifier_end": 1,
       "speed_modifier": 1,
       "loot_progress_end": 0.15,
@@ -47,11 +47,11 @@
       }
     },
     {
-      "duration": 45,
-      "hp_modifer_end": 1.3145,
-      "dmg_modifer_end": 1.3145,
+      "duration": 30,
+      "hp_modifer_end": 1.5,
+      "dmg_modifer_end": 1.195,
       "loot_modifier_end": 1,
-      "speed_modifier": 1.045,
+      "speed_modifier": 1.5,
       "loot_progress_end": 0.3,
       "spawn_speed_multiplier": 1,
       "spawn_rarity": {
@@ -61,11 +61,11 @@
       }
     },
     {
-      "duration": 45,
-      "hp_modifer_end": 1.42175,
-      "dmg_modifer_end": 1.42175,
+      "duration": 30,
+      "hp_modifer_end": 2,
+      "dmg_modifer_end": 1.2925,
       "loot_modifier_end": 1,
-      "speed_modifier": 1.09,
+      "speed_modifier": 2,
       "loot_progress_end": 0.45,
       "spawn_speed_multiplier": 1,
       "spawn_rarity": {
@@ -75,11 +75,11 @@
       }
     },
     {
-      "duration": 45,
-      "hp_modifer_end": 1.529,
-      "dmg_modifer_end": 1.529,
+      "duration": 30,
+      "hp_modifer_end": 2.5,
+      "dmg_modifer_end": 1.39,
       "loot_modifier_end": 1,
-      "speed_modifier": 1.135,
+      "speed_modifier": 2.1,
       "loot_progress_end": 0.6,
       "spawn_speed_multiplier": 1,
       "spawn_rarity": {
@@ -89,11 +89,11 @@
       }
     },
     {
-      "duration": 120,
-      "hp_modifer_end": 1.815,
-      "dmg_modifer_end": 1.815,
+      "duration": 30,
+      "hp_modifer_end": 4,
+      "dmg_modifer_end": 1.65,
       "loot_modifier_end": 1,
-      "speed_modifier": 1.18,
+      "speed_modifier": 2.2,
       "loot_progress_end": 1,
       "spawn_speed_multiplier": 1,
       "spawn_rarity": {
