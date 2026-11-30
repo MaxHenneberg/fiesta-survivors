@@ -5,6 +5,7 @@ top.add("tools/export_character.py");
 top.add("tools/export_menu.py");
 for(const file of ["worldmap.js","worldmap.css","tools/export_worldmap.py"])top.add(file);
 top.add("tools/export_hunter.py");
+top.add("tools/export_bay.py");
 top.add("tools/export_shadow.py");
 top.add("tools/export_armor.py"); top.add("armor-data.js"); top.add("balancing.js");
 for(const file of ["character.json","player.json","roumen/mob.json","roumen/loot.json","bay/mob.json","bay/loot.json","specialization/mob.json","specialization/loot.json"])top.add("balancing/"+file);

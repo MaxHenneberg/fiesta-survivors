@@ -19,6 +19,8 @@ Diese Karte wird bei jedem erfolgreichen Aufgabenabschluss gemeinsam mit [AGENTS
 
 Das Schattenverlies verwendet die vier verbundenen Kammern in `Job1_Dn01.shbd`. Der Schatten-Exporter liefert ihre Schwellen, den Verlauf der drei Gänge, das native Fallgitter und den Partikeleffekt `FragranceofPoison_ground`. `game.js` steuert Raumwellen, Kollision der Gitter, Giftfront und Skelettwachen. Die vier Gegnermodelle verwenden ihre eigenen NIF- und KF-Dateien. Nach dem lokalen Asset-Export prüft `node --test tests/shadow-native.cjs` die Geometrie und Kollision der Originalkarte. `node tests/shadow-browser.cjs` prüft die drei Übergangszustände mit der tatsächlichen WebGL-Darstellung auf Desktop und Mobilgerät.
 
+Die Bucht der Gier wird in [tools/export_bay.py](tools/export_bay.py) aus `RouCos03` importiert. Der Referenzausschnitt beginnt auf der 512 × 512 Pixel großen Minikarte bei (120, 164) und misst 108 × 95 Pixel. Gelände und Laufhöhe verwenden dieselben HTD-Dreiecke. Materialschichten, Uferwasser und platzierte Objekte stammen aus INI, BMP, NIF und SHMD. Die begehbare Insel ergibt sich aus der SHBD-Kollision und den gesperrten Brückendecks.
+
 Die Simulation würfelt kritische Treffer beim Einschlag pro Gegner aus. Die Basis und der Schadensfaktor stehen in `balancing/player.json`, der Waffenbonus richtet sich nach der Gegenstandsstufe im Schmiedekatalog. Der Renderer projiziert die Schadenszahlen über das getroffene Monster und zeichnet die beim Clientimport aus `reseffect/Number.nif` extrahierten Originalziffern.
 
 ## Lokal prüfen

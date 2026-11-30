@@ -54,6 +54,21 @@ const media=["ressound/Field_BRIGHT02.mp3",...["SFX_Click.wav","SFX_LearnSkill.w
       if(await page.locator("#chooseFolder").isEnabled())throw Error(status);
     }
     await page.locator("#title:visible").waitFor({timeout:1000});
+    const coast=await page.evaluate(()=>{
+      const map=window.__testAssets.maps.bay, nav=new FiestaGame.Harbor(map.nav);
+      const approaches=[{x:30.9,y:14.5,dx:13,dy:10},{x:-1.5,y:-26.3,dx:0,dy:-15}];
+      return {
+        terrain:Math.max(...new Float32Array(Uint8Array.from(atob(map.nav.terrain.z),c=>c.charCodeAt(0)).buffer)),
+        water:map.scene.some(m=>m.t==='water_blue.dds'),
+        bridges:approaches.map(({x,y,dx,dy})=>{
+          const start=nav.fits(x,y),deck=nav.fits(x+dx,y+dy),player={x,y};
+          nav.move(player,dx,dy);
+          return {start,deck,stopped:Math.hypot(player.x-x,player.y-y)<Math.hypot(dx,dy)-2};
+        })
+      };
+    });
+    assert(coast.terrain>1 && coast.water,'Originalrelief und Wasser aus RouCos03 fehlen');
+    assert.deepEqual(coast.bridges,Array(2).fill({start:true,deck:false,stopped:true}));
     const clean=await page.evaluate(()=>({profile:window.__testProfile,muted:localStorage.getItem('fiesta-survivors.muted'),best:document.querySelector('#record').textContent}));
     assert.deepEqual(clean.profile.staffs,['shortstaff']);assert.equal(clean.profile.runs,0);assert.equal(clean.profile.materials.Elrue,0);assert.deepEqual(clean.profile.pets,[]);assert.equal(clean.muted,'1');assert.equal(clean.best,'');
 
