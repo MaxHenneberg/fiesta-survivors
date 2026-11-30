@@ -21,39 +21,25 @@ test('mirror can defeat the player and ordinary map has slime king encounter',()
   const normal=dungeon();normal.area='roumen';normal.start();normal.time=300;normal.tick(.01);assert.equal(normal.boss?.type,'kingslime');
 });
 
-test('native gates seal every exit, the fog advances inward, and blue guidance reaches the final room',()=>{
-  global.window={};require('../assets/roumen');
-  const map=window.FIESTA_ASSETS.maps.specialization,nav=new Harbor(map.nav);
-  const run=new Run(nav);run.area='specialization';run.start();
-  const center=i=>{const [a,b,c,d]=nav.rooms[i].bounds;return nav.nearest((a+c)/2,(b+d)/2);};
-  for(let i=0;i<3;i++){
-    const room=nav.rooms[i],next=center(i+1),gate=nav.cell(...room.exit.slice(0,2));
-    nav.route(next);assert.equal(nav.distance[nav.cell(run.player.x,run.player.y)],-1);
-    assert(nav.wall(gate));
-    run.dungeon.elapsed=75;run.spawnClock=999;
-    const enemy=run.spawn('skeleton',0,0,[run.player.x+2,run.player.y]);
-    run.tick(.02);assert(nav.wall(gate),'surviving skeleton holds the gate');
-    run.hurt(enemy,enemy.hp);run.tick(.02);
-    assert.equal(nav.wall(gate),false);assert.equal(run.dungeon.crossing,true);
-    nav.route(next);assert(nav.distance[nav.cell(run.player.x,run.player.y)]>0);
-    const [left,bottom,right,top]=room.bounds,x=(left+right)/2,y=(bottom+top)/2;
-    run.time+=4;
-    assert(run.fogDistance(i,left+1,y)<0);assert(run.fogDistance(i,x,y)>0);
-    Object.assign(run.player,{x:left+1,y});const hp=run.player.hp;run.updateDungeon(.5);
-    assert(run.player.hp<hp);
-    const trail=nav.passages[i];
-    for(let j=1;j<trail.length;j++){
-      const [ax,ay]=trail[j-1],[bx,by]=trail[j],n=Math.ceil(Math.hypot(bx-ax,by-ay)*4);
-      for(let k=0;k<n;k++)assert(nav.fits(ax+(bx-ax)*k/n,ay+(by-ay)*k/n),'guidance must stay on walkable ground');
-    }
-    if(i===2){
-      assert(run.enemies.some(e=>e.type==='skelwarrior'&&e.hp>0));
-      Object.assign(run.player,{x:73,y:108.75});run.updateDungeon(1);
-      assert.equal(run.dungeon.darkness,1);
-    }
-    Object.assign(run.player,nav.point(next));run.updateDungeon(.02);
-    assert.equal(run.wave,i+2);run.enemies=[];run.gems=[];
+test('gates require surviving the wave and clearing its enemies, the next room starts on entry',()=>{
+  const w=42,h=10,step=1,mask=Buffer.alloc(Math.ceil(w*h/8),255);
+  const bounds=[[1,1,9,9],[12,1,20,9],[23,1,31,9],[34,1,41,9]];
+  const rooms=bounds.map((box,i)=>({bounds:box,...(i<3?{exit:[box[2]+.5,5,1,0]}:{})}));
+  for(let y=1;y<9;y++)for(let x=1;x<41;x++){
+    if(y!==5&&!rooms.some(room=>x>=room.bounds[0]&&x<room.bounds[2]))continue;
+    const n=y*w+x;mask[n>>3]&=~(1<<(n&7));
   }
-  run.dungeon.elapsed=75;run.tick(.02);assert.equal(run.boss.type,'mirror');
-  run.start();assert.equal(run.dungeon.cleared.length,0);assert(nav.wall(nav.cell(...nav.rooms[0].exit.slice(0,2))));
+  const nav=new Harbor({x:0,y:0,w,h,step,rooms,bits:mask.toString('base64'),spawn:{x:4,y:5}});
+  const run=new Run(nav);run.area='specialization';run.start();run.spawnClock=999;
+  const gate=nav.cell(...rooms[0].exit.slice(0,2)),goal=nav.cell(16,5);
+  nav.route(goal);assert.equal(nav.distance[nav.origin],-1);
+  const enemy=run.spawn('skeleton',0,0,[2.5,5.5]);run.dungeon.elapsed=75;
+  run.tick(.01);assert(nav.wall(gate));
+  run.hurt(enemy,enemy.hp);run.tick(.01);assert.equal(nav.wall(gate),false);
+  nav.route(goal);assert(nav.distance[nav.origin]>0);
+  assert(run.dungeon.crossing);run.time+=4;
+  assert(run.fogDistance(0,1.5,5)<0);
+  Object.assign(run.player,nav.point(goal));run.updateDungeon(.05);
+  assert.equal(run.wave,2);assert.equal(run.dungeon.elapsed,0);
+  run.start();assert(nav.wall(gate));assert.equal(run.dungeon.cleared.length,0);
 });

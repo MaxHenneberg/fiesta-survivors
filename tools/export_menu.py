@@ -4,6 +4,25 @@ import export_fiesta as game
 from export_forge import raster, png
 
 
+def damage_font():
+    data = game.read(game.CLIENT / 'reseffect/Number.nif')
+    nodes = {node.name.decode(): node for node in data.blocks
+             if isinstance(node, game.N.NiTriBasedGeom)}
+    source = game.source(nodes['Y20p00'])
+    atlas = game.embedded_image(source)
+    glyphs = {}
+    for style, prefix in [('normal', 'Y20p'), ('critical', 'R20p')]:
+        glyphs[style] = []
+        for digit in range(10):
+            node = nodes[f'{prefix}{digit:02d}']
+            assert game.source(node) is source
+            uv = node.data.uv_sets[0]
+            x0, x1 = [round(fn(v.u for v in uv) * atlas.width) for fn in (min, max)]
+            y0, y1 = [round(fn(v.v for v in uv) * atlas.height) for fn in (min, max)]
+            glyphs[style].append([x0, y0, x1-x0, y1-y0])
+    return {'atlas': png(atlas), **glyphs}
+
+
 def menu_art():
     base = game.CLIENT / 'resmenu/game'
     atlases = {}
@@ -35,7 +54,7 @@ def menu_art():
     for name in ('Theme', 'Panel01', 'Frame'):
         position, image = dialog[name]
         panel.alpha_composite(image, position)
-    return {'inventory': png(icons['InventoryNor'][1]), 'quest': png(icons['QuestNor'][1]),
+    return {'damageFont': damage_font(), 'inventory': png(icons['InventoryNor'][1]), 'quest': png(icons['QuestNor'][1]),
             'panel': png(panel), 'button': png(dialog['Btn01Nor'][1]),
             'buttonHover': png(dialog['Btn01Over'][1]),
             'hudPortraitFrame': png(gauge['Panel01'][1]),

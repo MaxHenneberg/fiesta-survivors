@@ -71,6 +71,7 @@
   "reschar/Mushroom/Mushroom_run_Bip01_Run.kf",
   "reschar/Slime/Slime.nif",
   "reschar/Slime/Slime_run_Bip01_run.kf",
+  "reseffect/Number.nif",
   "reseffect/ChainLighteningDem.nif",
   "reseffect/ChainLighteningSho.nif",
   "reseffect/ChainLightningReady_CS.nif",
