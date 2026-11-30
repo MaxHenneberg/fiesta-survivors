@@ -41,10 +41,10 @@
     "crossbow": 26,
     "zeststaff": 32,
     "powerwand": 38,
-    "powerstaff": 42,
-    "spiritwand": 48,
-    "spiritstaff": 52,
-    "fairywand": 58
+    "powerstaff": 60,
+    "spiritwand": 65,
+    "spiritstaff": 70,
+    "fairywand": 75
   },
   "enhancement": {
     "bonus_per_level": 0.08,
