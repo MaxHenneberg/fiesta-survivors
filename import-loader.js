@@ -3,6 +3,12 @@
 const FiestaImport = (() => {
   const missing = path => Error("Datei fehlt: " + path + ". Bitte den Fiesta-Sprachordner mit reschar und resmap auswählen.");
 
+  function useDirectoryHandle(platform) {
+    // On Windows the native handle API rejects the required RouCos03.ini.
+    // The ordinary directory input accepts the selected game folder in one dialog.
+    return !/^Win/i.test(platform.userAgentData?.platform || platform.platform || "");
+  }
+
   function indexSelection(files, wanted) {
     const result = new Map();
     for (const file of files) {
@@ -109,6 +115,6 @@ const FiestaImport = (() => {
     return {...world, ...game, textures: {...world.textures, ...game.textures},
       sources: [...new Set([...world.sources, ...game.sources])].sort()};
   }
-  return {selectFiles, convertGroups};
+  return {useDirectoryHandle, selectFiles, convertGroups};
 })();
 if (typeof module !== "undefined") module.exports = FiestaImport;

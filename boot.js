@@ -4,7 +4,7 @@
   const media={forgeSlot:"ressound/Interface/SFX_SlotOne.WAV",forgesuccess:"ressound/Interface/SFX_UpGood.wav",
     forgedouble:"ressound/Interface/SFX_UpBest.wav",forgefailure:"ressound/Interface/SFX_UpWorst.wav",music:"ressound/Field_BRIGHT02.mp3",start:"ressound/Interface/SFX_Click.wav",
     upgrade:"ressound/Interface/SFX_LearnSkill.wav",won:"ressound/Interface/KDSUCCESS.wav",lost:"ressound/Interface/KDFAIL.wav"};
-  let db,controller,job=0;
+  let db,controller,job=0,folderInputOnly=false;
   const status=(s,p=null)=>{$("importStatus").textContent=s;if(p!==null){$("progress").setAttribute("aria-valuenow",Math.round(p));$("progress").firstElementChild.style.width=p+"%";}};
   const busy=state=>{$("chooseFolder").disabled=state;$("importProgress").hidden=!state;};
   function connect(){return new Promise((resolve,reject)=>{
@@ -42,8 +42,21 @@
       if(!response.ok)throw Error("Die Dateiliste ist nicht erreichbar.");
       const manifest=await response.json();
       const sources=[...new Set([...manifest.world,...manifest.game])];
-      const files=await FiestaImport.selectFiles(selected,sources,media,signal);
+      let files;
+      try{
+        files=await FiestaImport.selectFiles(selected,sources,media,signal);
+      }catch(e){
+        if(signal.aborted)return;
+        if(selected.kind==="directory" && ["TypeError","SecurityError","NotAllowedError"].includes(e.name)){
+          folderInputOnly=true;
+          busy(false);
+          status("Der Browser sperrt den direkten Dateizugriff. Wähle den Spielordner erneut über den klassischen Ordnerdialog.");
+          return;
+        }
+        throw e;
+      }
       if(signal.aborted)return;
+      if(!selected.kind)$("folderInput").value="";
       const optional=Object.entries(media).map(([k,path])=>[k,files.get(path.toLowerCase())]).filter(([,file])=>file);
       status("Konverter wird vorbereitet …",6);
       const pack=await FiestaImport.convertGroups(manifest,files,signal,status);
@@ -61,7 +74,7 @@
       status("Öffne die Webadresse von Fiesta Survivors oder starte Start.cmd im Projektordner.");
       return;
     }
-    if(window.showDirectoryPicker){
+    if(!folderInputOnly && window.showDirectoryPicker && FiestaImport.useDirectoryHandle(navigator)){
       try{
         const folder=await window.showDirectoryPicker({mode:"read"});
         await importFrom(folder);
@@ -71,12 +84,12 @@
         if(e.name!=="SecurityError"){error(e);return;}
       }
     }
+    $("folderInput").value="";
     $("folderInput").click();
   };
   $("folderInput").onchange=()=>{
-    const selected=Array.from($("folderInput").files);
+    const selected=$("folderInput").files;
     if(selected.length)importFrom(selected);
-    $("folderInput").value="";
   };
   $("reimport").onclick=async()=>{
     if(db){const tx=db.transaction("data","readwrite");tx.objectStore("data").delete(cacheKey);tx.oncomplete=()=>location.reload();}

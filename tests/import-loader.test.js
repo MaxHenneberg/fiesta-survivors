@@ -1,6 +1,6 @@
 const {test} = require("node:test");
 const assert = require("node:assert/strict");
-const {selectFiles} = require("../import-loader.js");
+const {selectFiles, useDirectoryHandle} = require("../import-loader.js");
 const manifest = require("../import-files.json");
 
 test("manifest has unique, relative conversion inputs scoped to the responsible exporter", () => {
@@ -47,4 +47,11 @@ test("folder input ignores unrelated files and preserves optional audio", async 
   const controller = new AbortController();
   controller.abort();
   await assert.rejects(selectFiles(sample, ["reschar/model.nif"], {}, controller.signal), {name: "AbortError"});
+});
+
+
+test("Windows selects the classic directory dialog before requesting an INI file", () => {
+  assert.equal(useDirectoryHandle({platform: "Win32"}), false);
+  assert.equal(useDirectoryHandle({userAgentData: {platform: "Windows"}}), false);
+  assert.equal(useDirectoryHandle({platform: "Linux x86_64"}), true);
 });
