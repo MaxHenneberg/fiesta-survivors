@@ -25,7 +25,15 @@
       local=uBasis*local;
       vec2 plane=vec2(dot(local.xy,vec2(uObject.x,-uObject.y)),dot(local.xy,uObject.yx))*uObject.z;
       vec2 offset=vec2(plane.x,plane.y*uPitch.x+local.z*uObject.z*uPitch.y);
-      if(uStyle.x>1.5&&uStyle.x<2.5)offset+=aPosition.xy*length(uNode[0].xyz)*uObject.z;
+      if(uStyle.x>1.5&&uStyle.x<2.5){
+        vec2 billboard=aPosition.xy;
+        if(uStyle.z>.5){
+          // Align the native projectile streak with the projected flight path.
+          vec2 forward=normalize(vec2(-uObject.y,uObject.x*uPitch.x));
+          billboard=forward*aPosition.x+vec2(-forward.y,forward.x)*aPosition.y;
+        }
+        offset+=billboard*length(uNode[0].xyz)*uObject.z;
+      }
       gl_Position=vec4(uOrigin+offset*uView.xy,0.,1.);
       gl_PointSize=max(1.,aRadius*2.*uObject.z*uView.z);
       vUV=aUV;vColor=vec4(aColor.rgb,aColor.a*uObject.w);
@@ -100,10 +108,10 @@
       const gl=this.gl,i=this.loc[key];
       gl.enableVertexAttribArray(i);gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.vertexAttribPointer(i,size,gl.FLOAT,false,stride,offset);
     }
-    style(mode,blend,texture){
+    style(mode,blend,texture,alignBillboard=false){
       const gl=this.gl;
       gl.blendFunc(this.factors[blend[0]],this.factors[blend[1]]);
-      gl.uniform3f(this.loc.uStyle,mode,blend[0]===0?1:0,0);
+      gl.uniform3f(this.loc.uStyle,mode,blend[0]===0?1:0,alignBillboard?1:0);
       gl.bindTexture(gl.TEXTURE_2D,this.r.textures[texture]);
     }
     clip(kind,stage,x,y,z,angle,age,scale=.043,trail=0,ground=false,basis=identityBasis){
@@ -121,7 +129,8 @@
       for(const part of clip.layers){
         if(part.groundRune!==ground)continue;
         const [alpha,texture]=part.frames[frame];if(alpha<=.002)continue;
-        this.style(ground?3:part.billboard?2:0,part.blend,part.textures[texture]);
+        const alignBillboard=kind==="enemy_karatempler"&&stage==="flight"&&part.billboard;
+        this.style(ground?3:part.billboard?2:0,part.blend,part.textures[texture],alignBillboard);
         gl.uniform4f(l.uObject,co,si,scale,alpha);
         const off=part.m.length===16?0:frame*16;
         gl.uniformMatrix4fv(l.uNode,false,part.m.subarray(off,off+16));
@@ -211,7 +220,7 @@
         // Native effects use the same 50-units-per-game-unit scale as terrain.
         // Preserve world-space particle positions using the actual shot speed.
         const scale=.02;
-        this.clip(shot.kind,"flight",shot.x,shot.y,.95,Math.atan2(-shot.dx,shot.dy),run.time-shot.start,scale,shot.speed/scale);
+        this.clip(shot.kind,"flight",shot.x,shot.y,.95,Math.atan2(-shot.dx,shot.dy)-r.cam.angle,run.time-shot.start,scale,shot.speed/scale);
       }
       const weaponClip=(run.classId==="hunter"?"hunterWeapon":"weapon")+run.weaponLevel;
       if(!ground&&this.clips[weaponClip])for(const socket of weapon||[]){
