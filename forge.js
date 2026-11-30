@@ -62,6 +62,10 @@
   function weaponBonus(profile,id){const gear=classGear(profile,id);return bonus(gear.weapon)+(id==='hunter'?bows[gear.bow].power-balance().player.weapon_power.shortbow:staffs[gear.staff].power-balance().player.weapon_power.shortstaff);}
   function weaponDrop(classId,area){return Object.entries(balance().maps[area]?.loot||{}).find(([id,v])=>v.category==='weapon'&&!v.group&&v.class===classId&&v.boss_only)?.[0]||null;}
   function defense(level){return Math.max(0,Math.min(20,count(level)))*balance().player.legacy_armor_defense_per_level;}
+  function weaponCritBonus(id){
+    const weapon=staffs[id]||bows[id];
+    return balance().player.critical.weapon_level_bonus[weapon?.level]||0;
+  }
   function enhance(profile,random=Math.random,classId="mage"){
     const gear=classGear(profile,classId),before=gear.weapon,material=stone(before);
     if(before>=balance().player.enhancement.maximum||profile.materials[material]<1)return null;
@@ -71,6 +75,6 @@
     if(classId==="hunter")gear.upgrades[gear.bow]=gear.weapon;else profile.staffUpgrades[profile.staff]=gear.weapon;
     return {before,after:gear.weapon,material};
   }
-  const api={names,bows,staffs,selectStaff,weaponDrop,fresh,restore,stone,collect,bonus,weaponBonus,classGear,selectBow,defense,enhance,get success(){return balance().player.enhancement.success_rate},get maxUpgrade(){return balance().player.enhancement.maximum},armorCatalog,acquireArmor,equipArmor,unequipArmor,armorDefense,armorDrop};
+  const api={names,bows,staffs,selectStaff,weaponDrop,fresh,restore,stone,collect,bonus,weaponBonus,weaponCritBonus,classGear,selectBow,defense,enhance,get success(){return balance().player.enhancement.success_rate},get maxUpgrade(){return balance().player.enhancement.maximum},armorCatalog,acquireArmor,equipArmor,unequipArmor,armorDefense,armorDrop};
   if(typeof module!=="undefined")module.exports=api;else window.FiestaForge=api;
 })();
