@@ -123,7 +123,7 @@
         player:{...point,angle:0,move:false,hp:balance().character[1].hp,maxHP:balance().character[1].hp,power:balance().player.classes.mage.power,interval:balance().player.attack_interval,bolts:1,fire:0,ice:0,lightning:0,
           aura:0,magnet:balance().player.magnet_radius,speed:balance().player.movement.speed,inv:0,dash:0,dashMax:balance().player.movement.dash_cooldown,dashTime:0,dx:0,dy:-1},
         enemies:[],shots:[],gems:[],materials:{Elrue:0,Lix:0,Xir:0,Karis:0},effects:[],events:[],ranks:{},choices:[],nextId:0,
-        spawnClock:0,hunterCastUntil:0,attackClock:balance().player.initial_attack_delay,pulseClock:balance().player.initial_aura_delay,spellClocks:{fire:0,ice:0,lightning:0},bossSent:false,boss:null,routeClock:0});
+        damageMeter:{startedAt:0,totals:{}},spawnClock:0,hunterCastUntil:0,attackClock:balance().player.initial_attack_delay,pulseClock:balance().player.initial_aura_delay,spellClocks:{fire:0,ice:0,lightning:0},bossSent:false,boss:null,routeClock:0});
       this.dungeon=null;
       if(this.area==='specialization'&&this.nav.rooms){
         this.dungeon={room:0,elapsed:0,cleared:[],crossing:false,darkness:0,poisonDamage:0};
@@ -218,10 +218,12 @@
       const skill=balance().player.skills.hunter;
       return Math.min(1,base+Math.min(skill.critical_max,skill.critical_chance+skill.critical_rank*(this.player.hunter_aim-1)));
     }
-    hit(e,baseDamage,arrow=false){
+    resetDamageMeter(){this.damageMeter={startedAt:this.time,totals:{}};}
+    hit(e,baseDamage,arrow=false,source=null){
       if(e.hp<=0||baseDamage<=0)return;
       const critical=this.random()<this.criticalChance(arrow);
       const damage=Math.max(1,Math.round(baseDamage*(critical?balance().player.critical.multiplier:1)));
+      if(source)this.damageMeter.totals[source]=(this.damageMeter.totals[source]||0)+damage;
       const life=critical?.95:.8;
       const rows=e.damageRows??=[];
       const free=rows.findIndex(expires=>expires<=this.time);
@@ -302,7 +304,7 @@
             const delay=i*.09;
             this.spellEffect(kind,"flight",from,{toX:e.x,toY:e.y,delay});
             this.spellEffect(kind,"impact",e,{delay:delay+.17});
-            this.hit(e,balance().player.skills.mage.lightning.base_damage+p.lightning*balance().player.skills.mage.lightning.rank_damage+this.weaponBonus);struck.add(e);from=e;
+            this.hit(e,balance().player.skills.mage.lightning.base_damage+p.lightning*balance().player.skills.mage.lightning.rank_damage+this.weaponBonus,false,"lightning");struck.add(e);from=e;
             e=nearby.map(n=>n.e).filter(other=>!struck.has(other)&&other.hp>0&&Math.hypot(other.x-from.x,other.y-from.y)<balance().player.skills.mage.lightning.range)
               .sort((a,b)=>Math.hypot(a.x-from.x,a.y-from.y)-Math.hypot(b.x-from.x,b.y-from.y))[0];
           }
@@ -369,7 +371,7 @@
         const r=this.random(),kind=spawn.pool.find(e=>(e.after===0||this.time>e.after)&&r<e.below).mob;
         this.spawn(kind);
       }
-      const bossReady=state?state.room===this.nav.rooms.length-1&&waveEnded:this.time>=spawn.boss_time;
+      const bossReady=state?state.room===this.nav.rooms.length-1&&waveEnded:this.time>=mapOf(this.area).mob.wave_scaling.reduce((total,wave)=>total+wave.duration,0);
       if(bossReady&&!this.bossSent){
         const type=spawn.boss;
         this.boss=this.spawn(type,6,12);
@@ -380,7 +382,7 @@
       const nearby=[];
       for(const e of this.enemies){
         if(e.hp<=0)continue;
-        if(e.hunterDots){for(const dot of e.hunterDots){dot.left-=dt;dot.clock-=dt;while(dot.clock<=0&&dot.left>0&&e.hp>0){dot.clock+=1;this.hit(e,dot.damage);}}e.hunterDots=e.hunterDots.filter(dot=>dot.left>0);if(e.hp<=0)continue;}
+        if(e.hunterDots){for(const dot of e.hunterDots){dot.left-=dt;dot.clock-=dt;while(dot.clock<=0&&dot.left>0&&e.hp>0){dot.clock+=1;this.hit(e,dot.damage,false,dot.kind);}}e.hunterDots=e.hunterDots.filter(dot=>dot.left>0);if(e.hp<=0)continue;}
         const stats=mobOf(this.area,e.type),dist=Math.hypot(e.x-p.x,e.y-p.y);
         if(dist<balance().player.enemy_detection_range)nearby.push({e,dist});
         e.hit=Math.max(0,e.hit-dt);
@@ -422,7 +424,7 @@
       if(p.aura&&this.pulseClock<=0){
         this.animateCast("aura");
         const radius=balance().player.skills.mage.aura.radius+balance().player.skills.mage.aura.radius_rank*p.aura;this.spellEffect("aura","impact",p,{radius});
-        for(const {e,dist} of nearby)if(dist<radius)this.hit(e,balance().player.skills.mage.aura.base_damage+balance().player.skills.mage.aura.rank_damage*p.aura+this.weaponBonus);
+        for(const {e,dist} of nearby)if(dist<radius)this.hit(e,balance().player.skills.mage.aura.base_damage+balance().player.skills.mage.aura.rank_damage*p.aura+this.weaponBonus,false,"aura");
         this.pulseClock=balance().player.skills.mage.aura.cooldown;
       }
       for(const s of this.shots){
@@ -431,12 +433,12 @@
         const dx=s.target.x-s.x,dy=s.target.y-s.y,dl=Math.hypot(dx,dy),step=dt*balance().player.boss_abilities.projectile_speed;
         s.oldX=s.x;s.oldY=s.y;
         if(s.kind==="hunter_multi"||dl<step+balance().player.projectile_collision_radius){
-          this.hit(s.target,s.damage,s.kind?.startsWith("hunter_"));s.life=0;
+          this.hit(s.target,s.damage,s.kind?.startsWith("hunter_"),s.kind);s.life=0;
           if(s.kind!=="hunter_multi")this.spellEffect(s.kind,"impact",s.target);
           if((s.kind==="hunter_poison"||s.kind==="hunter_bone")&&s.target.hp>0){s.target.hunterDots ||= [];s.target.hunterDots=s.target.hunterDots.filter(dot=>dot.kind!==s.kind);s.target.hunterDots.push({kind:s.kind,left:balance().player.skills.hunter.dot_duration,clock:1,damage:balance().player.skills.hunter[s.kind.slice(7)].dot_damage});}
           if(s.kind==="ice")s.target.slow=balance().player.skills.mage.ice.slow_duration+p.ice*balance().player.skills.mage.ice.slow_duration_rank;
           if(s.kind==="fire"){const radius=balance().player.skills.mage.fire.splash_radius+p.fire*balance().player.skills.mage.fire.splash_radius_rank;
-            for(const e of this.enemies)if(e!==s.target&&Math.hypot(e.x-s.target.x,e.y-s.target.y)<radius)this.hit(e,s.damage*balance().player.skills.mage.fire.splash_damage);}
+            for(const e of this.enemies)if(e!==s.target&&Math.hypot(e.x-s.target.x,e.y-s.target.y)<radius)this.hit(e,s.damage*balance().player.skills.mage.fire.splash_damage,false,"fire");}
         }
         else{s.x+=dx/dl*step;s.y+=dy/dl*step;}
       }

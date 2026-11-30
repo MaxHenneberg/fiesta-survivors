@@ -31,3 +31,22 @@ test('wave timer follows the active area durations, boundaries, pause and final 
     }
   }
 });
+
+test('boss spawns once at the end of the final configured wave in open areas',()=>{
+  for(const area of ['roumen','bay']){
+    const mob=balance.maps[area].mob, durations=mob.wave_scaling.map(w=>w.duration);
+    try{
+      mob.wave_scaling.forEach((wave,i)=>wave.duration=i+2);
+      const total=mob.wave_scaling.reduce((sum,wave)=>sum+wave.duration,0);
+      const nav=new Harbor({x:-40,y:-40,w:80,h:80,step:1,bits:Buffer.alloc(800).toString('base64'),spawn:{x:0,y:0}});
+      const run=new Run(nav,()=>.5);run.area=area;run.start();run.enemies=[];run.spawnClock=999;run.attackClock=999;
+      run.time=total-1;run.tick(.5);
+      assert.equal(run.boss,null,area+' before the last wave ends');
+      run.tick(.5);
+      assert.equal(run.time,total);assert.equal(run.boss.type,mob.spawn.boss);
+      assert.equal(run.events.filter(event=>event==='boss').length,1);
+      const boss=run.boss;run.tick(.01);
+      assert.equal(run.boss,boss);assert.equal(run.events.filter(event=>event==='boss').length,1);
+    }finally{mob.wave_scaling.forEach((wave,i)=>wave.duration=durations[i]);}
+  }
+});

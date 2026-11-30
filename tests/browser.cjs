@@ -114,6 +114,22 @@ const media=["ressound/Field_BRIGHT02.mp3",...["SFX_Click.wav","SFX_LearnSkill.w
     assert.equal(await page.locator('#selectHunter').getAttribute('aria-pressed'),'true');
     await page.locator("#selectMage").click();assert.equal(await page.locator('#className').innerText(),'Magier');await page.locator("#start").click();await page.locator('[data-area="roumen"]').click();await page.locator('#worldmapGo').click();
     await page.locator("#hpText:visible").waitFor();await page.waitForTimeout(500);
+    // Damage dealt after launch appears without pressing Reset and stays attributed to its spell.
+    await page.evaluate(()=>{
+      const r=window.__testRun;r.resetDamageMeter();r.spawnClock=999;r.attackClock=999;r.spellClocks={fire:999,ice:999,lightning:999};
+      const enemy={x:r.player.x+2,y:r.player.y,type:'slime',hp:10000,maxHP:10000,id:999,damageRows:[]};
+      for(const id of ['fire','ice','lightning'])r.hit(enemy,40,false,id);
+    });
+    await page.waitForFunction(()=>document.querySelectorAll('#damageRows .damage-row').length===3);
+    const damageLabels=await page.locator('#damageRows .damage-row').allTextContents();
+    for(const name of ['Feuerblitz','Eisblitz','Blitzschlag'])assert(damageLabels.some(row=>row.includes(name)),name+' is visible');
+    await page.locator('#damageReset').click();
+    assert.equal(await page.locator('#damageRows .damage-row').count(),0);
+    assert(await page.locator('#damageEmpty').isVisible());
+    await page.evaluate(()=>{const r=window.__testRun;r.hit({x:r.player.x,y:r.player.y,type:'slime',hp:100,maxHP:100,id:998},20,false,'fire');});
+    await page.waitForFunction(()=>document.querySelectorAll('#damageRows .damage-row').length===1);
+    await page.evaluate(()=>{const r=window.__testRun;r.start(0,0,0,'mage');r.attackClock=999;r.spawnClock=999;});
+    await page.waitForFunction(()=>document.querySelectorAll('#damageRows .damage-row').length===0);
     await require("./skill-bar-browser.cjs")(page);
     assert.match(await page.locator('.mini').evaluate(e=>getComputedStyle(e).backgroundImage),/^url\("data:image\/png/);
     assert(await page.evaluate(()=>window.__testAssets.menu.minimapRoumen.startsWith('data:image/png') && window.__testAssets.menu.minimapBay.startsWith('data:image/png')));
@@ -161,7 +177,6 @@ const media=["ressound/Field_BRIGHT02.mp3",...["SFX_Click.wav","SFX_LearnSkill.w
     const mob=await page.evaluate(()=>structuredClone(FiestaBalance.maps.roumen.mob));
     const route='**/balancing/roumen/mob.json';
     mob.wave_scaling=[3,9,15].map(duration=>({...mob.wave_scaling[0],duration}));
-    mob.spawn.boss_time=1;
     await page.route(route,r=>r.fulfill({json:mob}));
     await page.evaluate(async()=>{await FiestaBalanceReload();window.__testRun.time=4;});
     await page.waitForFunction(()=>document.querySelector('#time').textContent==='0:08'&&document.querySelector('#wave').textContent==='2/3');
@@ -294,7 +309,7 @@ const media=["ressound/Field_BRIGHT02.mp3",...["SFX_Click.wav","SFX_LearnSkill.w
       await window.FiestaBalanceReload();
       const r=window.__testRun;
       r.nav=new FiestaGame.Harbor(window.__testAssets.nav);r.area='roumen';r.start();
-      r.time=FiestaBalance.maps.roumen.mob.spawn.boss_time;r.tick(.01);
+      r.time=FiestaBalance.maps.roumen.mob.wave_scaling.reduce((sum,wave)=>sum+wave.duration,0);r.tick(.01);
       r.player.inv=30;
     });
     await page.waitForFunction(()=>document.querySelector('#bossName').textContent==='Kebing der Hafenwache');
