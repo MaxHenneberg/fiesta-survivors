@@ -212,6 +212,13 @@
         const score=1/(1+Math.abs(range-(near+far)/2));
         if(score>best){choice=i;best=score;} if(j>12&&choice>=0)break;
       }
+      // Random sampling can miss a valid cell on large maps. Fall back to the
+      // reachable cells so initial groups do not randomly lose an enemy.
+      if(choice<0&&!position)for(const i of cells){
+        const dist=nav.distance[i]*nav.step;if(dist<near||dist>far*2)continue;
+        const pt=nav.point(i),range=Math.hypot(pt.x-p.x,pt.y-p.y);
+        if(range>=near*.65&&range<=far){choice=i;break;}
+      }
       if(choice<0)return null;
       const wave=waveAt(this.area,this.combatTime()),boss=type===mapOf(this.area).mob.spawn.boss;
       const strength=boss?1:wave.hp,damageStrength=boss?1:wave.dmg;
