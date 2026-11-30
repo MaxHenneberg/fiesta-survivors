@@ -29,6 +29,10 @@ Die Bucht der Gier wird in [tools/export_bay.py](tools/export_bay.py) aus `RouCo
 
 Das Schattenverlies verwendet die vier verbundenen Kammern in `Job1_Dn01.shbd`. Der Schatten-Exporter liefert ihre Schwellen, den Verlauf der drei Gänge, das native Fallgitter und den Partikeleffekt `FragranceofPoison_ground`. `game.js` steuert Raumwellen, Kollision der Gitter, Giftfront und Skelettwachen. Die vier Gegnermodelle verwenden ihre eigenen NIF- und KF-Dateien. Nach dem lokalen Asset-Export prüft `node --test tests/shadow-native.cjs` die Geometrie und Kollision der Originalkarte. `node tests/shadow-browser.cjs` prüft die drei Übergangszustände mit der tatsächlichen WebGL-Darstellung in zwei Desktop-Fenstergrößen.
 
+Das Mondscheingrab nutzt in `tools/export_bay.py` das Originalfeld `EldCem01` mit dem zentralen Wegekreuz (Minimap etwa x=208–380, y=158–292). Der Weltkartenpunkt stammt aus dem Knoten `WM08Nor` in `worldmap.nif`. Die Magier-Freischaltung liegt im Ausrüstungsprofil. Die fünf Wellen verwenden die gebietsweite Spawnfrequenz und je Welle konfigurierbare Gewichte für Zombie, Geist und magischen Stab. Gebietsspezifische Gegner, Tier-2-Material und beide unabhängigen Waffenwürfe stehen in `balancing/moon/`. `boot.js` liest die optionale Originalmusik `PK_Horror01.mp3` beim Clientimport.
+
+Die Entwickleroption **Unlock-All** in der Charakterauswahl füllt das lokale Profil über die Waffen-, Rüstungs- und Begleiterkataloge. Die Materialvorräte richten sich nach den konfigurierten Schmiedetiers. Die zwei Originaltaschen aus `ChrInv.nif` schalten zwischen festen Sammlungsplätzen für Tier 1 und Tier 2 um. `armor-data.js` ordnet Tutorial- und Finsternisvarianten ihren Plätzen zu. `character.js` zeigt gefundene Varianten mit ihren jeweiligen Verstärkungen an.
+
 ## Lokal prüfen
 
 Kommandos aus dem Repository-Stamm ausführen. Für den Browserimport eine Fiesta-Installation bereithalten.

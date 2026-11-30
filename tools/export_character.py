@@ -37,13 +37,18 @@ def character_art():
     # NIF positions use a -335 origin for the upper character section and
     # a zero origin for the inventory section; both are in the same window.
     names=['Panel05','Theme01','Panel01','Theme','Panel02','Panel03','Panel04',
-           'Frame','IconSlot','ChrEquipON','Inv1thTabOn',
+           'Frame','IconSlot','ChrEquipON',
            *(f'EquipSlot{i:03}' for i in range(1,27)),
            *(f'InvItemSlot{i:03}' for i in range(1,25))]
     for name in names:
         if name not in nodes: continue
         (x,y),image=sprite(name)
         canvas.alpha_composite(image,(x,y+335))
+    bag_tabs = []
+    for number in (1, 2):
+        (x, y), on = sprite(f'Inv{number}thTabOn')
+        _, off = sprite(f'Inv{number}thTabOff')
+        bag_tabs.append(dict(x=x, y=y+335, w=on.width, h=on.height, on=png(on), off=png(off)))
     close=sprite('ClsNor')[1]
     # Inventory positions map to the exact native slot centers.
     icon_path=game.CLIENT/'resmenu/Icon/ItemEqu000.dds'
@@ -53,5 +58,5 @@ def character_art():
         weapon=png(atlas.crop((128,160,160,192)))
         bow=png(atlas.crop((0,160,32,192)))
     return {'panel':png(canvas),'close':png(close),'armorIcons':armor_icons,'weaponIcon':weapon,'bowIcon':bow,'status':status_art(),
-            'inventorySlots':[[48+(i%6)*37,529+(i//6)*37] for i in range(24)],
+            'bagTabs':bag_tabs, 'inventorySlots':[[48+(i%6)*37,529+(i//6)*37] for i in range(24)],
             'equipmentSlots':{str(i):[round(sprite(f'EquipSlot{i:03}')[0][0]+17),round(sprite(f'EquipSlot{i:03}')[0][1]+352)] for i in range(1,27) if f'EquipSlot{i:03}' in nodes}}

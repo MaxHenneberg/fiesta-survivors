@@ -5,6 +5,9 @@ from export_forge import png
 
 ITEMS = [["1007","hunter","hardleatherarmor.dds",23],["1507","mage","magicshirt.dds",31],["1000","hunter","trivialboots.dds",17],["1001","hunter",None,16],["1002","hunter","trivialpants.dds",18],["1003","hunter","trivialshirt.dds",19],["1004","hunter","hardleatherboots.dds",21],["1005","hunter",None,20],["1006","hunter","hardleatherpants.dds",22],["1500","mage","noviceboots.dds",25],["1501","mage",None,24],["1502","mage","novicepants.dds",26],["1503","mage","noviceshirt.dds",27],["1504","mage","magicboots.dds",29],["1505","mage",None,28],["1506","mage","magicpants.dds",30],["12948","hunter",None,20],["12949","hunter","trivialshirt.dds",19],["12950","hunter","hardleatherpants.dds",22],["12951","hunter","hardleatherboots.dds",21],["12952","mage",None,28],["12953","mage","noviceshirt.dds",27],["12954","mage","magicpants.dds",30],["12955","mage","magicboots.dds",29],["18000","hunter",None,16],["18001","hunter",None,20],["18100","hunter","trivialboots.dds",17],["18101","hunter","hardleatherboots.dds",21],["18200","hunter","trivialshirt.dds",19],["18300","hunter","trivialpants.dds",18],["18301","hunter","hardleatherpants.dds",22],["19000","mage",None,24],["19001","mage",None,28],["19100","mage","noviceboots.dds",25],["19101","mage","magicboots.dds",29],["19200","mage","noviceshirt.dds",27],["19300","mage","novicepants.dds",26],["19301","mage","magicpants.dds",30]]
 
+ITEMS.extend([("1508","mage","delightboots.dds",61), ("1509","mage",None,60),
+              ("1510","mage","delightpants.dds",62), ("1511","mage","delightshirt.dds",63)])
+
 def armor_art():
     icons = {}
     atlas_path = game.CLIENT / "resmenu/Icon/ItemEqu000.dds"
@@ -29,6 +32,8 @@ def drop_icons():
         'shortstaff': ('ItemEqu000',44),
         'longstaff': ('ItemEqu000',45),
         'magicstaff': ('ItemEqu000',46),
+        'zeststaff': ('ItemEqu002',24),
+        'powerwand': ('ItemEqu002',29),
         'roumenstaff': ('ItemEqu000',47),
         'shortbow': ('ItemEqu000', 40),
         'longbow': ('ItemEqu000', 41),

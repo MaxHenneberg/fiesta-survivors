@@ -14,6 +14,10 @@
     marasailor:{size:1.7, color:"#d3aa75"},
     maraelite:{size:1.9, color:"#d3aa75"},
     mara:{size:3.0, color:"#d3aa75"},
+    zombie:{size:1.85,color:"#a69b76"},
+    flyingstaff:{size:1.65,color:"#c7addc"},
+    ghost:{size:1.9,color:"#abc4de"},
+    zombieking:{size:3.6,color:"#acbd75",model:"zombie"},
     kingslime:{size:3.70, color:"#a8e580"},
     skeleton:{size:1.7,color:"#d6d8d1"},
     skelwarrior:{size:1.95,color:"#c7c0a2"},
@@ -123,7 +127,7 @@
         player:{...point,angle:0,move:false,hp:balance().character[1].hp,maxHP:balance().character[1].hp,power:balance().player.classes.mage.power,interval:balance().player.attack_interval,bolts:1,fire:0,ice:0,lightning:0,
           aura:0,magnet:balance().player.magnet_radius,speed:balance().player.movement.speed,inv:0,dash:0,dashMax:balance().player.movement.dash_cooldown,dashTime:0,dx:0,dy:-1},
         enemies:[],shots:[],gems:[],materials:{Elrue:0,Lix:0,Xir:0,Karis:0},effects:[],events:[],ranks:{},choices:[],nextId:0,
-        damageMeter:{startedAt:0,totals:{}},spawnClock:0,hunterCastUntil:0,attackClock:balance().player.initial_attack_delay,pulseClock:balance().player.initial_aura_delay,spellClocks:{fire:0,ice:0,lightning:0},bossSent:false,boss:null,routeClock:0});
+        damageMeter:{startedAt:0,totals:{}},spawnClock:0,hunterCastUntil:0,attackClock:balance().player.initial_attack_delay,pulseClock:balance().player.initial_aura_delay,spellClocks:{fire:0,ice:0,lightning:0},bossRewards:[],bossSent:false,boss:null,routeClock:0});
       this.dungeon=null;
       if(this.area==='specialization'&&this.nav.rooms){
         this.dungeon={room:0,elapsed:0,cleared:[],crossing:false,darkness:0,poisonDamage:0};
@@ -131,7 +135,7 @@
       }
       this.nav.route(this.nav.origin);
     }
-    start(weaponBonus=0,weaponLevel=0,defense=0,classId="mage",weaponType="bow"){this.reset();this.classId=classId==="hunter"?"hunter":"mage";this.weaponId=this.classId==="hunter"?"shortbow":"shortstaff";this.weaponType=weaponType;this.weaponLevel=weaponLevel;this.weaponBonus=weaponBonus;this.player.defense=Math.max(0,defense);this.player.power+=weaponBonus;if(this.classId==="hunter")Object.assign(this.player,{hp:balance().character[1].hp*balance().player.classes.hunter.hp_modifier,maxHP:balance().character[1].hp*balance().player.classes.hunter.hp_modifier,power:this.player.power+balance().player.classes.hunter.power-balance().player.classes.mage.power,hunter_aimed:0,hunter_power:0,hunter_bow:0,hunter_crossbow:0,hunter_dodge:0,hunter_poison:0,hunter_bone:0,hunter_multi:0,hunter_aim:0,hunter_protection:0});if(this.classId==="mage")this.ranks.power=1;this.phase="playing";if(mapOf(this.area).mob.spawn.initial_count)for(let n=0;n<mapOf(this.area).mob.spawn.initial_count;n++)this.spawn(this.area==='bay'?'maracrew':'slime',5+n,10+n);}
+    start(weaponBonus=0,weaponLevel=0,defense=0,classId="mage",weaponType="bow"){this.reset();this.classId=classId==="hunter"?"hunter":"mage";this.weaponId=this.classId==="hunter"?"shortbow":"shortstaff";this.weaponType=weaponType;this.weaponLevel=weaponLevel;this.weaponBonus=weaponBonus;this.player.defense=Math.max(0,defense);this.player.power+=weaponBonus;if(this.classId==="hunter")Object.assign(this.player,{hp:balance().character[1].hp*balance().player.classes.hunter.hp_modifier,maxHP:balance().character[1].hp*balance().player.classes.hunter.hp_modifier,power:this.player.power+balance().player.classes.hunter.power-balance().player.classes.mage.power,hunter_aimed:0,hunter_power:0,hunter_bow:0,hunter_crossbow:0,hunter_dodge:0,hunter_poison:0,hunter_bone:0,hunter_multi:0,hunter_aim:0,hunter_protection:0});if(this.classId==="mage")this.ranks.power=1;this.phase="playing";if(mapOf(this.area).mob.spawn.initial_count)for(let n=0;n<mapOf(this.area).mob.spawn.initial_count;n++)this.spawn(mapOf(this.area).mob.spawn.initial_type||(this.area==='bay'?'maracrew':'slime'),5+n,10+n);}
     updateDungeon(dt){
       const state=this.dungeon,nav=this.nav,rooms=nav.rooms,p=this.player;
       const room=rooms[state.room],waves=mapOf(this.area).mob.wave_scaling;
@@ -246,19 +250,27 @@
         if(!total||this.random()>=settings.base_chance*wave.loot)continue;
         let roll=this.random()*total,chosen=candidates[candidates.length-1];for(const entry of candidates){roll-=entry[1].base_chance??1;if(roll<0){chosen=entry;break;}}
         const [id,item]=chosen;
-        if(item.category==='material'){if(boss)this.materials[id]=(this.materials[id]||0)+1;else this.gems.push({x:e.x+.25,y:e.y+.18,material:id,age:0});}
+        if(item.category==='material'){if(boss)this.collectMaterial(id,item.tier);else this.gems.push({x:e.x+.25,y:e.y+.18,material:id,tier:item.tier||1,age:0});}
         else if(item.category==='armor'){if(boss)this.onArmor?.(id);else this.gems.push({x:e.x-.3,y:e.y+.2,armor:id,age:0});}
         else if(item.category==='pet'){if(boss)this.petSystem?.collect(this,{pet:id});else this.gems.push({x:e.x-.25,y:e.y+.18,pet:id,age:0});}
         else if(item.category==='weapon'){if(boss)this.onWeaponPickup?.(id);else this.gems.push({x:e.x+.35,y:e.y-.2,weapon:id,age:0});}
       }
       if(boss){
         this.onBossReward?.(this,e);
-        for(const [id,item] of Object.entries(loot))if(item.category==="material"&&!item.group&&item.boss_only&&this.time>=(item.available_after||0)&&this.random()<item.base_chance)this.materials[id]=(this.materials[id]||0)+1;
+        for(const [id,item] of Object.entries(loot))if(item.category==="material"&&!item.group&&item.boss_only&&this.time>=(item.available_after||0)&&this.random()<item.base_chance)this.collectMaterial(id,item.tier);
         this.phase="won";this.events.push("end");return;
       }
       const experience=mapOf(this.area).loot.experience;
       if(experience&&!experience.boss_only&&(experience.base_chance>=1||this.random()<experience.base_chance*waveAt(this.area,this.combatTime()).loot))this.gems.push({x:e.x,y:e.y,value:Math.ceil(mobOf(this.area,e.type).xp*mapOf(this.area).mob.xp_multiplier),age:0});
       this.onWeaponDrop?.(this,e,wave.loot);
+    }
+    collectMaterial(id,tier=1){
+      let bag=this.materials;
+      if(tier>1){
+        bag.byTier??={};
+        bag=bag.byTier[tier]??={};
+      }
+      bag[id]=(bag[id]||0)+1;
     }
     levelUp(){
       if(this.level>=Object.keys(balance().character).length)return;
@@ -459,7 +471,7 @@
         if(dist<balance().player.pickup_radius){if(gem.pet){this.petSystem?.collect(this,gem);}
           else if(gem.weapon){this.onWeaponPickup?.(gem.weapon);}
           else if(gem.armor){this.onArmor?.(gem.armor);this.events.push("armor:"+gem.armor);}
-          else if(gem.material){this.materials[gem.material]++;this.events.push("stone:"+gem.material);}
+          else if(gem.material){this.collectMaterial(gem.material,gem.tier);this.events.push("stone:"+gem.material);}
           else this.xp+=gem.value;gem.taken=true;}
         else if(dist<p.magnet){const amount=Math.min(dist,dt*(balance().player.pickup_speed_base+balance().player.pickup_speed_gain*(p.magnet-dist)));
           gem.x+=dx/dist*amount;gem.y+=dy/dist*amount;}

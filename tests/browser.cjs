@@ -1,7 +1,7 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
 const {spawn}=require("node:child_process"),{chromium}=require(process.env.PLAYWRIGHT_MODULE||"playwright");
 const app=path.resolve(__dirname,".."),client=process.env.FIESTA_CLIENT_DIR||"C:/Program Files (x86)/Glyph/Games/FiestaOnline/DE",port=Number(process.env.TEST_FIESTA_PORT||43775);
-const media=["ressound/Field_BRIGHT02.mp3",...["SFX_Click.wav","SFX_LearnSkill.wav","KDSUCCESS.wav","KDFAIL.wav"].map(n=>"ressound/Interface/"+n)];
+const media=["ressound/Field_BRIGHT02.mp3","ressound/PK_Horror01.mp3",...["SFX_Click.wav","SFX_LearnSkill.wav","KDSUCCESS.wav","KDFAIL.wav"].map(n=>"ressound/Interface/"+n)];
 (async()=>{
   const scratch=path.join(app,".build-tools");
   fs.mkdirSync(scratch,{recursive:true});
@@ -110,13 +110,15 @@ const media=["ressound/Field_BRIGHT02.mp3",...["SFX_Click.wav","SFX_LearnSkill.w
     await page.waitForTimeout(700);await page.screenshot({path:path.join(dir,"mage.jpg")});
     assert(await page.locator('#start').isDisabled());
     await require("./minimap-browser.cjs")(page);
+    await page.click('#selectMage');await page.click('#start');
+    assert(await page.locator('#moonSelect').isDisabled());await page.keyboard.press('Escape');
     await page.locator('#selectHunter').click();assert.equal(await page.locator('#className').innerText(),'Jäger');
     assert.equal(await page.locator('#selectHunter').getAttribute('aria-pressed'),'true');
     await page.locator("#selectMage").click();assert.equal(await page.locator('#className').innerText(),'Magier');await page.locator("#start").click();await page.locator('[data-area="roumen"]').click();await page.locator('#worldmapGo').click();
     await page.locator("#hpText:visible").waitFor();await page.waitForTimeout(500);
     // Damage dealt after launch appears without pressing Reset and stays attributed to its spell.
     await page.evaluate(()=>{
-      const r=window.__testRun;r.resetDamageMeter();r.spawnClock=999;r.attackClock=999;r.spellClocks={fire:999,ice:999,lightning:999};
+      const r=window.__testRun;r.shots=[];r.enemies=[];r.resetDamageMeter();r.spawnClock=999;r.attackClock=999;r.spellClocks={fire:999,ice:999,lightning:999};
       const enemy={x:r.player.x+2,y:r.player.y,type:'slime',hp:10000,maxHP:10000,id:999,damageRows:[]};
       for(const id of ['fire','ice','lightning'])r.hit(enemy,40,false,id);
     });
@@ -267,9 +269,10 @@ const media=["ressound/Field_BRIGHT02.mp3",...["SFX_Click.wav","SFX_LearnSkill.w
           }
           r.dungeon.elapsed=FiestaBalance.maps.specialization.mob.wave_scaling.at(-1).duration-.025;
         }
-        r.time=299.98;r.tick(.01);
+        const bossTime=FiestaBalance.maps[area].mob.wave_scaling.reduce((total,wave)=>total+wave.duration,0);
+        r.time=bossTime-.02;r.tick(.01);
         if(r.boss)return {error:'boss appeared early'};
-        r.time=299.99;r.tick(.02);
+        r.time=bossTime-.01;r.tick(.02);
         if(!r.boss||r.boss.type!==type)return {error:'wrong or missing boss',type:r.boss?.type};
         return {bossClass:r.boss.classId,maxHP:r.boss.maxHP};
       },{area,type,cls});
@@ -338,12 +341,55 @@ const media=["ressound/Field_BRIGHT02.mp3",...["SFX_Click.wav","SFX_LearnSkill.w
     await page.keyboard.press("Escape");assert.equal(await page.locator("#dialogTitle").innerText(),"Pause");
     await page.reload();await page.locator("#selectMage:visible").waitFor();console.log("Reload from IndexedDB passed");
     assert((await page.evaluate(()=>window.__testProfile.staffs)).includes('roumenstaff'),'new progress must survive reload');assert.equal(await page.evaluate(()=>localStorage.getItem('fiesta-survivors.muted')),'1');
+    await page.click('#selectMage');await page.click('#start');await page.click('#moonSelect');await page.click('#worldmapGo');
+    assert.equal(await page.locator('.mini span').innerText(),'MONDSCHEINGRAB');
+    const moon=await page.evaluate(()=>{
+      const r=window.__testRun;
+      const unlocked=window.__testProfile.shadowCleared;
+      const initial=r.enemies.map(e=>e.type);
+      r.time=FiestaBalance.maps.moon.mob.wave_scaling.reduce((sum,w)=>sum+w.duration,0);r.tick(.02);
+      const boss=r.boss.type;r.random=()=>0;r.hurt(r.boss,r.boss.hp);
+      return {unlocked,initial,boss,staffs:window.__testProfile.staffs};
+    });
+    assert(moon.unlocked&&moon.initial.length&&moon.initial.every(type=>type==='zombie'));
+    assert.equal(moon.boss,'zombieking');assert(moon.staffs.includes('zeststaff')&&moon.staffs.includes('powerwand'));
+    await page.getByRole('button',{name:'Zur Charakterauswahl'}).click();
     await page.locator("#selectHunter").click();assert.equal(await page.locator("#className").innerText(),"Jäger");await page.locator("#start").click();await page.locator('[data-area="bay"]').click();await page.locator('#worldmapGo').click();await page.evaluate(()=>{const r=window.__testRun;r.need=100;r.xp=15;r.level=5;});await page.waitForTimeout(350);await page.screenshot({path:path.join(dir,'hud-progress-hunter.png')});
     await page.keyboard.press("Space");await page.waitForFunction(()=>document.querySelector("#dash").disabled);
     await page.locator("#pause").click();assert.equal(await page.locator("#dialogTitle").innerText(),"Pause");
     await require("./hunter-effects-browser.cjs")(page);
     await require("./spell-browser.cjs")(page,dir);
     await require("./forge-browser.cjs")(page,dir);
+    await page.click('#devTools summary');await page.click('#resetProgress');await page.click('#confirmProgressReset');
+    await page.locator('#selectMage:visible').waitFor();
+    assert(await page.locator('#forgeOpen').isHidden());
+    await page.click('#devTools summary');await page.click('#unlockAll');await page.click('#unlockAll');
+    assert(await page.locator('#forgeOpen').isVisible());
+    assert.match(await page.locator('#devStatus').innerText(),/99/);
+    await page.reload();await page.locator('#selectMage:visible').waitFor();
+    for(const [cls,variant] of [['Mage','Magische Hose der Mondfinsternis'],['Hunter','Stabile Lederhose der Sonnenfinsternis']]){
+      await page.click('#select'+cls);await page.click('#characterOpen');
+      const family=cls==='Mage'?'Magierhose':'Lederverstärkte Beinkleider';
+      await page.locator('#characterInventory').getByRole('button',{name:family,exact:true}).click();
+      await page.locator('#gearVariantOptions').getByRole('button',{name:variant,exact:true}).click();
+      assert(await page.locator('#characterEquipment').getByRole('button',{name:'Angelegt: '+variant}).isVisible());
+      await page.getByRole('button',{name:'Tier 2 Gear'}).click();
+      assert.equal(await page.locator('#characterInventory button').count(),cls==='Mage'?6:0);
+      if(cls==='Mage'){
+        await page.locator('#characterInventory').getByRole('button',{name:'Reizender Stab',exact:true}).click();
+        assert(await page.locator('#characterEquipment').getByRole('button',{name:'Reizender Stab +0'}).isVisible());
+      }
+      await page.click('#characterClose');
+      await page.click('#start');assert.equal(await page.locator('#moonSelect').isVisible(),cls==='Mage');
+      if(cls==='Mage')assert(await page.locator('#moonSelect').isEnabled());
+      await page.keyboard.press('Escape');
+    }
+    const unlocked=await page.evaluate(()=>window.__testProfile);
+    assert.equal(unlocked.runs,0);
+    for(const name of ['Elrue','Lix','Xir','Karis']){
+      assert.equal(unlocked.materials[name],99);assert.equal(unlocked.materialsByTier['2'][name],99);
+    }
+    await page.click('#forgeOpen');assert(await page.locator('#forgeBoard').isVisible());await page.keyboard.press('Escape');
     assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.deepEqual(gameRequests,[]);
     console.log("Folder selection, local conversion, gameplay, desktop and cache passed on a separate static host");
   }finally{if(browser)await browser.close();if(server)server.kill();fs.rmSync(temp,{recursive:true,force:true});}

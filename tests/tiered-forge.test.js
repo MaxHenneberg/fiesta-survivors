@@ -9,10 +9,10 @@ test('failure downgrades only on the conditional roll and consumes one matching 
  }finally{Object.assign(rules,old)}
 });
 test('tier and equipment type select independent configuration and inventories',()=>{
- const e=config.player.enhancement,p=forge.fresh(),weapon=forge.staffs.shortstaff,armor=forge.armorCatalog.items['1500'],oldTier=weapon.tier,oldArmor=armor.tier;
+ const e=config.player.enhancement,p=forge.fresh(),weapon=forge.staffs.shortstaff,armor=forge.armorCatalog.items['1500'],previousRules=e.tiers[2],oldTier=weapon.tier,oldArmor=armor.tier;
  try{e.tiers[2]={weapon:{success_rate:Array(10).fill(1),downgrade_rate:Array(10).fill(0)},armor:{success_rate:Array(10).fill(0),downgrade_rate:Array(10).fill(1)}};weapon.tier=2;armor.tier=2;
  p.materials.Elrue=3;assert.equal(forge.enhance(p,()=>.5),null);forge.materialBag(p,2).Elrue=3;assert.equal(forge.enhance(p,()=>.5).after,1);assert.equal(p.materials.Elrue,3);
  assert.equal(forge.acquireArmor(p,'mage','1500'),true);p.armorUpgrades['1500']=1;assert.equal(forge.enhanceArmor(p,'1500',()=>.5).after,0);assert.equal(forge.enhanceArmor(p,'1500',()=>.5,'hunter'),null);
  const restored=forge.restore(JSON.parse(JSON.stringify(p)));assert.equal(restored.materialsByTier[2].Elrue,1);assert.equal(restored.armorUpgrades['1500'],0);assert.equal(forge.itemTier({}),1);
- }finally{delete e.tiers[2];if(oldTier===undefined)delete weapon.tier;else weapon.tier=oldTier;if(oldArmor===undefined)delete armor.tier;else armor.tier=oldArmor}
+ }finally{e.tiers[2]=previousRules;if(oldTier===undefined)delete weapon.tier;else weapon.tier=oldTier;if(oldArmor===undefined)delete armor.tier;else armor.tier=oldArmor}
 });

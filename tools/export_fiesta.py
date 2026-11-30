@@ -35,6 +35,9 @@ ACTORS = {
     "skelarcher": ("SkelArcher", "SkelArcher_Bip01_Run.kf", None),
     "skelknight": ("SkelKnight", "SkelKnight_Bip01_Run.kf", None),
     "kingslime": ("KingSlime", "KingSlime_Base_Run.kf", None),
+    "zombie": ("Zombie", "Zombie_Run_Bip01_Run.kf", None),
+    "flyingstaff": ("FlyingStaff", "FlyingStaff_default_Run.kf", None),
+    "ghost": ("Ghost", "Ghost_Run_Bip01_Run.kf", None),
     "maracrew": ("MaraCrew", "MaraCrew_run_Bip01_Run.kf", None),
     "maraelite": ("MaraElite", "MaraElite_Bip01_Run.kf", None),
     "marasailor": ("MaraSailor", "MaraSailor_run_Bip01_Run.kf", None),
@@ -326,7 +329,7 @@ def actors():
             hand=next(b for b in d.blocks if getattr(b,"name",None)==b"RightHand")
             head_bind=np.array(head.get_transform(d.roots[0]).as_list())
             for fname,texname in [("Face001.nif","mage-m-face000.dds"),("Hair000_Top_L.nif","elf-f-hair000.dds"),
-                                   ("Hair000_Front_L.nif","elf-f-hair000.dds"),("Hair000_Bottom_L.nif","elf-f-hair000.dds"),("ShortStaff.nif",None),("Longstaff.nif",None),("MagicStaff.nif",None),("Roumenstaff.nif",None)]:
+                                   ("Hair000_Front_L.nif","elf-f-hair000.dds"),("Hair000_Bottom_L.nif","elf-f-hair000.dds"),("ShortStaff.nif",None),("Longstaff.nif",None),("MagicStaff.nif",None),("Roumenstaff.nif",None),("ZestStaff.nif",None),("PowerWand.nif",None)]:
                 item=read((path if texname else CLIENT/"resitem")/fname)
                 g=max((b for b in item.blocks if valid_geom(b)),key=lambda b:b.data.num_vertices)
                 v,n,uv,idx=raw_geometry(g)
@@ -549,9 +552,11 @@ def convert_part(group):
     if group == "world":
         from export_shadow import shadow_arena
         scene, nav = arena()
+        import export_bay
         bay_scene, bay_nav = bay_arena()
+        moon_scene, moon_nav = export_bay.export(sys.modules[__name__], 'moon')
         data = dict(scene=scene, nav=nav, maps={
-            'bay': {'scene': bay_scene, 'nav': bay_nav}, 'specialization': shadow_arena()})
+            'moon': {'scene': moon_scene, 'nav': moon_nav}, 'bay': {'scene': bay_scene, 'nav': bay_nav}, 'specialization': shadow_arena()})
     elif group == "game":
         data = game_art()
     else:

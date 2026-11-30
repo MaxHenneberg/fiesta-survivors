@@ -20,7 +20,7 @@ test('balance reload fetches every JSON file and keeps the prior values if valid
     'balancing/character.json':JSON.parse(read('balancing/character.json')),
     'balancing/player.json':JSON.parse(read('balancing/player.json'))
   };
-  for(const area of ['roumen','bay','specialization'])for(const name of ['mob','loot'])files[`balancing/${area}/${name}.json`]=JSON.parse(read(`balancing/${area}/${name}.json`));
+  for(const area of ['roumen','bay','specialization','moon'])for(const name of ['mob','loot'])files[`balancing/${area}/${name}.json`]=JSON.parse(read(`balancing/${area}/${name}.json`));
   const requests=[];
   const context={window:{},fetch:async(url,options)=>{requests.push({url,options});return{ok:true,json:async()=>JSON.parse(JSON.stringify(files[url]))};}};
   vm.runInNewContext(read('balancing.js'),context);
@@ -28,11 +28,39 @@ test('balance reload fetches every JSON file and keeps the prior values if valid
   const previous=context.window.FiestaBalance;
   files['balancing/character.json']['1'].hp+=5;
   const next=await context.window.FiestaBalanceReload();
-  assert.equal(requests.length,16);
+  assert.equal(requests.length,Object.keys(files).length*2);
   assert.ok(requests.every(request=>request.options.cache==='no-cache'));
   assert.equal(next.character['1'].hp,previous.character['1'].hp+5);
   assert.notEqual(next,previous);
   files['balancing/roumen/loot.json'].experience.boss_only='invalid';
   await assert.rejects(context.window.FiestaBalanceReload(),/Ungültiger Loot-Eintrag/);
   assert.equal(context.window.FiestaBalance,next);
+});
+
+test('Unlock-All fills class catalogs and both material tiers while preserving equipment and upgrades',()=>{
+  const forge=require('../forge'),pets=require('../pets'),balance=require('../balancing');
+  const p=forge.fresh();
+  p.staffs.push('longstaff');forge.selectStaff(p,'longstaff');p.weapon=4;p.staffUpgrades.longstaff=4;
+  p.hunter.bows.push('lightbow');forge.selectBow(p,'lightbow');p.hunter.weapon=3;p.hunter.upgrades.lightbow=3;
+  forge.acquireArmor(p,'mage','1501');forge.equipArmor(p,'mage','1501');p.armorUpgrades['1501']=6;
+  p.pets=['puppet'];p.pet='puppet';p.materials.Elrue=135;
+  forge.unlockAll(p);
+  assert.deepEqual(new Set(p.staffs),new Set(Object.keys(forge.staffs)));
+  assert.deepEqual(new Set(p.hunter.bows),new Set(Object.keys(forge.bows)));
+  for(const cls of ['hunter','mage']){
+    const expected=Object.values(forge.armorCatalog.items).filter(a=>a.classId===cls).map(a=>a.id);
+    assert.deepEqual(new Set(forge.classGear(p,cls).armorItems),new Set(expected));
+  }
+  assert.deepEqual(new Set(p.pets),new Set(Object.keys(pets.names)));
+  assert(p.shadowCleared);assert.equal(p.runs,0);
+  for(const tier of Object.keys(balance.player.enhancement.tiers)){
+    assert.deepEqual(forge.materialBag(p,Number(tier)),Object.fromEntries(forge.names.map(n=>[n,99])));
+  }
+  const snapshot=structuredClone(p);
+  forge.unlockAll(p);assert.deepEqual(p,snapshot);
+  const saved=forge.restore(JSON.parse(JSON.stringify(p)));
+  assert.equal(saved.staff,'longstaff');assert.equal(saved.weapon,4);
+  assert.equal(saved.hunter.bow,'lightbow');assert.equal(saved.hunter.weapon,3);
+  assert.equal(saved.equippedArmorSlots.head,'1501');assert.equal(saved.armorUpgrades['1501'],6);
+  assert.equal(saved.pet,'puppet');assert.equal(saved.shadowCleared,true);
 });

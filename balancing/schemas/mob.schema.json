@@ -33,6 +33,7 @@
     }, "required": ["duration", "hp_modifer_end", "dmg_modifer_end", "loot_modifier_end", "loot_progress_end"], "additionalProperties": false},
     "spawn": {"type": "object", "description": "Bosszeitpunkt und Regeln für gewöhnliche Gegner-Spawns.", "properties": {
       "boss": {"type": "string", "description": "Mob-ID des Kartenbosses; steuert Boss-Erzeugung und die Ausnahme von Wellenmultiplikatoren."},
+      "initial_type": {"type":"string","description":"Gegner-ID für die Startgruppe."},
       "initial_count": {"type": "integer", "minimum": 0, "description": "Zahl gewöhnlicher Gegner, die direkt beim Run-Start erscheinen."},
       "interval_start": {"type": "number", "exclusiveMinimum": 0, "description": "Spawnabstand in Sekunden zu Run-Beginn."},
       "interval_per_second": {"type": "number", "minimum": 0, "description": "Um wie viele Sekunden der Spawnabstand pro vergangener Sekunde sinkt."},

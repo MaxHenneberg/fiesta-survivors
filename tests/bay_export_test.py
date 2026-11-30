@@ -14,7 +14,10 @@ import export_fiesta as game
 class BayExportTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        game.sources.clear()
+        game.textures.clear()
         cls.scene, cls.nav = game.bay_arena()
+        cls.sources = set(game.sources)
         nav = cls.nav
         bits = np.frombuffer(base64.b64decode(nav['bits']), dtype='u1')
         cls.grid = np.unpackbits(bits,bitorder='little')[:nav['h']*nav['w']].reshape(nav['h'],nav['w'])
@@ -44,9 +47,9 @@ class BayExportTest(unittest.TestCase):
         foam = next(m['water'] for m in self.scene if m['t']=='wave3.dds')
         self.assertGreater(foam['duration'],6)
         self.assertGreater(np.ptp(foam['frames'],axis=0)[0],.95)
-        self.assertIn('resmap/field/RouCos03/RouCos03_BigShip01.nif',game.sources)
+        self.assertIn('resmap/field/RouCos03/RouCos03_BigShip01.nif',self.sources)
         required = json.loads((game.PROJECT/'import-files.json').read_text())
-        self.assertTrue(game.sources.issubset(required['world']))
+        self.assertTrue(self.sources.issubset(required['world']))
 
     def test_island_paths_and_native_bridge_decks(self):
         self.assertEqual(self.nav['spawn'],{'x':22,'y':14})

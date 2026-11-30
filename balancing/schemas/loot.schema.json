@@ -10,6 +10,8 @@
   "$defs": {
     "item": {"type": "object", "description": "Dropdefinition des durch den Schlüssel bezeichneten Items.", "properties": {
       "base_chance": {"type": "number", "minimum": 0, "default": 1, "description": "Für Gruppeneinträge relatives Auswahlgewicht: 1 ist normal, kleinere Werte sind seltener und größere häufiger. Ohne Gruppe ist dies eine direkte Wahrscheinlichkeit von 0 bis 1."},
+      "boss_weapon": {"type":"boolean","description":"Kennzeichnet die seltene zusätzliche Bosswaffe im Siegesdialog."},
+      "tier": {"type":"integer","minimum":1,"description":"Item-Tier eines Schmiedesteins."},
       "boss_only": {"type": "boolean", "description": "true beschränkt den Drop auf Bossbelohnungen. Eine Bosswaffe mit base_chance 1 wird garantiert vergeben."},
       "category": {"type": "string", "enum": ["armor", "weapon", "material", "pet", "experience"], "description": "Bestimmt den Dropmechanismus: Ausrüstung, Waffe, Material, Begleiter oder Erfahrungskristall."},
       "class": {"type": "string", "enum": ["mage", "hunter"], "description": "Klasse, für deren Inventar diese Rüstung oder Waffe bestimmt ist."},

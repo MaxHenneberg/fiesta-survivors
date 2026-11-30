@@ -6,12 +6,17 @@
   const names=["Elrue","Lix","Xir","Karis"];
   const bows={shortbow:{name:"Kurzbogen",get power(){return balance().player.weapon_power.shortbow},level:1},longbow:{name:"Langbogen",get power(){return balance().player.weapon_power.longbow},level:8},lightbow:{name:"Leichter Bogen",get power(){return balance().player.weapon_power.lightbow},level:15},battlebow:{name:"Kampfbogen",get power(){return balance().player.weapon_power.battlebow},level:70},crossbow:{name:"Stahlarmbrust",get power(){return balance().player.weapon_power.crossbow},level:20}};
   const staffs={shortstaff:{name:"Kurzstab",get power(){return balance().player.weapon_power.shortstaff},level:1},longstaff:{name:"Langstab",get power(){return balance().player.weapon_power.longstaff},level:8},magicstaff:{name:"Magierstab",get power(){return balance().player.weapon_power.magicstaff},level:15},roumenstaff:{name:"Roumenstab",get power(){return balance().player.weapon_power.roumenstaff},level:20}};
-  const fresh=()=>({version:1,weapon:0,staff:'shortstaff',staffs:['shortstaff'],staffUpgrades:{shortstaff:0,longstaff:0,magicstaff:0,roumenstaff:0},runs:0,armor:[],equippedArmor:0,armorItems:[],armorUpgrades:{},equippedArmorSlots:{},pets:[],pet:null,hunter:{weapon:0,upgrades:{longbow:0,shortbow:0,lightbow:0,battlebow:0,crossbow:0},bows:['shortbow'],bow:'shortbow',armor:[],equippedArmor:0,armorItems:[],armorUpgrades:{},equippedArmorSlots:{}},materials:Object.fromEntries(names.map(n=>[n,0])),materialsByTier:{}});
+  Object.assign(staffs,{
+    zeststaff:{name:"Reizender Stab",tier:2,level:30,get power(){return balance().player.weapon_power.zeststaff}},
+    powerwand:{name:"Zepter der Macht des Zombiekönigs",tier:2,level:40,get power(){return balance().player.weapon_power.powerwand}}
+  });
+  const fresh=()=>({version:1,shadowCleared:false,weapon:0,staff:'shortstaff',staffs:['shortstaff'],staffUpgrades:{shortstaff:0,longstaff:0,magicstaff:0,roumenstaff:0},runs:0,armor:[],equippedArmor:0,armorItems:[],armorUpgrades:{},equippedArmorSlots:{},pets:[],pet:null,hunter:{weapon:0,upgrades:{longbow:0,shortbow:0,lightbow:0,battlebow:0,crossbow:0},bows:['shortbow'],bow:'shortbow',armor:[],equippedArmor:0,armorItems:[],armorUpgrades:{},equippedArmorSlots:{}},materials:Object.fromEntries(names.map(n=>[n,0])),materialsByTier:{}});
   const count=n=>Number.isFinite(n)?Math.max(0,Math.min(999999,Math.floor(n))):0;
   function restore(saved){
     const p=fresh();if(!saved||typeof saved!=="object")return p;
     p.weapon=Math.min(balance().player.enhancement.maximum,count(saved.weapon));p.runs=count(saved.runs);
     p.staffs=[...new Set(['shortstaff',...(Array.isArray(saved.staffs)?saved.staffs:[]).filter(id=>Object.hasOwn(staffs,id))])];
+    p.shadowCleared=saved.shadowCleared===true||p.staffs.includes('roumenstaff');
     p.staff=p.staffs.includes(saved.staff)?saved.staff:'shortstaff';
     for(const id of Object.keys(staffs))p.staffUpgrades[id]=Math.min(balance().player.enhancement.maximum,count(saved.staffUpgrades?.[id]));
     if(!saved.staffUpgrades)p.staffUpgrades[p.staff]=p.weapon;
@@ -34,6 +39,18 @@
     for(const name of names)p.materials[name]=count(saved.materials?.[name]);
     for(const [tier,bag] of Object.entries(saved.materialsByTier||{}))if(/^[1-9][0-9]*$/.test(tier)&&tier!=="1")p.materialsByTier[tier]=Object.fromEntries(names.map(n=>[n,count(bag?.[n])]));
     return p;
+  }
+  function unlockAll(profile){
+    profile.shadowCleared=true;
+    profile.staffs=[...new Set([...profile.staffs,...Object.keys(staffs)])];
+    profile.hunter.bows=[...new Set([...profile.hunter.bows,...Object.keys(bows)])];
+    for(const armor of Object.values(armorCatalog.items))acquireArmor(profile,armor.classId,armor.id);
+    const petCatalog=typeof module!=="undefined"?require("./pets.js"):window.FiestaPets;
+    profile.pets=[...new Set([...profile.pets,...Object.keys(petCatalog.names)])];
+    for(const tier of Object.keys(balance().player.enhancement.tiers)){
+      const bag=materialBag(profile,Number(tier));
+      for(const name of names)bag[name]=99;
+    }
   }
   function item(id){return armorCatalog?.items?.[id];}
   function restoreArmor(gear,saved,classId){
@@ -66,6 +83,11 @@
   function selectStaff(profile,id){if(!profile.staffs.includes(id))return false;profile.staffUpgrades[profile.staff]=profile.weapon;profile.staff=id;profile.weapon=profile.staffUpgrades[id]||0;return true;}
   function weaponBonus(profile,id){const gear=classGear(profile,id);return bonus(gear.weapon)+(id==='hunter'?bows[gear.bow].power-balance().player.weapon_power.shortbow:staffs[gear.staff].power-balance().player.weapon_power.shortstaff);}
   function weaponDrop(classId,area){return Object.entries(balance().maps[area]?.loot||{}).find(([id,v])=>v.category==='weapon'&&!v.group&&v.class===classId&&v.boss_only)?.[0]||null;}
+  function bossWeaponDrops(classId,area,time,random){
+    return Object.entries(balance().maps[area].loot)
+      .filter(([,v])=>v.category==='weapon'&&v.boss_only&&!v.group&&v.class===classId&&time>=(v.available_after||0)&&(v.base_chance>=1||random()<v.base_chance))
+      .map(([id])=>id);
+  }
   function defense(level){return Math.max(0,Math.min(20,count(level)))*balance().player.legacy_armor_defense_per_level;}
   function weaponCritBonus(id){
     const weapon=staffs[id]||bows[id];
@@ -89,6 +111,6 @@
     const gear=classGear(profile,classId),armor=item(id);if(!armor||armor.classId!==classId||!gear.armorItems.includes(id))return null;
     const result=attempt(profile,gear.armorUpgrades[id]||0,'armor',itemTier(armor),random);if(result)gear.armorUpgrades[id]=result.after;return result;
   }
-  const api={names,bows,staffs,selectStaff,weaponDrop,fresh,restore,stone,collect,bonus,weaponBonus,weaponCritBonus,classGear,selectBow,defense,enhance,itemTier,materialBag,rates,enhanceArmor,get success(){return rates("weapon",1).success_rate},get maxUpgrade(){return balance().player.enhancement.maximum},armorCatalog,acquireArmor,equipArmor,unequipArmor,armorDefense,armorDrop};
+  const api={names,bows,staffs,selectStaff,weaponDrop,bossWeaponDrops,fresh,restore,unlockAll,stone,collect,bonus,weaponBonus,weaponCritBonus,classGear,selectBow,defense,enhance,itemTier,materialBag,rates,enhanceArmor,get success(){return rates("weapon",1).success_rate},get maxUpgrade(){return balance().player.enhancement.maximum},armorCatalog,acquireArmor,equipArmor,unequipArmor,armorDefense,armorDrop};
   if(typeof module!=="undefined")module.exports=api;else window.FiestaForge=api;
 })();

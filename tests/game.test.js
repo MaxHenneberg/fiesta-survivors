@@ -17,7 +17,7 @@ function pick(run){
 test("converted Roumen meshes have valid indices, UVs, current materials and distinct KF poses",()=>{
   assert.deepEqual(Object.keys(assets.actors).sort(),[
     'mage','hunter','slime','kebing','bat','mushroom','kingslime',
-    'maracrew','marasailor','maraelite','mara','skeleton','skelarcher','skelknight','skelwarrior'
+    'zombie','ghost','flyingstaff','maracrew','marasailor','maraelite','mara','skeleton','skelarcher','skelknight','skelwarrior'
   ].sort());
   assert(assets.sources.includes("resmap/field/Rou/Rou.shmd"));
   assert(assets.sources.includes("resmap/field/Rou/rou_market.nif"));

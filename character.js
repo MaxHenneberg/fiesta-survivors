@@ -1,6 +1,7 @@
 window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=>({level:1,hp:80,maxHP:80,damage:16+FiestaForge.bonus(profile.weapon)}),getClass=()=>"mage",assets={}){
   const $=id=>document.getElementById(id),panel=$("character"),board=panel.querySelector(".character-panel"),equipment=$("characterEquipment"),inventory=$("characterInventory"),tip=$("characterTooltip");
-  const names={honeying:"Bienchen",puppet:"Püppchen"};let opener,page=0;
+  const names={honeying:"Bienchen",puppet:"Püppchen"};let opener,tier=1,variantOrigin;
+  const variantPanel=$('gearVariants'),bagButtons=[...$('gearBags').querySelectorAll('button')];
   const status=panel.querySelector('.status-panel'),statusOpen=$('characterStatsOpen'),statusClose=$('statusClose');
   if(art){board.style.backgroundImage=`url("${art.panel}")`;$("characterClose").style.backgroundImage=`url("${art.close}")`;if(art.status){status.style.backgroundImage=`url("${art.status.panel}")`;statusClose.style.backgroundImage=`url("${art.status.close}")`;}}
   const slots=art?.inventorySlots||Array.from({length:24},(_,i)=>[48+i%6*37,529+Math.floor(i/6)*37]);
@@ -15,9 +16,20 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
     const b=document.createElement("button");b.type="button";b.className="inventory-item";b.style.left=(xy[0]/340*100)+"%";b.style.top=(xy[1]/704*100)+"%";
     b.setAttribute("aria-label",label);b.setAttribute("aria-pressed",String(selected));b.setAttribute("aria-describedby","characterTooltip");if(locked){b.classList.add("is-undiscovered");b.setAttribute("aria-disabled","true");}if(icon){const image=document.createElement("img");image.src=icon;image.alt="";b.append(image);}else{const mark=document.createElement("span");mark.textContent=label[0];b.append(mark);}
     if(upgrade!==null){const badge=document.createElement("span");badge.className="inventory-upgrade";badge.textContent="+"+upgrade;b.append(badge);}b.addEventListener("pointerenter",()=>showTip(lines,b));b.addEventListener("pointerleave",hideTip);b.addEventListener("focus",()=>showTip(lines,b));b.addEventListener("blur",hideTip);
-    b.onclick=()=>{if(!action){showTip(lines,b);return;}action();save();onChange();draw();$("characterClose").focus();};container.append(b);
+    b.onclick=()=>{
+      if(!action){showTip(lines,b);return;}
+      if(action(b)===false)return;
+      const index=[...container.children].indexOf(b);
+      save();onChange();draw();
+      (container.children[index]||$("characterClose")).focus();
+    };
+    container.append(b);return b;
   }
-  const armorLines=a=>[[a.name,"tip-name"],[`Verteidigung: ${a.defense}`],["Klicken zum Anlegen oder Ablegen"]];
+  function armorLines(a){
+    const level=FiestaForge.classGear(profile,getClass()).armorUpgrades[a.id]||0;
+    return [[a.name,"tip-name"],...(a.tier>1?[[`Tier ${a.tier}`]]:[]),[`Verteidigung: ${a.defense}`],
+      ...(level?[[`Verstärkung: +${level}`]]:[]),["Klicken zum Anlegen oder Ablegen"]];
+  }
   const legacyLines=n=>[[`Alte Rüstung · Stufe ${n}`,"tip-name"],["Vorherige Spielversion"],[`Verteidigung: ${FiestaForge.defense(n)}`],["Klicken zum Anlegen oder Ablegen"]];
   const petLines=id=>[[names[id],"tip-name"],["Begleiter"],["Bringt Beute zum Charakter"],["Klicken zum Anlegen oder Ablegen"]];
   function draw(){hideTip();equipment.replaceChildren();inventory.replaceChildren();const equip=art?.equipmentSlots||{},id=getClass(),gear=FiestaForge.classGear(profile,id),hunter=id==='hunter',armorName=hunter?'Jäger':'Magier',bow=hunter?FiestaForge.bows[gear.bow]:null;
@@ -27,40 +39,133 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
     for(const [slot,armorId] of Object.entries(gear.equippedArmorSlots||{})){const a=armorItem(armorId),xy=equip[armorSlots[slot]];if(a&&xy)item(equipment,xy,`Angelegt: ${a.name}`,armorIcon(armorId),armorLines(a),()=>FiestaForge.unequipArmor(profile,id,slot),true);}
     if(gear.equippedArmor&&!Object.keys(gear.equippedArmorSlots||{}).length)item(equipment,equip['5']||[165,200],`Angelegt: Alte Rüstung Stufe ${gear.equippedArmor}`,art?.armorIcons?.[Math.min(3,Math.floor((gear.equippedArmor-1)/5))],legacyLines(gear.equippedArmor),()=>gear.equippedArmor=0,true);
     if(profile.pet)item(equipment,equip['21']||[52,193],`${names[profile.pet]} (angelegt)`,itemIcon(profile.pet),petLines(profile.pet),()=>profile.pet=null,true);
-    // The first two rows are a fixed collection: Roumen and Bucht rewards.
-    const owned=new Set(gear.armorItems||[]),equipped=new Set(Object.values(gear.equippedArmorSlots||{}));
-    const sets=hunter?[["1001","1003","1002","1000"],["1005","1007","1006","1004"]]:[["1501","1503","1502","1500"],["1505","1507","1506","1504"]];
-    const weapons=hunter?["longbow","lightbow","crossbow"]:["longstaff","magicstaff","roumenstaff"];
-    const weaponList=hunter?gear.bows:gear.staffs, upgrades=hunter?gear.upgrades:gear.staffUpgrades, catalog=hunter?FiestaForge.bows:FiestaForge.staffs, current=hunter?gear.bow:gear.staff;
-    const starter=hunter?"shortbow":"shortstaff",extras=[];
-    if(starter!==current&&weaponList.includes(starter))extras.push({kind:'weapon',id:starter});
-    for(const w of weaponList)if(![starter,...weapons].includes(w))extras.push({kind:'weapon',id:w});
-    for(const n of (gear.armor||[]))if(n!==gear.equippedArmor)extras.push({kind:'legacy',n});
-    for(const pet of ['honeying','puppet'])extras.push({kind:'pet',id:pet});
-    const perPage=11,pages=Math.max(1,Math.ceil(extras.length/perPage));page=Math.min(page,pages-1);pageControl.hidden=pages===1;pageLabel.textContent=`${page+1} / ${pages}`;previous.disabled=page===0;next.disabled=page===pages-1;
-    $("characterEmpty").hidden=true;
-    const drawArmor=(armorId,xy,where)=>{const a=armorItem(armorId);if(!a)return;const found=owned.has(armorId),wearing=equipped.has(armorId),lines=found?armorLines(a):[[a.name,'tip-name'],['Noch nicht gefunden'],['Fundort: '+where+' · Monster']];
-      item(inventory,xy,a.name,armorIcon(armorId),lines,found?()=>wearing?FiestaForge.unequipArmor(profile,id,a.slot):FiestaForge.equipArmor(profile,id,armorId):null,wearing,!found);
+    const owned=new Set(gear.armorItems),equipped=new Set(Object.values(gear.equippedArmorSlots));
+    const catalog=hunter?FiestaForge.bows:FiestaForge.staffs,weaponList=hunter?gear.bows:gear.staffs;
+    const upgrades=hunter?gear.upgrades:gear.staffUpgrades;
+    const drawArmor=(baseId,position,where)=>{
+      const family=[baseId,...(FiestaForge.armorCatalog.variants[baseId]||[])];
+      const available=family.filter(key=>owned.has(key)),active=available.find(key=>equipped.has(key));
+      const current=armorItem(active||available[0]||baseId),base=armorItem(baseId);
+      const multi=available.length>1;
+      const change=key=>equipped.has(key)?FiestaForge.unequipArmor(profile,id,base.slot):FiestaForge.equipArmor(profile,id,key);
+      const lines=available.length?armorLines(current):[[base.name,'tip-name'],['Noch nicht gefunden'],['Fundort: '+where+' · Monster']];
+      if(multi)lines[lines.length-1]=[available.length+' Varianten · Zum Auswählen anklicken'];
+      const button=item(inventory,slots[position],base.name,armorIcon(baseId),lines,
+        available.length?origin=>{
+          if(!multi){change(available[0]);return;}
+          const choices=available.map(key=>{
+            const a=armorItem(key),tutorial=a.sourceName.startsWith('Tuto'),level=gear.armorUpgrades[key]||0;
+            return {name:a.name+(tutorial?' (Tutorial)':''),detail:'+'+level+' · '+a.defense+' Grundverteidigung',
+              selected:equipped.has(key),apply:()=>change(key)};
+          });
+          return showVariants(origin,base.name,choices);
+        }:null,!!active,!available.length);
+      if(multi)markVariants(button,available.length);
     };
-    const drawWeapon=(weaponId,xy,where)=>{const w=catalog[weaponId];if(!w)return;const found=weaponList.includes(weaponId),rank=upgrades[weaponId]||0,wearing=current===weaponId,lines=found?[[w.name+' +'+rank,'tip-name'],[hunter?(weaponId==='crossbow'?'Waffe · Armbrust':'Waffe · Bogen'):'Waffe · Stab'],['Grundschaden: '+w.power],['Krit-Bonus: +'+Math.round(FiestaForge.weaponCritBonus(weaponId)*100)+' Prozentpunkte'],['Verstärkung: +'+FiestaForge.bonus(rank)],[wearing?'Angelegt':'Klicken zum Anlegen']]:[[w.name,'tip-name'],['Noch nicht gefunden'],['Fundort: '+where]];
-      item(inventory,xy,w.name,itemIcon(weaponId),lines,found?()=>hunter?FiestaForge.selectBow(profile,weaponId):FiestaForge.selectStaff(profile,weaponId):null,wearing,!found,found?rank:null);
+    const drawWeapon=(key,position,where)=>{
+      const w=catalog[key],found=weaponList.includes(key),rank=upgrades[key]||0,wearing=weaponId===key;
+      const kind=hunter?(key==='crossbow'?'Waffe · Armbrust':'Waffe · Bogen'):'Waffe · Stab';
+      const lines=found?[[w.name+' +'+rank,'tip-name'],[kind],...(w.tier>1?[[`Tier ${w.tier}`]]:[]),['Grundschaden: '+w.power],
+        ['Krit-Bonus: +'+Math.round(FiestaForge.weaponCritBonus(key)*100)+' Prozentpunkte'],['Verstärkung: +'+FiestaForge.bonus(rank)],
+        [wearing?'Angelegt':'Klicken zum Anlegen']]:[[w.name,'tip-name'],['Noch nicht gefunden'],[where]];
+      item(inventory,slots[position],w.name,itemIcon(key),lines,found?()=>hunter?FiestaForge.selectBow(profile,key):FiestaForge.selectStaff(profile,key):null,wearing,!found,found?rank:null);
     };
-    for(let row=0;row<2;row++){const where=row===0?'Roumen':'Bucht der Gier';sets[row].forEach((armorId,col)=>drawArmor(armorId,slots[row*6+col],where));drawWeapon(weapons[row],slots[row*6+4],row===0?'Roumen · Schleimkönig':'Bucht der Gier · Mara');}
-    drawWeapon(weapons[2],slots[12],'Schattenverlies · Spiegelbild');
-    extras.slice(page*perPage,(page+1)*perPage).forEach((v,i)=>{const xy=slots[13+i];if(v.kind==='weapon')drawWeapon(v.id,xy,'Bereits gefunden');
-      else if(v.kind==='legacy')item(inventory,xy,`Alte Rüstung Stufe ${v.n}`,art?.armorIcons?.[Math.min(3,Math.floor((v.n-1)/5))],legacyLines(v.n),()=>{gear.equippedArmorSlots={};gear.equippedArmor=v.n;});
-      else {const found=profile.pets.includes(v.id),lines=found?petLines(v.id):[[names[v.id],'tip-name'],['Noch nicht gefunden'],['Fundort: Monster auf allen Karten']];item(inventory,xy,names[v.id],itemIcon(v.id),lines,found?()=>profile.pet=profile.pet===v.id?null:v.id:null,profile.pet===v.id,!found);}});
+    variantPanel.hidden=true;
+    variantOrigin=null;
+    for(const bag of bagButtons){
+      const selected=Number(bag.dataset.tier)===tier;
+      bag.setAttribute('aria-pressed',String(selected));
+      const sprite=art?.bagTabs?.[Number(bag.dataset.tier)-1];
+      if(sprite)bag.style.backgroundImage='url("'+sprite[selected?'on':'off']+'")';
+    }
+    $("characterEmpty").hidden=tier===1||!hunter;
+    $("characterHelp").hidden=!$("characterEmpty").hidden;
+    if(tier===2){
+      if(hunter){$("characterEmpty").textContent='Für den Jäger gibt es noch keine Tier-2-Ausrüstung.';return;}
+      ['1509','1511','1510','1508'].forEach((key,i)=>drawArmor(key,i,'Mondscheingrab'));
+      drawWeapon('zeststaff',4,'Fundort: Mondscheingrab · Zombiekönig');
+      drawWeapon('powerwand',5,'Fundort: Mondscheingrab · Zombiekönig');
+      return;
+    }
+    const sets=hunter?[['1001','1003','1002','1000'],['1005','1007','1006','1004']]:[['1501','1503','1502','1500'],['1505','1507','1506','1504']];
+    sets[0].forEach((key,i)=>drawArmor(key,i,'Roumen'));
+    drawWeapon(hunter?'longbow':'longstaff',4,'Fundort: Roumen · Schleimkönig');
+    drawWeapon(hunter?'shortbow':'shortstaff',5,'Startausrüstung');
+    sets[1].forEach((key,i)=>drawArmor(key,6+i,'Bucht der Gier'));
+    drawWeapon(hunter?'lightbow':'magicstaff',10,'Fundort: Bucht der Gier · Mara');
+    drawWeapon(hunter?'crossbow':'roumenstaff',12,'Fundort: Schattenverlies · Spiegelbild');
+    if(hunter)drawWeapon('battlebow',13,'Sammlungswaffe');
+    Object.keys(names).forEach((key,i)=>{
+      const found=profile.pets.includes(key);
+      const lines=found?petLines(key):[[names[key],'tip-name'],['Noch nicht gefunden'],['Fundort: Monster auf allen Karten']];
+      item(inventory,slots[18+i],names[key],itemIcon(key),lines,found?()=>{profile.pet=profile.pet===key?null:key;}:null,profile.pet===key,!found);
+    });
+    if(gear.armor?.length){
+      const oldLevels=[...gear.armor].sort((a,b)=>a-b);
+      const change=n=>{gear.equippedArmorSlots={};gear.equippedArmor=gear.equippedArmor===n?0:n;};
+      const shown=gear.equippedArmor||oldLevels[0];
+      const lines=legacyLines(shown),multi=oldLevels.length>1;
+      if(multi)lines.push(['Zum Auswählen der Stufe anklicken']);
+      const label=multi?'Alte Rüstung':`Alte Rüstung Stufe ${shown}`;
+      const legacy=item(inventory,slots[20],label,art?.armorIcons?.[Math.min(3,Math.floor((shown-1)/5))],lines,origin=>{
+        if(!multi){change(shown);return;}
+        return showVariants(origin,'Alte Rüstung',oldLevels.map(n=>({name:`Alte Rüstung Stufe ${n}`,detail:`${FiestaForge.defense(n)} Verteidigung`,selected:gear.equippedArmor===n,apply:()=>change(n)})));
+      },!!gear.equippedArmor);
+      if(multi)markVariants(legacy,oldLevels.length);
+    }
+  }
+  function markVariants(button,count){
+    const badge=document.createElement('span');badge.className='variant-count';badge.textContent=count+' ▾';
+    badge.setAttribute('aria-hidden','true');button.append(badge);button.setAttribute('aria-controls','gearVariants');
+    button.setAttribute('aria-expanded','false');
+  }
+  function showVariants(origin,title,choices){
+    hideTip();variantOrigin?.setAttribute('aria-expanded','false');variantOrigin=origin;origin.setAttribute('aria-expanded','true');
+    const list=$('gearVariantOptions');list.replaceChildren();$('gearVariantsTitle').textContent=title+' · Varianten';
+    for(const entry of choices){
+      const option=document.createElement('button');option.type='button';
+      option.textContent=entry.name+' · '+entry.detail+(entry.selected?' · Angelegt':'');option.setAttribute('aria-label',entry.name);
+      option.setAttribute('aria-pressed',String(entry.selected));
+      option.onclick=()=>{
+        const index=[...inventory.children].indexOf(origin);
+        entry.apply();save();onChange();draw();inventory.children[index]?.focus();
+      };
+      list.append(option);
+    }
+    variantPanel.hidden=false;
+    (list.querySelector('[aria-pressed=true]')||list.firstElementChild).focus();
+    return false;
+  }
+  function closeVariants(){
+    variantPanel.hidden=true;variantOrigin?.setAttribute('aria-expanded','false');variantOrigin?.focus();variantOrigin=null;
+  }
+  $('gearVariantsClose').onclick=closeVariants;
+  for(const bag of bagButtons){
+    const bagTier=Number(bag.dataset.tier),sprite=art?.bagTabs?.[bagTier-1];
+    const x=sprite?.x??(bagTier===1?18:64),y=sprite?.y??416,w=sprite?.w??38,h=sprite?.h??38;
+    Object.assign(bag.style,{left:x/340*100+'%',top:y/704*100+'%',width:w/340*100+'%',height:h/704*100+'%',backgroundSize:'100% 100%'});
+    // An earlier compatible pack has the first native bag baked into the panel.
+    if(!sprite&&art?.panel){
+      bag.dataset.cached='';bag.style.backgroundImage='url("'+art.panel+'")';
+      bag.style.backgroundSize=(340/w*100)+'% '+(704/h*100)+'%';
+      bag.style.backgroundPosition=(18/(340-w)*100)+'% '+(416/(704-h)*100)+'%';
+    }
+    const tipLines=[['Tier '+bagTier+' Gear']];
+    bag.onpointerenter=bag.onfocus=()=>showTip(tipLines,bag);
+    bag.onpointerleave=bag.onblur=hideTip;
+    bag.onclick=()=>{tier=bagTier;draw();bag.focus();};
+    bag.onkeydown=event=>{
+      if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;
+      event.preventDefault();bagButtons[bagTier===1?1:0].click();
+    };
   }
   function showStatus(){const s=getStats(),gear=FiestaForge.classGear(profile,getClass()),count=Object.values(gear.equippedArmorSlots||{}).filter(Boolean).length;$('statusLevel').textContent=s.level;$('statusHP').textContent=`${Math.ceil(s.hp)} / ${s.maxHP}`;$('statusMagic').textContent=Math.round(s.damage*10)/10;$('statusDefense').textContent=FiestaForge.armorDefense(profile,getClass());$('statusArmor').textContent=count?`${count} Teile`:'Keine';$('statusPet').textContent=names[profile.pet]||'Keiner';$('statusClass').textContent=getClass()==='hunter'?'Jäger':'Magier';$('statusDamageLabel').textContent=getClass()==='hunter'?'Schuss-Schaden':'Magiegeschoss-Schaden';hideTip();board.hidden=true;status.hidden=false;statusClose.focus();}
   function hideStatus(){status.hidden=true;board.hidden=false;statusOpen.focus();}
   statusOpen.onclick=showStatus;statusClose.onclick=hideStatus;
-  const pageControl=document.createElement('div'),previous=document.createElement('button'),next=document.createElement('button'),pageLabel=document.createElement('span');
-  pageControl.className='inventory-pages';previous.textContent='‹';next.textContent='›';previous.type=next.type='button';previous.setAttribute('aria-label','Vorherige Inventarseite');next.setAttribute('aria-label','Nächste Inventarseite');pageControl.append(previous,pageLabel,next);board.append(pageControl);
-  previous.onclick=()=>{page--;draw();previous.focus();};next.onclick=()=>{page++;draw();next.focus();};
-  function open(){opener=document.activeElement;page=0;draw();status.hidden=true;board.hidden=false;panel.hidden=false;$("characterClose").focus();}
+  function open(){opener=document.activeElement;tier=1;draw();status.hidden=true;board.hidden=false;panel.hidden=false;$("characterClose").focus();}
   function close(){panel.hidden=true;hideTip();opener?.focus();}
   $("characterOpen").onclick=open;$("characterClose").onclick=close;
   panel.addEventListener("click",e=>{if(e.target===panel)close();});
-  panel.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();if(!status.hidden)hideStatus();else close();}else if(e.key==="Tab"){const controls=[...(status.hidden?board:status).querySelectorAll("button")].filter(b=>!b.disabled),first=controls[0],last=controls.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
+  panel.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();if(!status.hidden)hideStatus();else if(!variantPanel.hidden)closeVariants();else close();}else if(e.key==="Tab"){const controls=[...(!status.hidden?status:!variantPanel.hidden?variantPanel:board).querySelectorAll("button")].filter(b=>!b.disabled&&b.getClientRects().length),first=controls[0],last=controls.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
   return {open,close};
 };

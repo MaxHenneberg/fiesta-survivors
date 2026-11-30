@@ -200,8 +200,11 @@
       this.spellEffects=new FiestaSpellEffects(this,{...assets.spellEffects,...fogClip,...weaponClips,...(assets.dropEffect?{drop:{flight:assets.dropEffect}}:{})},binary);
       this.scene=assets.scene.map(m=>this.mesh(m));
       this.scenes={roumen:this.scene,...Object.fromEntries(Object.entries(assets.maps||{}).map(([id,map])=>[id,map.scene.map(m=>this.mesh(m))]))};
-      const terrain=assets.maps?.bay?.nav?.terrain;
-      if(terrain)this.bayTerrain={...terrain,z:binary(terrain.z,Float32Array)};
+      this.terrains={};
+      for(const [id,map] of Object.entries(assets.maps||{})){
+        const terrain=map.nav.terrain;
+        if(terrain)this.terrains[id]={...terrain,z:binary(terrain.z,Float32Array)};
+      }
       this.room=assets.room.map(m=>this.mesh(m));
       this.dropMeshes=Object.fromEntries(Object.entries(assets.drops||{}).map(([key,parts])=>[key,parts.map(m=>this.mesh(m))]));
       this.petMeshes=Object.fromEntries(Object.entries(assets.pets||{}).map(([key,parts])=>[key,parts.map(m=>this.mesh(m))]));
@@ -222,7 +225,7 @@
     mesh(m){
       const gl=this.gl,indices=binary(m.i,Uint16Array);
       const mesh={p:this.buffer(binary(m.p,Float32Array)),n:this.buffer(binary(m.n,Int8Array)),
-        uv:this.buffer(binary(m.uv,Float32Array)),i:this.buffer(indices,gl.ELEMENT_ARRAY_BUFFER),count:indices.length,t:m.t,bounds:m.bounds,water:m.water,opacity:m.opacity?this.buffer(binary(m.opacity,Uint8Array)):null,terrain:m.t?.startsWith("roucos03/terrain-"),effectAnchors:m.effectAnchors,effectAxes:m.effectAxes,weaponId:m.weaponId,weaponSockets:m.weaponSockets,armorSlot:m.armorSlot,armorSet:m.armorSet};
+        uv:this.buffer(binary(m.uv,Float32Array)),i:this.buffer(indices,gl.ELEMENT_ARRAY_BUFFER),count:indices.length,t:m.t,bounds:m.bounds,water:m.water,opacity:m.opacity?this.buffer(binary(m.opacity,Uint8Array)):null,terrain:m.t?.includes("/terrain-"),effectAnchors:m.effectAnchors,effectAxes:m.effectAxes,weaponId:m.weaponId,weaponSockets:m.weaponSockets,armorSlot:m.armorSlot,armorSet:m.armorSet};
       if(m.frames)mesh.frames=m.frames.map(f=>this.buffer(Float32Array.from(binary(f,Int16Array),n=>n/4096)));
       return mesh;
     }
@@ -338,7 +341,7 @@
     frame(run,title,dt){
       this.resize();if(!this.w||!this.h)return;
       const gl=this.gl,l=this.locations,p=run.player,c=this.cam;
-      this.activeTerrain=!title&&run.area==='bay'?this.bayTerrain:null;
+      this.activeTerrain=title?null:this.terrains[run.area];
       this.drawOnTerrain=false;
       const dungeon=!title&&run.area==='specialization';gl.clearColor(dungeon?.025:.14,dungeon?.02:.37,dungeon?.055:.40,1);gl.uniform1f(l.uDungeon,dungeon?1:0);gl.uniform1f(l.uMirror,0);
       const state=dungeon&&run.dungeon;
@@ -398,7 +401,7 @@
         this.ctx.clearRect(0,0,this.w,this.h);
         return;
       }
-      if(!dungeon)this.drawMesh(this.water,0,0,-8.0,1,0,1);
+      if(!dungeon&&run.area!=='moon')this.drawMesh(this.water,0,0,-8.0,1,0,1);
       for(const m of this.scene){
         const [x0,y0,x1,y1]=m.bounds;
         if(x1<c.x-radius||y1<c.y-radius||x0>c.x+radius||y0>c.y+radius)continue;
@@ -438,7 +441,7 @@
         const player=a.type==="mage"||a.type==="hunter";
         const cast=player&&p.cast?{...p.cast,elapsed:run.time-p.cast.start}:null;
         gl.uniform1f(l.uMirror,a.type==='mirror'?1:0);
-        this.actor(a.type==='mirror'?(a.classId==='hunter'?'hunter':'mage'):a.type,a.x,a.y,a.z+.09,a.h,a.angle,this.step*(player?(p.move?1.75:.5):1.5)+a.seed,player&&!p.move,a.hit>0?.75:0,false,cast);
+        this.actor(a.type==='mirror'?(a.classId==='hunter'?'hunter':'mage'):(FiestaGame.creatures[a.type]?.model||a.type),a.x,a.y,a.z+.09,a.h,a.angle,this.step*(player?(p.move?1.75:.5):1.5)+a.seed,player&&!p.move,a.hit>0?.75:0,false,cast);
         gl.uniform1f(l.uMirror,0);
       }
       if(run.pet)for(const mesh of this.petMeshes[run.pet.id]||[])this.drawMesh(mesh,run.pet.x,run.pet.y,.35+.12*Math.sin(this.step*5),.9,run.pet.angle);
