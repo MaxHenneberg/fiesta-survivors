@@ -92,25 +92,26 @@
     "pool": [
       {
         "after": 58,
-        "below": 0.17,
-        "mob": "mushroom"
+        "mob": "mushroom",
+        "weight": 17
       },
       {
         "after": 33,
-        "below": 0.39,
-        "mob": "bat"
+        "mob": "bat",
+        "weight": 22
       },
       {
         "after": 12,
-        "below": 0.66,
-        "mob": "kebing"
+        "mob": "kebing",
+        "weight": 27
       },
       {
         "after": 0,
-        "below": 1,
-        "mob": "slime"
+        "mob": "slime",
+        "weight": 34
       }
-    ]
+    ],
+    "speed_multiplier": 1
   },
   "xp_multiplier": 1.5
 }

@@ -84,20 +84,21 @@
     "pool": [
       {
         "after": 58,
-        "below": 0.27,
-        "mob": "maraelite"
+        "mob": "maraelite",
+        "weight": 27
       },
       {
         "after": 12,
-        "below": 0.55,
-        "mob": "marasailor"
+        "mob": "marasailor",
+        "weight": 28
       },
       {
         "after": 0,
-        "below": 1,
-        "mob": "maracrew"
+        "mob": "maracrew",
+        "weight": 45
       }
-    ]
+    ],
+    "speed_multiplier": 1
   },
   "xp_multiplier": 1.5
 }
