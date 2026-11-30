@@ -369,9 +369,17 @@
       const state=this.dungeon;
       const waveEnded=state&&state.elapsed>=mapOf(this.area).mob.wave_scaling[state.room].duration;
       if(!waveEnded && !state?.crossing && this.spawnClock<=0 && this.enemies.length<spawn.max_enemies){
-        this.spawnClock=Math.max(spawn.interval_min,spawn.interval_start-this.time*spawn.interval_per_second)*(this.bossSent?spawn.boss_interval_modifier:1);
-        const r=this.random(),kind=spawn.pool.find(e=>(e.after===0||this.time>e.after)&&r<e.below).mob;
-        this.spawn(kind);
+        const wave=mapOf(this.area).mob.wave_scaling[waveAt(this.area,this.combatTime()).index-1];
+        this.spawnClock=Math.max(spawn.interval_min,spawn.interval_start-this.time*spawn.interval_per_second)*(this.bossSent?spawn.boss_interval_modifier:1)/((spawn.speed_multiplier??1)*(wave.spawn_speed_multiplier??1));
+        const eligible=spawn.pool.filter(e=>e.after===0||this.time>e.after);
+        let kind;
+        if(eligible.some(e=>e.weight!==undefined)){
+          const weight=e=>(e.weight??0)*(wave.spawn_rarity?.[e.mob]??1);
+          const total=eligible.reduce((sum,e)=>sum+weight(e),0);
+          let roll=this.random()*total;
+          if(total>0)for(const entry of eligible){roll-=weight(entry);if(roll<0){kind=entry.mob;break;}}
+        }else {const roll=this.random();kind=eligible.find(e=>roll<e.below)?.mob;}
+        if(kind)this.spawn(kind);
       }
       const bossReady=state?state.room===this.nav.rooms.length-1&&waveEnded:this.time>=mapOf(this.area).mob.wave_scaling.reduce((total,wave)=>total+wave.duration,0);
       if(bossReady&&!this.bossSent){

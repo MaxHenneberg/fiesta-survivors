@@ -27,6 +27,8 @@
       "dmg_modifer_end": {"type": "number", "minimum": 0, "description": "Schadensmultiplikator, den diese Welle am Ende erreicht. Die erste Welle startet bei 1; jede weitere startet mit dmg_modifer_end der Vorgängerwelle. Der Wert wird innerhalb der Welle interpoliert."},
       "loot_modifier_end": {"type": "number", "minimum": 0, "description": "Beutemultiplikator, den diese Welle am Ende erreicht. Die erste Welle startet bei 1; jede weitere startet mit loot_modifier_end der Vorgängerwelle. Der Wert wird innerhalb der Welle interpoliert."},
       "speed_modifier": {"type": "number", "minimum": 0, "description": "Konstanter Geschwindigkeitsmultiplikator gewöhnlicher Gegner während dieser Welle. Ohne Feld gilt 1."},
+      "spawn_speed_multiplier": {"type": "number", "exclusiveMinimum": 0, "default": 1, "description": "Spawnfrequenz dieser Welle relativ zur Gebietseinstellung; 1 ist Standard, 2 doppelt so schnell."},
+      "spawn_rarity": {"type": "object", "description": "Multiplikatoren je Mob-ID auf das Spawngewicht dieser Welle. 1 ist Standard, 0 verhindert reguläre Spawns des Monsters.", "additionalProperties": {"type": "number", "minimum": 0}},
       "loot_progress_end": {"type": "number", "minimum": 0, "maximum": 1, "description": "Wert zwischen 0 und 1, den der zeitabhängige Anstieg der Rüstungs- und Materialchancen am Wellenende erreicht. Die erste Welle startet bei 0; jede weitere startet mit loot_progress_end der Vorgängerwelle."}
     }, "required": ["duration", "hp_modifer_end", "dmg_modifer_end", "loot_modifier_end", "loot_progress_end"], "additionalProperties": false},
     "spawn": {"type": "object", "description": "Bosszeitpunkt und Regeln für gewöhnliche Gegner-Spawns.", "properties": {
@@ -36,13 +38,14 @@
       "interval_per_second": {"type": "number", "minimum": 0, "description": "Um wie viele Sekunden der Spawnabstand pro vergangener Sekunde sinkt."},
       "interval_min": {"type": "number", "exclusiveMinimum": 0, "description": "Untergrenze des Spawnabstands in Sekunden."},
       "boss_interval_modifier": {"type": "number", "exclusiveMinimum": 0, "description": "Multiplikator des Spawnabstands, sobald der Boss erschienen ist."},
+      "speed_multiplier": {"type": "number", "exclusiveMinimum": 0, "description": "Multiplikator der Spawnfrequenz: 2 erzeugt doppelt so häufig Gegner, 0.5 halb so häufig."},
       "max_enemies": {"type": "integer", "minimum": 1, "description": "Maximale gleichzeitige Gegnerzahl; bei Erreichen pausieren neue Spawns."},
-      "pool": {"type": "array", "minItems": 1, "description": "Gegnerauswahl nach Zeit- und Zufallsschwellen; der erste passende Eintrag wird genommen.", "items": {"$ref": "#/$defs/spawnEntry"}}
+      "pool": {"type": "array", "minItems": 1, "description": "Gegnerauswahl anhand relativer Gewichte der freigeschalteten Einträge.", "items": {"$ref": "#/$defs/spawnEntry"}}
     }, "required": ["boss", "initial_count", "interval_start", "interval_per_second", "interval_min", "boss_interval_modifier", "max_enemies", "pool"], "additionalProperties": false},
     "spawnEntry": {"type": "object", "properties": {
       "after": {"type": "number", "minimum": 0, "description": "Früheste Run-Zeit, ab der dieser Mob auswählbar ist, in Sekunden."},
-      "below": {"type": "number", "minimum": 0, "maximum": 1, "description": "Obere Zufallsschwelle von 0 bis 1, ab der der Eintrag ausgewählt werden kann."},
+      "weight": {"type": "number", "minimum": 0, "description": "Relatives Auswahlgewicht unter freigeschalteten Gegnern; 2 ist doppelt so häufig wie 1, 0 deaktiviert den Eintrag."},
       "mob": {"type": "string", "description": "Interne Mob-ID mit Grundwerten in dieser Datei."}
-    }, "required": ["after", "below", "mob"], "additionalProperties": false}
+    }, "required": ["after", "weight", "mob"], "additionalProperties": false}
   }
 }
