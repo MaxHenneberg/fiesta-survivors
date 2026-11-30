@@ -68,23 +68,29 @@ const media=["ressound/Field_BRIGHT02.mp3",...["SFX_Click.wav","SFX_LearnSkill.w
       const run=window.__testRun,font=window.__testAssets.menu.damageFont;
       const originalDraw=CanvasRenderingContext2D.prototype.drawImage,random=run.random;
       const draws=[];
+      run.effects=run.effects.filter(effect=>effect.type!=="damage");
       CanvasRenderingContext2D.prototype.drawImage=function(image,...args){
-        if(image.src===font.atlas)draws.push(args.slice(0,4));
+        if(image.src===font.atlas)draws.push(args);
         return originalDraw.call(this,image,...args);
       };
       try{
-        const mob={type:'slime',hp:35,id:101,x:run.player.x+1,y:run.player.y};
+        const mob={type:'slime',hp:500,id:101,x:run.player.x+1,y:run.player.y};
         run.random=()=>.9;run.hit(mob,20);
         run.random=()=>0;run.hit(mob,20);
-        const numbers=run.effects.filter(e=>e.type==='damage').slice(-2).map(e=>[e.amount,e.critical]);
+        run.random=()=>.9;run.hit(mob,1234);
+        const numbers=run.effects.filter(e=>e.type==='damage').slice(-3).map(e=>[e.amount,e.critical]);
         await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-        return {numbers,normal:font.normal[2],critical:font.critical[3],draws};
+        return {numbers,normal:font.normal[2],critical:font.critical[3],fourthDigit:font.normal[4],draws};
       }finally{CanvasRenderingContext2D.prototype.drawImage=originalDraw;run.random=random;}
     });
-    assert.deepEqual(damageFeedback.numbers,[[20,false],[30,true]]);
-    for(const rect of [damageFeedback.normal,damageFeedback.critical]){
-      assert(damageFeedback.draws.some(d=>JSON.stringify(d)===JSON.stringify(rect)),'native glyph drawn');
-    }
+    assert.deepEqual(damageFeedback.numbers,[[20,false],[30,true],[1234,false]]);
+    const glyphRow=rect=>{
+      const draw=damageFeedback.draws.find(d=>JSON.stringify(d.slice(0,4))===JSON.stringify(rect));
+      assert(draw,'native glyph drawn');
+      return {top:draw[5],bottom:draw[5]+draw[7]};
+    };
+    const small=glyphRow(damageFeedback.normal),large=glyphRow(damageFeedback.critical),fourDigits=glyphRow(damageFeedback.fourthDigit);
+    assert(large.bottom+2<=small.top && fourDigits.bottom+2<=large.top,'three simultaneous damage numbers occupy separate rows');
     // The deployed HUD must use the original MainGauge artwork and render the actual character.
     assert.match(await page.locator('.hud-face-frame').evaluate(e=>getComputedStyle(e).backgroundImage),/^url\("data:image\/png/);
     assert.match(await page.locator('#hpBar').evaluate(e=>getComputedStyle(e).backgroundImage),/^url\("data:image\/png/);

@@ -142,9 +142,11 @@
       if(e.hp<=0||baseDamage<=0)return;
       const critical=this.random()<this.criticalChance(arrow);
       const damage=Math.max(1,Math.round(baseDamage*(critical?balance().player.critical.multiplier:1)));
-      const lane=e.damageLane||0;
-      e.damageLane=(lane+1)%3;
       const life=critical?.95:.8;
+      const rows=e.damageRows??=[];
+      const free=rows.findIndex(expires=>expires<=this.time);
+      const lane=free<0?rows.length:free;
+      rows[lane]=this.time+life;
       this.effects.push({type:"damage",x:e.x,y:e.y,height:creatures[e.type].size+(e.type==="bat"?.68:0),
         amount:damage,critical,lane,life,max:life});
       this.hurt(e,damage);

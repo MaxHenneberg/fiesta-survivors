@@ -339,13 +339,15 @@
       const c=this.ctx,age=1-hit.life/hit.max;
       const [anchorX,anchorY]=this.screen(hit.x,hit.y,hit.height+.22);
       const height=Math.min(hit.critical?38:29,Math.max(hit.critical?27:21,this.px*(hit.critical?.82:.64)));
-      const x=anchorX+[0,-.68,.68][hit.lane]*height;
-      const y=anchorY-(.7+age*1.35+hit.lane*.24)*height;
+      const maxHeight=Math.min(38,Math.max(27,this.px*.82));
+      const rise=maxHeight*.35;
+      const rowHeight=maxHeight+rise+4;
+      const y=anchorY-height-hit.lane*rowHeight-age*rise;
       const digits=this.assets.menu.damageFont[hit.critical?"critical":"normal"];
       const rects=Array.from(String(hit.amount),digit=>digits[Number(digit)]);
       const width=rect=>height*rect[2]/rect[3];
       const gap=1;
-      let left=x-(rects.reduce((sum,rect)=>sum+width(rect),0)+gap*(rects.length-1))/2;
+      let left=anchorX-(rects.reduce((sum,rect)=>sum+width(rect),0)+gap*(rects.length-1))/2;
       c.save();
       c.globalAlpha=Math.min(1,hit.life/.22);
       c.shadowColor="rgba(0,0,0,.95)";c.shadowBlur=2;c.shadowOffsetY=1;

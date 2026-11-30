@@ -32,3 +32,11 @@ test("Nature's Aim adds only its arrow bonus and each hit rolls once",()=>{
   enemy.hp=0;run.hit(enemy,20,true);assert.equal(rolls,2);
   run.reset();assert.equal(run.effects.length,0);
 });
+test("overlapping lifetimes reserve separate rows, even across four quick hits",()=>{
+  const run=makeRun();run.start();run.random=()=>.9;
+  const target={hp:9999,type:"slime",x:2,y:3};
+  for(const damage of [20,30,1234,4])run.hit(target,damage);
+  assert.deepEqual(run.effects.map(hit=>hit.lane),[0,1,2,3]);
+  run.time+=1;run.hit(target,20);
+  assert.equal(run.effects.at(-1).lane,0);
+});
