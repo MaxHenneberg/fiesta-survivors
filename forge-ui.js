@@ -10,6 +10,8 @@ window.mountForge = function mountForge(data, profile, storeGear, sound, getClas
   }
   if(bowIcon){images.bow=new Image();images.bow.src=bowIcon;}
   const gear=()=>api.classGear(profile,getClass());
+  const weaponItem=()=>getClass()==="hunter"?api.bows[gear().bow]:api.staffs[gear().staff];
+  const tier=()=>api.itemTier(weaponItem());
   const weaponName=()=>getClass()==="hunter"?api.bows[gear().bow].name:api.staffs[profile.staff].name;
   board.style.backgroundImage = 'url("' + data.art.panel + '")';
   const [weaponX,weaponY]=data.slots[8],weaponSlot=$("forgeWeaponSlot");
@@ -36,17 +38,17 @@ window.mountForge = function mountForge(data, profile, storeGear, sound, getClas
     if (active>=0) showSprite(stamp?"SlotBomb":"SlotOn",...data.slots[active],34);
   }
   function refresh(n=gear().weapon) {
-    const material=api.stone(n), quantity=profile.materials[material];
+    const material=api.stone(n), quantity=api.materialBag(profile,tier())[material], rules=api.rates("weapon",tier());
     const hunter=getClass()==="hunter",base=hunter?api.bows[gear().bow].power:api.staffs[profile.staff].power;
     $("forgeWeapon").textContent=weaponName()+" +"+n;
     weaponSlot.setAttribute('aria-label',weaponName()+': Waffendetails anzeigen');
-    $("forgeStats").textContent=(base+api.bonus(n))+" Grundschaden"+(n<api.maxUpgrade?" · "+Math.round(api.success[n]*100)+" % Chance":"");
+    $("forgeStats").textContent=(base+api.bonus(n))+" Grundschaden"+(n<api.maxUpgrade?" · "+Math.round((rules?.success_rate[n]||0)*100)+" % Erfolg · "+Math.round((rules?.downgrade_rate[n]||0)*100)+" % Rückstufung bei Fehlschlag":"");
     $("tooltipWeapon").textContent=weaponName()+(n?" +"+n:"");
     $("tooltipDamage").previousElementSibling.textContent=hunter?(gear().bow==='crossbow'?"Waffe · Armbrust":"Waffe · Bogen"):"Waffe · Stab";
     $("tooltipDamage").textContent=(hunter?"Schuss-Schaden: ":"Magiegeschoss-Schaden: ")+(base+api.bonus(n));
     $("tooltipBonus").textContent="Verstärkung: +"+api.bonus(n)+(hunter?" Angriff":" Zauberstärke");
-    $("forgeCost").textContent=n>=api.maxUpgrade?"Höchste Stufe erreicht":material+" × 1 · Vorrat "+quantity;
-    $("enhance").disabled=busy || n>=api.maxUpgrade || !quantity;
+    $("forgeCost").textContent=n>=api.maxUpgrade?"Höchste Stufe erreicht":material+" T"+tier()+" × 1 · Vorrat "+quantity;
+    $("enhance").disabled=busy || n>=api.maxUpgrade || !quantity || !rules;
     stoneSlots.forEach((b,i)=>{
       b.disabled=busy || n>=api.maxUpgrade || !quantity;
       b.setAttribute("aria-pressed",String(i===slot));
@@ -131,7 +133,7 @@ window.mountForge = function mountForge(data, profile, storeGear, sound, getClas
   $("enhance").onclick=()=>{
     if(busy)return;
     const result=api.enhance(profile,Math.random,getClass());if(!result)return;
-    storeGear();busy=true;board.dataset.material=result.material;board.dataset.phase="rolling";
+    storeGear();busy=true;board.dataset.material=result.material;board.dataset.tier=result.tier;board.dataset.phase="rolling";
     const effect=result.after>result.before+1?"double":result.after>result.before?"success":"failure";
     const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const list=reduced?[]:particles(data.effects[effect]);
@@ -148,7 +150,7 @@ window.mountForge = function mountForge(data, profile, storeGear, sound, getClas
       }else{
         if(!revealed){
           revealed=true;refresh();board.dataset.phase=effect;sound("forge"+effect);
-          $("forgeResult").textContent=(effect==="failure"?"Fehlschlag":"Erfolg")+" · Kurzstab +"+result.before+" → +"+result.after;
+          $("forgeResult").textContent=(effect==="failure"?"Fehlschlag":"Erfolg")+" · "+weaponName()+" +"+result.before+" → +"+result.after;
         }
         drawBoard(slot,time-roll<.2);if(!reduced)drawParticles(list,time-roll,effect);
       }

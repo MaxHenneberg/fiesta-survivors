@@ -16,7 +16,14 @@
     "dash_duration": 0.23,
     "dash_invulnerability": 0.34
   },
-  "critical": {"base_chance": 0.05, "weapon_level_bonus": {"8": 0.02, "15": 0.03}, "multiplier": 1.5},
+  "critical": {
+    "base_chance": 0.05,
+    "weapon_level_bonus": {
+      "8": 0.02,
+      "15": 0.03
+    },
+    "multiplier": 1.5
+  },
   "attack_interval": 0.7,
   "magnet_radius": 4.2,
   "enemy_damage_multiplier": 0.4,
@@ -45,18 +52,62 @@
     ],
     "material_levels_per_tier": 3,
     "initial_strength": 16,
-    "success_rate": [
-      1,
-      1,
-      1,
-      0.8,
-      0.7,
-      0.6,
-      0.3,
-      0.2,
-      0.15,
-      0.1
-    ]
+    "tiers": {
+      "1": {
+        "weapon": {
+          "success_rate": [
+            1,
+            1,
+            1,
+            0.8,
+            0.7,
+            0.6,
+            0.3,
+            0.2,
+            0.15,
+            0.1
+          ],
+          "downgrade_rate": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "armor": {
+          "success_rate": [
+            1,
+            1,
+            1,
+            0.8,
+            0.7,
+            0.6,
+            0.3,
+            0.2,
+            0.15,
+            0.1
+          ],
+          "downgrade_rate": [
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      }
+    }
   },
   "skills": {
     "mage": {
@@ -119,8 +170,14 @@
       "rank_damage": 5,
       "dot_duration": 20,
       "cast_interval": 0.5,
-      "aim": {"cooldown": 300, "duration": 300},
-      "protection": {"cooldown": 30, "duration": 8},
+      "aim": {
+        "cooldown": 300,
+        "duration": 300
+      },
+      "protection": {
+        "cooldown": 30,
+        "duration": 8
+      },
       "critical_chance": 0.15,
       "critical_rank": 0.03,
       "critical_max": 0.5,

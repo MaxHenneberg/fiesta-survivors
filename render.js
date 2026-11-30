@@ -515,7 +515,7 @@
           if(icon)c.drawImage(icon,x-s/2,y-s/2,s,s);else {c.save();c.fillStyle='#25304a';c.strokeStyle='#e6ca84';c.lineWidth=2;c.fillRect(x-s/2,y-s/2,s,s);c.strokeRect(x-s/2,y-s/2,s,s);c.fillStyle='#fff';c.font=`bold ${Math.round(s*.7)}px sans-serif`;c.textAlign='center';c.textBaseline='middle';c.fillText('?',x,y);c.restore();}continue;}
         if(!g.material)continue;
         const [x,y]=this.screen(g.x,g.y,.32+.09*Math.sin(g.age*5)),size=Math.max(20,scale*.7),icon=this.dropIcons[g.material];
-        if(icon)c.drawImage(icon,x-size/2,y-size/2,size,size);
+        if(icon){c.drawImage(icon,x-size/2,y-size/2,size,size);c.save();c.font=`bold ${Math.max(9,Math.round(size*.35))}px sans-serif`;c.textAlign="right";c.textBaseline="bottom";c.lineWidth=3;c.strokeStyle="#111";c.fillStyle="#fff";const label=String(g.tier||1);c.strokeText(label,x+size/2,y+size/2);c.fillText(label,x+size/2,y+size/2);c.restore();}
       }
       c.save();c.globalCompositeOperation="lighter";
       for(const f of run.effects){if(f.type==="spell"||f.type==="damage")continue;const age=1-f.life/f.max;c.globalAlpha=Math.max(0,1-age);
