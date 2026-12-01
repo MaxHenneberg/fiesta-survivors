@@ -34,7 +34,7 @@
   "kingslime": {
     "name": "Schleimkönig",
     "portrait": "KingSlime",
-    "base_hp": 1240,
+    "base_hp": 1500,
     "base_dmg": 21,
     "speed": 1.8,
     "xp": 0

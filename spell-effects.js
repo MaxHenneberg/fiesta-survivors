@@ -100,7 +100,7 @@
             });
             return {t:emitter.t,blend:emitter.blend,worldSpace:emitter.worldSpace===true,buffer:renderer.buffer(array),ranges};
           });
-          this.clips[kind][stage]={count:clip.count,duration:clip.duration,layers,particles};
+          this.clips[kind][stage]={count:clip.count,duration:clip.duration,impactOffset:clip.impactOffset||0,layers,particles};
         }
       }
     }
@@ -116,7 +116,9 @@
     }
     clip(kind,stage,x,y,z,angle,age,scale=.043,trail=0,ground=false,basis=identityBasis){
       const clip=this.clips[kind]?.[stage];if(!clip)return;
-      if(age<0 || (stage!=="flight"&&age>=clip.duration))return;
+      if(age<0)return;
+      if(stage==="impact")age+=clip.impactOffset;
+      if(stage!=="flight"&&age>=clip.duration)return;
       const time=stage==="flight"?age%clip.duration:age;
       const frame=Math.min(clip.count-1,Math.round(time/clip.duration*(clip.count-1)));
       const gl=this.gl,l=this.loc,r=this.r,[sx,sy]=r.screen(x,y,z);
@@ -180,7 +182,7 @@
         }else{
           const cast=f.stage==="cast",p=cast?run.player:f;
           const scale=f.radius?f.radius/135:.043;
-          this.clip(f.kind,f.stage,p.x,p.y,cast||f.kind==="aura"||f.kind==="hunter_multi"?0:.6,cast?run.player.angle:0,age,scale);
+          this.clip(f.kind,f.stage,p.x,p.y,f.ground||f.kind==="aura"||f.kind==="hunter_multi"?.1:.6,f.angle??0,age,scale);
         }
       }
       if(ground&&run.dungeon && this.clips.fog){
@@ -215,6 +217,29 @@
         const dx=s.target.x-x,dy=s.target.y-y;
         const angle=hunter?Math.atan2(dx,-dy)-r.cam.angle:Math.atan2(-dx,dy);
         this.clip(s.kind,"flight",x,y,z,angle,age,.043,hunter?-100:100);
+      }
+      if(!ground&&run.boss?.hp>0){
+        const boss=run.boss;
+        for(const light of boss.lights||[]){
+          this.clip("bossGraveLight","flight",light.x,light.y,.53,0,run.time-light.born+.68,.039);
+        }
+        const {cast}=boss,spawn=this.clips.bossGraveSpawn?.impact;
+        if(spawn&&cast?.lightSpawns&&!cast.resolved){
+          const progress=(run.time-cast.start)/(cast.impact-cast.start);
+          for(const point of cast.lightSpawns)this.clip("bossGraveSpawn","impact",point.x,point.y,.15,0,progress*spawn.duration,.027);
+        }
+      }
+      if(!ground)for(const enemy of run.enemies){
+        if(enemy.hp<=0||enemy.maraPuzzle||!(enemy.stunnedUntil>run.time))continue;
+        const height=FiestaGame.creatures[enemy.type].size;
+        const head=height*.9+(enemy.type==="bat"?.68:0);
+        this.clip("bossHeadStun","flight",enemy.x,enemy.y,head,0,run.time-(enemy.stunnedSince??run.time),Math.max(.05,height*.03));
+      }
+      if(!ground&&run.boss?.drain){
+        const {boss,player}=run;
+        const age=run.time-(boss.drain.until-3.1),angle=Math.atan2(player.x-boss.x,boss.y-player.y);
+        this.clip("zombieDrain","flight",boss.x,boss.y,.7,angle,age,.026);
+        this.clip("zombieDrainTarget","flight",player.x,player.y,.7,angle,age,.022);
       }
       if(!ground)for(const shot of run.enemyShots||[]){
         // Native effects use the same 50-units-per-game-unit scale as terrain.

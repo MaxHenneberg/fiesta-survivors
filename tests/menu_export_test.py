@@ -18,5 +18,9 @@ assert size('button') == (160, 18)
 assert 'resmenu/game/Menu.nif' in game.sources
 assert 'resmenu/game/RevivalMenu.nif' in game.sources
 assert size('questTimer') == (202, 34)
+assert size('bossCastPanel') == (105, 19)
+assert size('bossCastFill') == (93, 7)
+assert size('bossWarning') == (1, 42)
+assert 'ressystem/Misc/CharSelectMark.nif' in game.sources
 assert 'resmenu/game/QuestTime.nif' in game.sources
 print('Native menu artwork and sources passed')

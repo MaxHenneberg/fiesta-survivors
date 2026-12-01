@@ -126,7 +126,7 @@
   "goblinking": {
     "name": "Goblinkönig",
     "portrait": "GobleKing",
-    "base_hp": 1450,
+    "base_hp": 3400,
     "base_dmg": 32,
     "speed": 1.8,
     "xp": 0

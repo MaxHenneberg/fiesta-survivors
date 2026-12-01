@@ -249,18 +249,21 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
     displayHealth($("bossProgress"), $("bossHealthText"), boss.hp, boss.maxHP);
   }
   const bossSeconds = new Intl.NumberFormat('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1,useGrouping:false});
-  function updateBossTimer(timer){
+  function updateBossTimer(timer,blocked){
     const bar=$("bossTimer");
     bar.hidden=!timer;
     if(!timer){$("bossAbilityAnnouncement").textContent="";return;}
     const {skill,phase,remaining,total}=timer;
-    const hint=phase==="next"?"Nächste Fähigkeit":skill.hint;
-    if(bar.dataset.phase!==phase||bar.dataset.ability!==skill.id){
+    const hint=phase==="next"?"Nächste Fähigkeit":phase==="prepare"?"Nimm den Grabstein als Deckung":skill.hint;
+    const situationalHint=blocked?"Gitter blockiert deine Angriffe":hint;
+    if($("bossAbilityHint").textContent!==situationalHint)$("bossAbilityHint").textContent=situationalHint;
+    if(bar.dataset.phase!==phase||bar.dataset.ability!==skill.id||bar.dataset.blocked!==String(blocked)){
       bar.dataset.phase=phase;
       bar.dataset.ability=skill.id;
       $("bossAbilityName").textContent=skill.name;
-      $("bossAbilityHint").textContent=hint;
-      if(phase==="warning")$("bossAbilityAnnouncement").textContent=skill.name+". "+skill.hint+".";
+      bar.dataset.blocked=String(blocked);
+      if(phase==="warning"||phase==="prepare")$("bossAbilityAnnouncement").textContent=skill.name+". "+situationalHint+".";
+      else if(blocked)$("bossAbilityAnnouncement").textContent=situationalHint+".";
       else $("bossAbilityAnnouncement").textContent="";
     }
     const label=phase==="impact"?"Jetzt":bossSeconds.format(Math.ceil(remaining*10)/10)+" s";
@@ -300,7 +303,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
     $("kills").textContent=run.kills;
     $("dashLabel").textContent=p.dash>0?p.dash.toFixed(1).replace(".",",")+" s":"Spurt";$("dash").disabled=p.dash>0;
     updateBossTarget(run.boss);
-    updateBossTimer(run.bossTimer());
+    updateBossTimer(run.bossTimer(),Boolean(run.boss&&run.gateBetween(p,run.boss)));
     const nativeMap=mapImages[area],size=138;
     if(nativeMap?.complete && nativeMap.naturalWidth){
       const origin=area==='bay'?{x:170,y:296}:area==='moon'?{x:147,y:144}:area==='goblin'?{x:205,y:193}:area==='scaffold'?{x:129,y:153}:{x:184,y:56};

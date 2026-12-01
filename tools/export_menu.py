@@ -4,6 +4,16 @@ import export_fiesta as game
 from export_forge import raster, png
 
 
+def boss_warning_art():
+    data = game.read(game.CLIENT / 'ressystem/Misc/CharSelectMark.nif')
+    source = next(node for node in data.blocks if isinstance(node, game.N.NiSourceTexture)
+                  and node.file_name.lower() == b'charselect2.dds')
+    ring = game.embedded_image(source)
+    # The radial cut keeps the selection ring's native magenta-to-white edge.
+    y = ring.height // 2
+    return {'bossWarning': png(ring.crop((82, y, 124, y + 1)).transpose(Image.Transpose.ROTATE_270))}
+
+
 def boss_art(sprites, base):
     target = sprites('TargetWin.nif', ['Frame', 'Panel01', 'Panel02', 'SPground',
                      'TargetMark_Boss', 'Fill_HP_01', 'Fill_HP_02', 'Fill_HP_03'])
@@ -75,6 +85,15 @@ def menu_art():
         with Image.open(path) as image:
             maps['minimap' + area] = png(image.convert('RGBA'))
     timer = sprites('QuestTime.nif', ['Panel01'])
+    cast = sprites('CastingBar.nif', ['Panel01', 'Panel02', 'Fill_HP', 'Fill_HP_Start', 'Fill_HP_End'])
+    cast_panel = Image.new('RGBA', (105, 19))
+    cast_fill = Image.new('RGBA', (93, 7))
+    for name in ('Panel01', 'Panel02'):
+        position, image = cast[name]
+        cast_panel.alpha_composite(image, position)
+    for name in ('Fill_HP', 'Fill_HP_Start', 'Fill_HP_End'):
+        (x, y), image = cast[name]
+        cast_fill.alpha_composite(image, (x - 6, y - 6))
     slots = sprites('QuickSlot.nif', ['QSlot01_1', 'QSlot01_2', 'QSlot01_3'])
     slot = Image.new('RGBA', (37, 40))
     for position, image in slots.values():
@@ -95,7 +114,8 @@ def menu_art():
     return {'damageFont': damage_font(), 'quickSlot': png(slot), 'inventory': png(icons['InventoryNor'][1]), 'quest': png(icons['QuestNor'][1]),
             'panel': png(panel), 'button': png(dialog['Btn01Nor'][1]),
             'buttonHover': png(dialog['Btn01Over'][1]),
-            'questTimer': png(timer['Panel01'][1]),
+            'questTimer': png(timer['Panel01'][1]), 'bossCastPanel': png(cast_panel), 'bossCastFill': png(cast_fill),
+            **boss_warning_art(),
             'minimapFrame': png(minimap_frame), 'minimapMarker': png(minimap['Me01'][1]), **maps,
             **boss_art(sprites, base),
             'hudPortraitFrame': png(gauge['Panel01'][1]),

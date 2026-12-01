@@ -26,7 +26,7 @@
   "zombieking": {
     "name": "Zombiekönig",
     "portrait": "Zombie",
-    "base_hp": 1150,
+    "base_hp": 2600,
     "base_dmg": 27,
     "speed": 1.95,
     "xp": 0
