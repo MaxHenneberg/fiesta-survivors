@@ -49,6 +49,45 @@
     {id:"hunter_protection",name:"Schutz der Natur",text:"Senkt vorübergehend die Bedrohung und verlangsamt die Verfolgung.",get max(){return balance().player.upgrade_max_ranks.hunter_protection},apply:s=>s.hunter_protection=1}
   ];
   const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
+  const bossSkills = {
+    kingslime: [
+      {id:"slimeLeap", name:"Königssprung", hint:"Seitlich ausweichen", wait:3, windup:1.55, shape:"line", length:8, width:1.45, leap:true, damage:1.35},
+      {id:"slimeWave", name:"Schleimwelle", hint:"Abstand nehmen", wait:2.6, windup:1.65, shape:"circle", radius:5.2, damage:1.2}
+    ],
+    mara: [
+      {id:"maraSlash", name:"Klingenfächer", hint:"Hinter Mara laufen", wait:2.7, windup:1.35, shape:"cone", radius:7, spread:1, damage:1.35},
+      {id:"maraMirror", name:"Vervielfältigung", hint:"Kopien ausweichen", wait:4.2, windup:1.35, copies:true}
+    ],
+    zombieking: [
+      {id:"zombieDrain", name:"Geistentzug", hint:"Den Zielkreis verlassen", wait:2.9, windup:1.35, shape:"circle", range:10, radius:2.6, damage:1.15, drain:.025},
+      {id:"zombieWave", name:"Dunkle Druckwelle", hint:"Aus dem Fächer laufen", wait:2.4, windup:1.55, shape:"cone", radius:9, spread:.85, damage:1.35}
+    ],
+    goblinking: [
+      {id:"goblinQuake", name:"Königsbeben", hint:"Aus dem Ring laufen", wait:2.9, windup:1.6, shape:"circle", radius:8.2, inner:2.5, damage:1.35},
+      {id:"goblinRage", name:"Königszorn", hint:"Abstand halten", wait:2.2, windup:1.2, rage:3.4}
+    ],
+    torturerking: [
+      {id:"torturerBlow", name:"Henkerschlag", hint:"Seitlich ausweichen", wait:2.5, windup:1.45, shape:"line", length:9, width:1.15, damage:1.65},
+      {id:"torturerSweep", name:"Rundumschlag", hint:"Abstand nehmen", wait:1.9, windup:1.5, shape:"circle", radius:4.9, damage:1.25}
+    ],
+    mirror: {
+      mage:[
+        {id:"fire", name:"Feuerblitz", hint:"Den Zielkreis verlassen", wait:2.2, windup:1.3, shape:"circle", range:10, radius:2.5, damage:1.15},
+        {id:"aura", name:"Magieexplosion", hint:"Abstand nehmen", wait:2.4, windup:1.35, shape:"circle", radius:5, damage:1.35}
+      ],
+      hunter:[
+        {id:"hunter_power", name:"Kraftschuss", hint:"Seitlich ausweichen", wait:2.2, windup:1.45, shape:"line", length:12, width:.9, damage:1.35},
+        {id:"hunter_multi", name:"Mehrfachschuss", hint:"Aus dem Fächer laufen", wait:2.4, windup:1.35, shape:"cone", radius:10, spread:.78, damage:1.15}
+      ]
+    }
+  };
+  function inBossShape(shape, {x,y}){
+    const dx=x-shape.x,dy=y-shape.y,range=Math.hypot(dx,dy);
+    if(shape.type==="circle")return range<=shape.radius&&range>=(shape.inner||0);
+    const along=dx*shape.dx+dy*shape.dy,across=dx*shape.dy-dy*shape.dx;
+    if(shape.type==="line")return along>=0&&along<=shape.length&&Math.abs(across)<=shape.width;
+    return range<=shape.radius&&Math.abs(Math.atan2(across,along))<=shape.spread;
+  }
   class Harbor {
     constructor(data) {
       Object.assign(this, data);
@@ -223,8 +262,114 @@
       const wave=waveAt(this.area,this.combatTime()),boss=type===mapOf(this.area).mob.spawn.boss;
       const strength=boss?1:wave.hp,damageStrength=boss?1:wave.dmg;
       const e={...nav.point(choice),type,hp:Math.round(stats.base_hp*strength),maxHP:Math.round(stats.base_hp*strength),strength:damageStrength,angle:0,hit:0,
-        seed:this.random()*10,id:++this.nextId,charge:0,chargeClock:balance().player.slime_initial_charge_delay};
+        seed:this.random()*10,id:++this.nextId};
       this.enemies.push(e);return e;
+    }
+    damagePlayer(damage){
+      const p=this.player,config=balance().player;
+      if(p.inv>0)return false;
+      if(p.hunter_dodge&&this.random()<p.hunter_dodge){p.inv=config.dodge_invulnerability;return false;}
+      p.hp=Math.max(0,p.hp-Math.max(1,Math.ceil(damage*100/(100+(p.defense||0)*config.defense_coefficient))));
+      p.inv=config.invulnerability;
+      this.events.push("hurt");
+      this.fx("ring",p.x,p.y,"#ff907e",.4,1.2);
+      if(!p.hp){this.phase="lost";this.events.push("end");}
+      return true;
+    }
+    clearDistance(from,dx,dy,length){
+      // Check even the last partial step and use the enemy's navigation radius.
+      const steps=Math.max(1,Math.ceil(length/Math.min(.3,this.nav.step/2)));
+      for(let n=1;n<=steps;n++){
+        const d=length*n/steps;
+        if(!this.nav.fits(from.x+dx*d,from.y+dy*d,.085))return length*(n-1)/steps;
+      }
+      return length;
+    }
+    startBoss(type){
+      this.boss=this.spawn(type,6,12)||this.spawn(type,0,0,[this.player.x,this.player.y]);
+      const boss=this.boss;
+      if(type==="mirror")boss.classId=this.classId;
+      boss.skills=type==="mirror"?bossSkills.mirror[this.classId]:bossSkills[type];
+      boss.skillIndex=0;
+      if(boss.skills)boss.nextCast=this.time+boss.skills[0].wait;
+      this.bossSent=true;
+      this.events.push("boss");
+    }
+    announceBossSkill(boss,skill){
+      const vx=this.player.x-boss.x,vy=this.player.y-boss.y,dist=Math.hypot(vx,vy);
+      const dx=dist?vx/dist:Math.sin(boss.angle),dy=dist?vy/dist:-Math.cos(boss.angle);
+      boss.angle=Math.atan2(dx,-dy);
+      const cast={skill,start:this.time,impact:this.time+skill.windup,end:this.time+skill.windup+.48};
+      if(skill.shape){
+        const {x,y}=boss;
+        cast.shape={type:skill.shape,x,y,dx,dy,radius:skill.radius,inner:skill.inner,spread:skill.spread,width:skill.width};
+        if(skill.range){
+          const range=this.clearDistance(boss,dx,dy,Math.min(dist,skill.range));
+          cast.shape.x+=dx*range;
+          cast.shape.y+=dy*range;
+        }
+        if(skill.length){
+          cast.shape.length=this.clearDistance(boss,dx,dy,skill.length);
+        }
+      }
+      boss.cast=cast;
+    }
+    updateBoss(boss,stats){
+      if(!boss.skills)return false;
+      const cast=boss.cast;
+      if(cast){
+        if(!cast.resolved&&this.time>=cast.impact){
+          cast.resolved=true;
+          const {skill,shape}=cast,p=this.player;
+          if(shape&&!skill.leap&&inBossShape(shape,p)){
+            const x=p.x-shape.x,y=p.y-shape.y,dist=Math.hypot(x,y);
+            const visible=!dist||this.clearDistance(shape,x/dist,y/dist,dist)>=dist;
+            if(visible&&this.damagePlayer(stats.base_dmg*skill.damage)&&skill.drain){
+              boss.hp=Math.min(boss.maxHP,boss.hp+Math.ceil(boss.maxHP*skill.drain));
+            }
+          }
+          if(skill.copies){
+            for(const sign of [-1,1]){
+              const x=boss.x+Math.cos(boss.angle)*2.1*sign,y=boss.y+Math.sin(boss.angle)*2.1*sign;
+              if(!this.nav.fits(x,y)||Math.hypot(x-p.x,y-p.y)<1.8)continue;
+              const copy=this.spawn("mara",0,0,[x,y]);
+              if(copy){copy.copyUntil=this.time+9;copy.hp=copy.maxHP=45;copy.strength=.6;}
+            }
+          }
+          if(skill.rage)boss.rageUntil=this.time+skill.rage;
+        }
+        if(cast.resolved&&cast.skill.leap){
+          const {shape,skill}=cast,t=clamp((this.time-cast.impact)/(cast.end-cast.impact),0,1);
+          const distance=shape.length*t;
+          const previous=cast.traveled||0;
+          const lane={...shape,x:shape.x+shape.dx*previous,y:shape.y+shape.dy*previous,length:distance-previous};
+          if(!cast.playerHit&&inBossShape(lane,this.player)){
+            cast.playerHit=true;
+            this.damagePlayer(stats.base_dmg*skill.damage);
+          }
+          boss.x=shape.x+shape.dx*distance;
+          boss.y=shape.y+shape.dy*distance;
+          cast.traveled=distance;
+        }
+        if(this.time<cast.end)return true;
+        boss.cast=null;
+        boss.skillIndex=(boss.skillIndex+1)%boss.skills.length;
+        boss.nextCast=cast.end+boss.skills[boss.skillIndex].wait;
+      }
+      if(this.time>=boss.nextCast){
+        this.announceBossSkill(boss,boss.skills[boss.skillIndex]);
+        return true;
+      }
+      return false;
+    }
+    bossTimer(){
+      const boss=this.boss;
+      if(!boss?.skills||boss.hp<=0||this.phase==="won"||this.phase==="lost")return null;
+      const cast=boss.cast;
+      if(cast)return {skill:cast.skill, phase:cast.resolved?"impact":"warning",
+        remaining:Math.max(0,cast.impact-this.time), total:cast.skill.windup};
+      const skill=boss.skills[boss.skillIndex];
+      return {skill,phase:"next",remaining:Math.max(0,boss.nextCast-this.time),total:skill.wait};
     }
     criticalChance(arrow=false){
       const forge=typeof module!=="undefined"?require("./forge.js"):window.FiestaForge;
@@ -253,8 +398,9 @@
       e.hp-=damage;e.hit=.14;
       if(e.hp>0)return;
       this.enemyShots=this.enemyShots.filter(shot=>shot.owner!==e);
-      this.kills++;
       this.fx("burst",e.x,e.y,creatures[e.type].color,.40,1.2);
+      if(e.copyUntil)return;
+      this.kills++;
       const loot=mapOf(this.area).loot,wave=waveAt(this.area,this.combatTime()),boss=e.type===mapOf(this.area).mob.spawn.boss;
       for(const [group,settings] of Object.entries(loot._groups||{})){
         const candidates=Object.entries(loot).filter(([id,item])=>item.group===group&&(!item.boss_only||boss)&&this.time>=(item.available_after||0)&&(!item.class||item.class===this.classId)&&this.canDropGrouped?.(id,item)!==false);
@@ -268,6 +414,7 @@
         else if(item.category==='weapon'){if(boss)this.onWeaponPickup?.(id);else this.gems.push({x:e.x+.35,y:e.y-.2,weapon:id,age:0});}
       }
       if(boss){
+        if(e.type==="mara")for(const enemy of this.enemies)if(enemy.copyUntil)enemy.hp=0;
         this.onBossReward?.(this,e);
         for(const [id,item] of Object.entries(loot))if(item.category==="material"&&!item.group&&item.boss_only&&this.time>=(item.available_after||0)&&this.random()<item.base_chance)this.collectMaterial(id,item.tier);
         this.phase="won";this.events.push("end");return;
@@ -392,9 +539,11 @@
       const spawn=mapOf(this.area).mob.spawn;
       const state=this.dungeon;
       const waveEnded=state&&state.elapsed>=mapOf(this.area).mob.wave_scaling[state.room].duration;
-      if(!waveEnded && !state?.crossing && this.spawnClock<=0 && this.enemies.length<spawn.max_enemies){
+      const bossReady=state?state.room===this.nav.rooms.length-1&&waveEnded:this.time>=mapOf(this.area).mob.wave_scaling.reduce((total,wave)=>total+wave.duration,0);
+      if(bossReady&&!this.bossSent)this.startBoss(spawn.boss);
+      if(!this.bossSent && !waveEnded && !state?.crossing && this.spawnClock<=0 && this.enemies.length<spawn.max_enemies){
         const wave=mapOf(this.area).mob.wave_scaling[waveAt(this.area,this.combatTime()).index-1];
-        this.spawnClock=Math.max(spawn.interval_min,spawn.interval_start-this.time*spawn.interval_per_second)*(this.bossSent?spawn.boss_interval_modifier:1)/((spawn.speed_multiplier??1)*(wave.spawn_speed_multiplier??1));
+        this.spawnClock=Math.max(spawn.interval_min,spawn.interval_start-this.time*spawn.interval_per_second)/((spawn.speed_multiplier??1)*(wave.spawn_speed_multiplier??1));
         const eligible=spawn.pool.filter(e=>e.after===0||this.time>e.after);
         let kind;
         if(eligible.some(e=>e.weight!==undefined)){
@@ -405,32 +554,19 @@
         }else {const roll=this.random();kind=eligible.find(e=>roll<e.below)?.mob;}
         if(kind)this.spawn(kind);
       }
-      const bossReady=state?state.room===this.nav.rooms.length-1&&waveEnded:this.time>=mapOf(this.area).mob.wave_scaling.reduce((total,wave)=>total+wave.duration,0);
-      if(bossReady&&!this.bossSent){
-        const type=spawn.boss;
-        this.boss=this.spawn(type,6,12);
-        if(!this.boss){const pos=this.nav.point(this.nav.nearest(p.x,p.y)),stats=mobOf(this.area,type);this.boss={...pos,type,hp:stats.base_hp,maxHP:stats.base_hp,strength:1,angle:0,hit:0,seed:0,id:++this.nextId,charge:0,chargeClock:balance().player.slime_initial_charge_delay};this.enemies.push(this.boss);}
-        if(this.boss.type==='mirror'){this.boss.classId=this.classId;this.boss.shotClock=balance().player.mirror_initial_attack_delay;}
-        this.bossSent=true;this.events.push("boss");
-      }
       const nearby=[];
       for(const e of this.enemies){
+        if(e.copyUntil&&this.time>=e.copyUntil)e.hp=0;
         if(e.hp<=0)continue;
         if(e.hunterDots){for(const dot of e.hunterDots){dot.left-=dt;dot.clock-=dt;while(dot.clock<=0&&dot.left>0&&e.hp>0){dot.clock+=1;this.hit(e,dot.damage,false,dot.kind);}}e.hunterDots=e.hunterDots.filter(dot=>dot.left>0);if(e.hp<=0)continue;}
         const stats=mobOf(this.area,e.type),dist=Math.hypot(e.x-p.x,e.y-p.y);
         if(dist<balance().player.enemy_detection_range)nearby.push({e,dist});
         e.hit=Math.max(0,e.hit-dt);
-        if(e.type==="kingslime"){
-          e.chargeClock-=dt;e.charge=Math.max(0,e.charge-dt);
-          if(e.chargeClock<0){e.charge=balance().player.boss_abilities.slime_charge_duration;e.chargeClock=balance().player.boss_abilities.slime_charge_interval;this.fx("ring",e.x,e.y,"#f99e65",.65,2);}
-        }
-        if(e.type==="mirror"){
-          e.shotClock-=dt;
-          if(e.shotClock<=0&&dist<balance().player.boss_abilities.mirror_range){
-            const steps=Math.max(1,Math.ceil(dist/this.nav.step));let visible=true;
-            for(let i=1;i<steps;i++){const t=i/steps;if(!this.nav.fits(e.x+(p.x-e.x)*t,e.y+(p.y-e.y)*t,.05)){visible=false;break;}}
-            if(visible){e.shotClock=balance().player.boss_abilities.mirror_attack_interval;this.fx("ring",p.x,p.y,"#c189ed",.35,1);if(p.inv<=0){p.hp=Math.max(0,p.hp-Math.max(1,Math.ceil(stats.base_dmg*(e.strength||1)*(e.type===spawn.boss?1:balance().player.enemy_damage_multiplier)*100/(100+(p.defense||0)*balance().player.defense_coefficient))));p.inv=balance().player.invulnerability;this.events.push("hurt");if(!p.hp){this.phase="lost";this.events.push("end");return;}}}
-          }
+        if(e===this.boss){
+          e.moving=false;
+          const casting=this.updateBoss(e,stats);
+          if(this.phase!=="playing")return;
+          if(casting)continue;
         }
         const rangedAttack=ranged[e.type];
         if(rangedAttack){
@@ -443,13 +579,17 @@
         }
         const target=this.nav.toward(e,p),dx=target.x-e.x,dy=target.y-e.y,dl=Math.hypot(dx,dy)||1;
         e.slow=Math.max(0,(e.slow||0)-dt);
-        const speed=stats.speed*waveAt(this.area,this.combatTime()).speed*(e.charge>0?balance().player.boss_abilities.slime_charge_speed_modifier:1)*(e.slow>0?balance().player.boss_abilities.slow_speed_modifier:1)*(p.hunter_protectionUntil>this.time?balance().player.skills.hunter.protection_speed_modifier:1);
-        if(dist>(rangedAttack?6:.33)&&(!rangedAttack||this.time-(e.attackStart??-Infinity)>=rangedAttack.cast)){this.nav.move(e,dx/dl*speed*dt,dy/dl*speed*dt,.085);e.angle=Math.atan2(dx,-dy);}
-        if(!rangedAttack&&dist<(e.type==="kingslime"?balance().player.slime_hit_radius:balance().player.enemy_hit_radius)&&p.inv<=0){
-          if(p.hunter_dodge&&this.random()<p.hunter_dodge){p.inv=balance().player.dodge_invulnerability;continue;}
-          p.hp=Math.max(0,p.hp-Math.max(1,Math.ceil(stats.base_dmg*(e.strength||1)*(e.type===spawn.boss?1:balance().player.enemy_damage_multiplier)*100/(100+(p.defense||0)*balance().player.defense_coefficient))));p.inv=balance().player.invulnerability;this.events.push("hurt");
-          this.fx("ring",p.x,p.y,"#ff907e",.4,1.2);
-          if(!p.hp){this.phase="lost";this.events.push("end");return;}
+        const speed=stats.speed*waveAt(this.area,this.combatTime()).speed*(e.rageUntil>this.time?2.45:1)*(e.slow>0?balance().player.boss_abilities.slow_speed_modifier:1)*(p.hunter_protectionUntil>this.time?balance().player.skills.hunter.protection_speed_modifier:1);
+        if(dist>(rangedAttack?6:.33)&&(!rangedAttack||this.time-(e.attackStart??-Infinity)>=rangedAttack.cast)){
+          const {x,y}=e;
+          this.nav.move(e,dx/dl*speed*dt,dy/dl*speed*dt,.085);
+          if(e===this.boss)e.moving=x!==e.x||y!==e.y;
+          e.angle=Math.atan2(dx,-dy);
+        }
+        if(!rangedAttack&&dist<(e.type==="kingslime"?balance().player.slime_hit_radius:balance().player.enemy_hit_radius)){
+          const multiplier=e.type===spawn.boss?1:balance().player.enemy_damage_multiplier;
+          this.damagePlayer(stats.base_dmg*(e.strength||1)*multiplier);
+          if(this.phase!=="playing")return;
         }
       }
       // Projectiles keep their firing direction; segment collision prevents fast shots tunnelling through the player.
@@ -463,12 +603,8 @@
           shot.x=x;shot.y=y;
           if(Math.hypot(p.x-x,p.y-y)<.45){
             shot.life=0;
-            if(p.inv<=0){
-              if(p.hunter_dodge&&this.random()<p.hunter_dodge){p.inv=balance().player.dodge_invulnerability;break;}
-              p.hp=Math.max(0,p.hp-Math.max(1,Math.ceil(shot.damage*100/(100+(p.defense||0)*balance().player.defense_coefficient))));p.inv=balance().player.invulnerability;this.events.push("hurt");
-              this.fx("ring",p.x,p.y,"#ff907e",.4,1.2);
-              if(!p.hp){this.phase="lost";this.events.push("end");return;}
-            }
+            this.damagePlayer(shot.damage);
+            if(this.phase!=="playing")return;
           }
         }
       }

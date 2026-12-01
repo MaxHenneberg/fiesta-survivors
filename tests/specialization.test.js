@@ -17,7 +17,11 @@ for(const classId of ['mage','hunter'])test(`specialization timer spawns ${class
 });
 test('mirror can defeat the player and ordinary map has slime king encounter',()=>{
   const run=dungeon();run.start();run.spawnClock=999;run.time=299.99;run.tick(.05);
-  run.player.x=run.boss.x+2;run.player.y=run.boss.y;run.player.hp=1;run.player.inv=0;run.boss.shotClock=0;run.tick(.05);assert.equal(run.phase,'lost');
+  run.player.x=run.boss.x+2;run.player.y=run.boss.y;run.player.hp=1;run.player.inv=0;
+  run.tick(run.boss.nextCast-run.time+.01);
+  assert.equal(run.phase,'playing','the mirror warns before dealing damage');
+  run.tick(run.boss.cast.impact-run.time+.01);
+  assert.equal(run.phase,'lost');
   const normal=dungeon();normal.area='roumen';normal.start();normal.time=300;normal.tick(.01);assert.equal(normal.boss?.type,'kingslime');
 });
 

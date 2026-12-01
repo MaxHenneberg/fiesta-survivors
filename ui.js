@@ -235,6 +235,26 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
     $("bossHP").style.setProperty('--hp-missing', (100 - clamp(boss.hp / boss.maxHP * 100, 0, 100)) + '%');
     displayHealth($("bossProgress"), $("bossHealthText"), boss.hp, boss.maxHP);
   }
+  const bossSeconds = new Intl.NumberFormat('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1,useGrouping:false});
+  function updateBossTimer(timer){
+    const bar=$("bossTimer");
+    bar.hidden=!timer;
+    if(!timer){$("bossAbilityAnnouncement").textContent="";return;}
+    const {skill,phase,remaining,total}=timer;
+    const hint=phase==="next"?"Nächste Fähigkeit":skill.hint;
+    if(bar.dataset.phase!==phase||bar.dataset.ability!==skill.id){
+      bar.dataset.phase=phase;
+      bar.dataset.ability=skill.id;
+      $("bossAbilityName").textContent=skill.name;
+      $("bossAbilityHint").textContent=hint;
+      if(phase==="warning")$("bossAbilityAnnouncement").textContent=skill.name+". "+skill.hint+".";
+      else $("bossAbilityAnnouncement").textContent="";
+    }
+    const label=phase==="impact"?"Jetzt":bossSeconds.format(Math.ceil(remaining*10)/10)+" s";
+    const time=$("bossAbilityTime");
+    if(time.textContent!==label)time.textContent=label;
+    bar.style.setProperty("--boss-timer-progress",clamp(remaining/total,0,1));
+  }
   const damageNames={bolt:"Magiegeschoss",hunter_arrow:"Pfeilschuss",...Object.fromEntries([...FiestaGame.upgrades,...FiestaGame.hunterUpgrades].map(skill=>[skill.id,skill.name]))};
   const damageNumber=new Intl.NumberFormat('de-DE',{maximumFractionDigits:1});
   function updateDamageMeter(){
@@ -267,6 +287,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
     $("kills").textContent=run.kills;
     $("dashLabel").textContent=p.dash>0?p.dash.toFixed(1).replace(".",",")+" s":"Spurt";$("dash").disabled=p.dash>0;
     updateBossTarget(run.boss);
+    updateBossTimer(run.bossTimer());
     const nativeMap=mapImages[area],size=138;
     if(nativeMap?.complete && nativeMap.naturalWidth){
       const origin=area==='bay'?{x:170,y:296}:area==='moon'?{x:147,y:144}:area==='goblin'?{x:205,y:193}:area==='scaffold'?{x:129,y:153}:{x:184,y:56};

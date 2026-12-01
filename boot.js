@@ -1,6 +1,6 @@
 (() => {
   "use strict";
-  const $=id=>document.getElementById(id), cacheKey="roumen-hunter-v31-native-enemy-particles";
+  const $=id=>document.getElementById(id), cacheKey="roumen-hunter-v31-native-enemy-particles-boss-animations";
   const media={forgeSlot:"ressound/Interface/SFX_SlotOne.WAV",forgesuccess:"ressound/Interface/SFX_UpGood.wav",
     forgedouble:"ressound/Interface/SFX_UpBest.wav",forgefailure:"ressound/Interface/SFX_UpWorst.wav",music:"ressound/Field_BRIGHT02.mp3",moonMusic:"ressound/PK_Horror01.mp3",goblinMusic:"ressound/Field_DARK04.mp3",start:"ressound/Interface/SFX_Click.wav",
     upgrade:"ressound/Interface/SFX_LearnSkill.wav",won:"ressound/Interface/KDSUCCESS.wav",lost:"ressound/Interface/KDFAIL.wav"};

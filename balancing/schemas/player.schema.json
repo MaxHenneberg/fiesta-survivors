@@ -37,14 +37,9 @@
     "skills": {"$ref": "#/$defs/skills"},
     "armor_defense": {"type": "object", "description": "Verteidigung nach interner Rüstungs-Item-ID. Angelegte Rüstungsteile werden addiert.", "patternProperties": {"^[0-9]+$": {"type": "number", "minimum": 0, "description": "Verteidigungswert dieses Rüstungsteils."}}, "additionalProperties": false},
     "legacy_armor_defense_per_level": {"type": "number", "minimum": 0, "description": "Verteidigung je Stufe bei alten Profilen, die statt einzelner Slots eine globale Rüstungsstufe speichern."},
-    "boss_abilities": {"type": "object", "description": "Angriffs- und Bewegungswerte der Bosse.", "properties": {
-      "slime_charge_duration": {"type": "number", "description": "Dauer des Schleimkönig-Ansturms."},
-      "slime_charge_interval": {"type": "number", "description": "Wartezeit zwischen Schleimkönig-Anstürmen."},
-      "slime_charge_speed_modifier": {"type": "number", "description": "Geschwindigkeitsmultiplikator beim Schleimkönig-Ansturm."},
-      "mirror_range": {"type": "number", "description": "Angriffsreichweite des Spiegelbilds."},
-      "mirror_attack_interval": {"type": "number", "description": "Zeit zwischen Angriffen des Spiegelbilds."},
+    "boss_abilities": {"type": "object", "description": "Flugtempo der Spielergeschosse und Bewegung verlangsamter Gegner.", "properties": {
       "slow_speed_modifier": {"type": "number", "description": "Geschwindigkeitsmultiplikator für verlangsamte Gegner."},
-      "projectile_speed": {"type": "number", "description": "Fluggeschwindigkeit gegnerischer Projektile."}
+      "projectile_speed": {"type": "number", "description": "Fluggeschwindigkeit der automatischen Spielergeschosse."}
     }, "additionalProperties": {"type": "number", "description": "Numerischer Tuningwert einer Bossaktion."}},
     "upgrade_max_ranks": {"type": "object", "description": "Maximalrang pro Upgrade-ID; am Maximalrang wird das Upgrade nicht mehr angeboten.", "patternProperties": {"^[a-z][a-z0-9_]*$": {"type": "integer", "minimum": 1, "description": "Maximal erreichbarer Rang dieses Upgrades."}}, "additionalProperties": false},
     "upgrade_invulnerability": {"type": "number", "minimum": 0, "description": "Unverwundbarkeitsdauer nach einer Level-up-Auswahl."},
@@ -57,11 +52,9 @@
     "projectile_collision_radius": {"type": "number", "minimum": 0, "description": "Trefferradius von Spieler-Projektilen bei Gegnerkollisionen."},
     "enemy_hit_radius": {"type": "number", "minimum": 0, "description": "Kontakt-Schadensradius gewöhnlicher Gegner."},
     "slime_hit_radius": {"type": "number", "minimum": 0, "description": "Kontakt-Schadensradius von Schleimgegnern."},
-    "dodge_invulnerability": {"type": "number", "minimum": 0, "description": "Unverwundbarkeitsdauer, wenn der Jäger einem Treffer ausweicht."},
-    "slime_initial_charge_delay": {"type": "number", "minimum": 0, "description": "Verzögerung bis zum ersten Schleimkönig-Ansturm nach dessen Erscheinen."},
-    "mirror_initial_attack_delay": {"type": "number", "minimum": 0, "description": "Verzögerung bis zum ersten Angriff des Spiegelbilds."}
+    "dodge_invulnerability": {"type": "number", "minimum": 0, "description": "Unverwundbarkeitsdauer, wenn der Jäger einem Treffer ausweicht."}
   },
-  "required": ["classes", "movement", "critical", "attack_interval", "magnet_radius", "enemy_damage_multiplier", "defense_coefficient", "invulnerability", "weapon_power", "enhancement", "skills", "armor_defense", "legacy_armor_defense_per_level", "boss_abilities", "upgrade_max_ranks", "upgrade_invulnerability", "enemy_detection_range", "initial_attack_delay", "initial_aura_delay", "pickup_radius", "pickup_speed_base", "pickup_speed_gain", "projectile_collision_radius", "enemy_hit_radius", "slime_hit_radius", "dodge_invulnerability", "slime_initial_charge_delay", "mirror_initial_attack_delay"],
+  "required": ["classes", "movement", "critical", "attack_interval", "magnet_radius", "enemy_damage_multiplier", "defense_coefficient", "invulnerability", "weapon_power", "enhancement", "skills", "armor_defense", "legacy_armor_defense_per_level", "boss_abilities", "upgrade_max_ranks", "upgrade_invulnerability", "enemy_detection_range", "initial_attack_delay", "initial_aura_delay", "pickup_radius", "pickup_speed_base", "pickup_speed_gain", "projectile_collision_radius", "enemy_hit_radius", "slime_hit_radius", "dodge_invulnerability"],
   "additionalProperties": false,
   "$defs": {
     "classStats": {"type": "object", "description": "Grundwerte einer Klasse.", "properties": {"hp_modifier": {"type": "number", "exclusiveMinimum": 0, "description": "Multiplikator auf character.json/hp."}, "power": {"type": "number", "description": "Grundangriffsschaden vor Waffenbonus."}}, "required": ["hp_modifier", "power"], "additionalProperties": false},

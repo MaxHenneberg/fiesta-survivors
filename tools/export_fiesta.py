@@ -34,21 +34,28 @@ ACTORS = {
     "skelwarrior": ("SkelWarrior", "SkelWarrior_Bip01_Run.kf", None),
     "skelarcher": ("SkelArcher", "SkelArcher_Bip01_Run.kf", None),
     "skelknight": ("SkelKnight", "SkelKnight_Bip01_Run.kf", None),
-    "kingslime": ("KingSlime", "KingSlime_Base_Run.kf", None),
+    "kingslime": ("KingSlime", "KingSlime_Base_Run.kf", "KingSlime_Base_Stand.kf"),
     "goblin": ("Goblin", "Goblin_run_Bip01_Run.kf", None),
     "goblinmage": ("GoblinMage", "GoblinMage_Bip01_Run.kf", None),
     "werebear": ("WereBear", "WereBear_Bip01_Run.kf", None),
-    "goblinking": ("GobleKing", "GobleKing_Bip01_Run.kf", None),
+    "goblinking": ("GobleKing", "GobleKing_Bip01_Run.kf", "GobleKing_Bip01_Stand.kf"),
     "prisoner": ("Prisoner", "Prisoner_Bip01_Run.kf", None),
     "karatempler": ("KaraTempler", "KaraTempler_Bip01_Run.kf", None),
-    "torturer": ("Torturer", "Torturer_Bip01_Run.kf", None),
-    "zombie": ("Zombie", "Zombie_Run_Bip01_Run.kf", None),
+    "torturer": ("Torturer", "Torturer_Bip01_Run.kf", "Torturer_Bip01_Stand.kf"),
+    "zombie": ("Zombie", "Zombie_Run_Bip01_Run.kf", "Zombie_STAND_Bip01_Stand.kf"),
     "flyingstaff": ("FlyingStaff", "FlyingStaff_default_Run.kf", None),
     "ghost": ("Ghost", "Ghost_Run_Bip01_Run.kf", None),
     "maracrew": ("MaraCrew", "MaraCrew_run_Bip01_Run.kf", None),
     "maraelite": ("MaraElite", "MaraElite_Bip01_Run.kf", None),
     "marasailor": ("MaraSailor", "MaraSailor_run_Bip01_Run.kf", None),
-    "mara": ("Mara", "Mara_run_Bip01_Run.kf", None),
+    "mara": ("Mara", "Mara_run_Bip01_Run.kf", "Mara_idle_Bip01_Stand.kf"),
+}
+BOSS_ATTACKS = {
+    "kingslime": {"slimeLeap": "KingSlime_Base_AttackSkill1.kf", "slimeWave": "KingSlime_Base_SD_KingSlimeSkill03_W.kf"},
+    "mara": {"maraSlash": "Mara_Bip01_AttackSkill1.kf", "maraMirror": "Mara_Bip01_Attack2.kf"},
+    "zombie": {"zombieDrain": "Zombie_Attack_Bip01_AttackSkill.kf", "zombieWave": "Zombie_Bip01_A_skill01_wide.kf"},
+    "goblinking": {"goblinQuake": "GobleKing_Bip01_AttackSkill1.kf", "goblinRage": "GobleKing_Bip01_BuffSkill1.kf"},
+    "torturer": {"torturerBlow": "Torturer_Bip01_AttackSkill.kf", "torturerSweep": "Torturer_Bip01_Attack.kf"},
 }
 textures, sources, selection_animations = {}, set(), {}
 SPELLS = {"bolt":"MagicMissile", "fire":"FireBolt", "ice":"IceBolt",
@@ -305,6 +312,7 @@ def armor_geometry(data, clips, folder, expected):
 def actors():
     result = {}
     spells = {}
+    boss_attacks = {}
     for key, (folder, run, idle) in ACTORS.items():
         path = CLIENT / "reschar" / folder
         d = read(path / (folder+".nif"))
@@ -319,6 +327,14 @@ def actors():
             seq = read(path / (folder + "_Bip01_Attack.kf")).roots[0]
             spells["enemy_" + key] = dict(start=len(clips), count=12, duration=seq.stop_time-seq.start_time)
             clips.extend(poses(d, seq, 12, loop=False))
+        for skill, fname in BOSS_ATTACKS.get(key, {}).items():
+            seq = read(path / fname).roots[0]
+            duration = seq.stop_time - seq.start_time
+            count = max(3, round(duration * 12) + 1)
+            impact = next((k.time for k in seq.text_keys.text_keys if k.value.lower() == b"hit"), None) if seq.text_keys else None
+            boss_attacks[skill] = dict(start=len(clips), count=count, duration=duration,
+                                       impact=(impact - seq.start_time) / duration if impact is not None else .75)
+            clips.extend(poses(d, seq, count, loop=False))
         if key=="mage":
             seq=read(CLIENT/"resmenu/charselect/CharSelectAni/Mag-m_Bip01_Avatar_0_Pose.kf").roots[0]
             clips.extend(poses(d,seq,6))
@@ -400,7 +416,7 @@ def actors():
             parts.append(part)
         result[key] = parts
         print(key, sum(len(c[3]) for c in chunks), "triangles", len(clips), "poses", flush=True)
-    return result, spells
+    return result, spells, boss_attacks
 
 
 def arena():
@@ -598,7 +614,7 @@ def game_art():
     from export_spells import native_effect
     from export_forge import forge_art
     from export_spells import spell_effects
-    characters, spells = actors()
+    characters, spells, bossAttacks = actors()
     enemyAttacks = {key[6:]: spells.pop(key) for key in list(spells) if key.startswith("enemy_")}
     characters['hunter'],hunterAttack=hunter()
     print("Charakterauswahl",flush=True)
@@ -626,7 +642,7 @@ def game_art():
     dropEffect=native_effect('GrdItemEffect_Loop01','resitem/GroundItem')
     worldmap=worldmap_art()
     menu=menu_art()
-    return dict(actors=characters, spells=spells,enemyAttacks=enemyAttacks,hunterAttack=hunterAttack, selectionClips=dict(selection_animations), selectionSlots=selectionSlots, spellEffects=effects, weaponEffects=weaponEffects,hunterWeaponEffects=hunterWeaponEffects,weaponTextures=weaponTextures,hunterWeaponTextures=hunterWeaponTextures, forge=forge, character=character, worldmap=worldmap, menu=menu,room=room,backdrop=backdrop,drops=drops,pets=pets,armorTextures=armorTextures,hunterArmorTextures=hunterArmorTextures,armorIcons=armorIcons,dropIcons=dropIcons,skillIcons=skillIcons,dropEffect=dropEffect)
+    return dict(actors=characters, spells=spells,bossAttacks=bossAttacks,enemyAttacks=enemyAttacks,hunterAttack=hunterAttack, selectionClips=dict(selection_animations), selectionSlots=selectionSlots, spellEffects=effects, weaponEffects=weaponEffects,hunterWeaponEffects=hunterWeaponEffects,weaponTextures=weaponTextures,hunterWeaponTextures=hunterWeaponTextures, forge=forge, character=character, worldmap=worldmap, menu=menu,room=room,backdrop=backdrop,drops=drops,pets=pets,armorTextures=armorTextures,hunterArmorTextures=hunterArmorTextures,armorIcons=armorIcons,dropIcons=dropIcons,skillIcons=skillIcons,dropEffect=dropEffect)
 
 
 def convert(manifest=None):

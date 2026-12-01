@@ -33,7 +33,7 @@ Der direkte Fertigkeitsschaden berechnet sich aus dem waffenunabhängigen Fertig
 
 ### Monster-Spawns
 
-In jeder Gebietsdatei steuert `spawn.speed_multiplier` die Spawngeschwindigkeit: `1` erhält das bisherige Intervall, `2` halbiert es und `0.5` verdoppelt es. `interval_start`, `interval_per_second` und `interval_min` bestimmen weiterhin den zeitlichen Verlauf; `boss_interval_modifier` und `max_enemies` gelten ebenfalls. Startgegner, Boss und feste Raumwachen sind davon unabhängig.
+In jeder Gebietsdatei steuert `spawn.speed_multiplier` die Spawngeschwindigkeit: `1` erhält das bisherige Intervall, `2` halbiert es und `0.5` verdoppelt es. `interval_start`, `interval_per_second` und `interval_min` bestimmen weiterhin den zeitlichen Verlauf. `max_enemies` begrenzt die gleichzeitigen regulären Gegner. Ab dem Bossauftritt endet der reguläre Spawn. Startgegner, Boss und feste Raumwachen sind davon unabhängig.
 
 `spawn.pool` enthält pro Monster `mob`, `after` (Freischaltung nach Run-Sekunden) und `weight` (relatives Gewicht). Beispiel: Gewichte 1 und 3 ergeben bei zwei freigeschalteten Monstern 25 % und 75 %. Gewicht 0 deaktiviert den Eintrag; sind alle freigeschalteten Gewichte 0, erscheint bis zur nächsten Freischaltung kein reguläres Monster. Die Gewichte werden nach jeder Freischaltung neu auf die verfügbaren Monster normiert. Die bisherigen Werte entsprechen der früheren Verteilung nach Freischaltung aller Monster; davor ändern sich die relativen Anteile.
 
