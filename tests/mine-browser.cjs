@@ -39,6 +39,7 @@ module.exports=async function verifyMine(page,dir){
       &&["life_ring","power_ring","life_amulet"].every(id=>assets.dropIcons[id]?.startsWith("data:image/"))
       &&window.__testAudio.some(a=>a.src===window.__testMedia.mineMusic)
       &&Boolean(window.__testMedia.mineDoor)
+      &&assets.actors.minetornado?.some(model=>new Set(model.frames).size>=5)
       &&["iceMeteor","stormCast"].every(id=>assets.spellEffects[id]?.impact)
       &&["iceTail","iceMeteor","stormTail","stormCast"].every(id=>assets.bossAttacks[id]?.count>0);
   }));
