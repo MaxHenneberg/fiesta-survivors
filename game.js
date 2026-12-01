@@ -46,7 +46,7 @@
     {id:"hunter_bone",name:"Knochenschuss",text:"Ein Pfeil verursacht Blutungsschaden über Zeit.",get max(){return balance().player.upgrade_max_ranks.hunter_bone},apply:s=>s.hunter_bone++},
     {id:"hunter_multi",name:"Mehrfachschuss",text:"Ein Pfeilhagel trifft mehrere Gegner im Zielgebiet.",get max(){return balance().player.upgrade_max_ranks.hunter_multi},apply:s=>s.hunter_multi++},
     {id:"hunter_aim",name:"Ziel der Natur",text:"Ruft die Macht der Natur und erhöht vorübergehend die Chance auf kritische Treffer.",get max(){return balance().player.upgrade_max_ranks.hunter_aim},apply:s=>s.hunter_aim++},
-    {id:"hunter_protection",name:"Schutz der Natur",text:"Senkt vorübergehend die Bedrohung und verlangsamt die Verfolgung.",get max(){return balance().player.upgrade_max_ranks.hunter_protection},apply:s=>s.hunter_protection=1}
+    {id:"hunter_protection",name:"Schutz der Natur",text:"Senkt vorübergehend die Bedrohung und verlangsamt die Verfolgung.",get max(){return balance().player.upgrade_max_ranks.hunter_protection},apply:s=>s.hunter_protection++}
   ];
   const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
   const bossSkills = {
@@ -109,7 +109,7 @@
     wall(i){return i<0||i>=this.size||((this.blocked[i>>3]>>(i&7))&1)!==0;}
     cell(x,y){const c=Math.floor((x-this.x)/this.step),r=Math.floor((y-this.y)/this.step);return c<0||c>=this.w||r<0||r>=this.h?-1:r*this.w+c;}
     point(i){return {x:this.x+(i%this.w+.5)*this.step,y:this.y+(Math.floor(i/this.w)+.5)*this.step};}
-    nearest(x,y){let best=0,min=Infinity;for(const i of this.walkable){const p=this.point(i),d=(x-p.x)**2+(y-p.y)**2;if(d<min){min=d;best=i;}}return best;}
+    nearest(x,y,cells=this.walkable){let best=0,min=Infinity;for(const i of cells){const p=this.point(i),d=(x-p.x)**2+(y-p.y)**2;if(d<min){min=d;best=i;}}return best;}
     insideRoom(room,p){
       const [left,bottom,right,top]=room.bounds;
       return p.x>=left&&p.x<=right&&p.y>=bottom&&p.y<=top;
@@ -170,7 +170,7 @@
         player:{...point,angle:0,move:false,hp:balance().character[1].hp,maxHP:balance().character[1].hp,power:balance().player.classes.mage.power,interval:balance().player.attack_interval,bolts:1,fire:0,ice:0,lightning:0,
           aura:0,magnet:balance().player.magnet_radius,speed:balance().player.movement.speed,inv:0,dash:0,dashMax:balance().player.movement.dash_cooldown,dashTime:0,dx:0,dy:-1},
         enemies:[],shots:[],enemyShots:[],gems:[],materials:{Elrue:0,Lix:0,Xir:0,Karis:0},effects:[],events:[],ranks:{},choices:[],nextId:0,
-        damageMeter:{startedAt:0,totals:{}},spawnClock:0,hunterCastUntil:0,attackClock:balance().player.initial_attack_delay,pulseClock:balance().player.initial_aura_delay,spellClocks:{fire:0,ice:0,lightning:0},bossRewards:[],bossSent:false,boss:null,routeClock:0});
+        damageMeter:{startedAt:0,totals:{}},spawnClock:0,hunterCastUntil:0,attackClock:balance().player.initial_attack_delay,pulseClock:balance().player.initial_aura_delay,spellClocks:{fire:0,ice:0,lightning:0},bossRewards:[],bossOnly:false,bossSent:false,boss:null,routeClock:0});
       this.dungeon=null;
       if(this.area==='specialization'&&this.nav.rooms){
         this.dungeon={room:0,elapsed:0,cleared:[],crossing:false,darkness:0,poisonDamage:0};
@@ -178,7 +178,51 @@
       }
       this.nav.route(this.nav.origin);
     }
-    start(weaponBonus=0,weaponLevel=0,defense=0,classId="mage",weaponType="bow"){this.reset();this.classId=classId==="hunter"?"hunter":"mage";this.weaponId=this.classId==="hunter"?"shortbow":"shortstaff";this.weaponType=weaponType;this.weaponLevel=weaponLevel;this.weaponBonus=weaponBonus;this.player.defense=Math.max(0,defense);this.player.power+=weaponBonus;if(this.classId==="hunter")Object.assign(this.player,{hp:balance().character[1].hp*balance().player.classes.hunter.hp_modifier,maxHP:balance().character[1].hp*balance().player.classes.hunter.hp_modifier,power:this.player.power+balance().player.classes.hunter.power-balance().player.classes.mage.power,hunter_aimed:0,hunter_power:0,hunter_bow:0,hunter_crossbow:0,hunter_dodge:0,hunter_poison:0,hunter_bone:0,hunter_multi:0,hunter_aim:0,hunter_protection:0});if(this.classId==="mage")this.ranks.power=1;this.phase="playing";if(mapOf(this.area).mob.spawn.initial_count)for(let n=0;n<mapOf(this.area).mob.spawn.initial_count;n++)this.spawn(mapOf(this.area).mob.spawn.initial_type||(this.area==='bay'?'maracrew':'slime'),5+n,10+n);}
+    start(weaponBonus=0,weaponLevel=0,defense=0,classId="mage",weaponType="bow",{bossOnly=false}={}){
+      this.reset();
+      this.classId=classId==="hunter"?"hunter":"mage";
+      this.weaponId=this.classId==="hunter"?"shortbow":"shortstaff";
+      this.weaponType=weaponType;this.weaponLevel=weaponLevel;this.weaponBonus=weaponBonus;
+      this.bossOnly=bossOnly;this.player.defense=Math.max(0,defense);this.player.power+=weaponBonus;
+      if(this.classId==="hunter"){
+        const {mage,hunter}=balance().player.classes;
+        this.player.hp=this.player.maxHP=this.player.maxHP*hunter.hp_modifier;
+        this.player.power+=hunter.power-mage.power;
+        Object.assign(this.player,{hunter_aimed:0,hunter_power:0,hunter_bow:0,hunter_crossbow:0,hunter_dodge:0,
+          hunter_poison:0,hunter_bone:0,hunter_multi:0,hunter_aim:0,hunter_protection:0});
+      }else this.ranks.power=1;
+      this.phase="playing";
+      const mob=mapOf(this.area).mob,spawn=mob.spawn;
+      if(bossOnly){
+        this.prepareBossOnly(mob);
+        return;
+      }
+      for(let n=0;n<spawn.initial_count;n++)this.spawn(spawn.initial_type||(this.area==='bay'?'maracrew':'slime'),5+n,10+n);
+    }
+    prepareBossOnly(mob){
+      this.level=20;
+      const stats=balance().character[this.level];
+      this.need=stats.xp_needed;
+      this.player.hp=this.player.maxHP=stats.hp*balance().player.classes[this.classId].hp_modifier;
+      const abilities=this.classId==="hunter"?hunterUpgrades:upgrades;
+      for(const ability of abilities){
+        for(let rank=this.ranks[ability.id]||0;rank<5;rank++)ability.apply(this.player);
+        this.ranks[ability.id]=5;
+      }
+      const waves=mob.wave_scaling;
+      this.wave=waves.length;
+      if(this.dungeon){
+        const nav=this.nav,roomIndex=nav.rooms.length-1;
+        const [left,bottom,right,top]=nav.rooms[roomIndex].bounds;
+        const center=nav.nearest((left+right)/2,(bottom+top)/2,nav.roomCells[roomIndex]);
+        this.dungeon.room=roomIndex;
+        this.dungeon.elapsed=waves[roomIndex].duration;
+        nav.setDoors(roomIndex);
+        Object.assign(this.player,nav.point(center));
+        nav.route(center);
+      }
+      this.startBoss(mob.spawn.boss);
+    }
     updateDungeon(dt){
       const state=this.dungeon,nav=this.nav,rooms=nav.rooms,p=this.player;
       const room=rooms[state.room],waves=mapOf(this.area).mob.wave_scaling;
@@ -217,8 +261,9 @@
       return Math.min(x-left,right-x,y-bottom,top-y)-depth;
     }
     combatTime(){
-      if(!this.dungeon)return this.time;
+      if(!this.dungeon&&!this.bossOnly)return this.time;
       const waves=mapOf(this.area).mob.wave_scaling;
+      if(!this.dungeon)return waves.reduce((time,wave)=>time+wave.duration,0)+this.time;
       return waves.slice(0,this.dungeon.room).reduce((t,w)=>t+w.duration,0)+this.dungeon.elapsed;
     }
     waveProgress(){
@@ -401,7 +446,15 @@
       this.fx("burst",e.x,e.y,creatures[e.type].color,.40,1.2);
       if(e.copyUntil)return;
       this.kills++;
-      const loot=mapOf(this.area).loot,wave=waveAt(this.area,this.combatTime()),boss=e.type===mapOf(this.area).mob.spawn.boss;
+      const boss=e.type===mapOf(this.area).mob.spawn.boss;
+      if(!this.bossOnly)this.dropLoot(e,boss);
+      if(boss){
+        if(e.type==="mara")for(const enemy of this.enemies)if(enemy.copyUntil)enemy.hp=0;
+        this.phase="won";this.events.push("end");
+      }
+    }
+    dropLoot(e,boss){
+      const loot=mapOf(this.area).loot,wave=waveAt(this.area,this.combatTime());
       for(const [group,settings] of Object.entries(loot._groups||{})){
         const candidates=Object.entries(loot).filter(([id,item])=>item.group===group&&(!item.boss_only||boss)&&this.time>=(item.available_after||0)&&(!item.class||item.class===this.classId)&&this.canDropGrouped?.(id,item)!==false);
         const total=candidates.reduce((sum,[,item])=>sum+(item.base_chance??1),0);
@@ -414,10 +467,9 @@
         else if(item.category==='weapon'){if(boss)this.onWeaponPickup?.(id);else this.gems.push({x:e.x+.35,y:e.y-.2,weapon:id,age:0});}
       }
       if(boss){
-        if(e.type==="mara")for(const enemy of this.enemies)if(enemy.copyUntil)enemy.hp=0;
         this.onBossReward?.(this,e);
         for(const [id,item] of Object.entries(loot))if(item.category==="material"&&!item.group&&item.boss_only&&this.time>=(item.available_after||0)&&this.random()<item.base_chance)this.collectMaterial(id,item.tier);
-        this.phase="won";this.events.push("end");return;
+        return;
       }
       const experience=mapOf(this.area).loot.experience;
       if(experience&&!experience.boss_only&&(experience.base_chance>=1||this.random()<experience.base_chance*waveAt(this.area,this.combatTime()).loot))this.gems.push({x:e.x,y:e.y,value:Math.ceil(mobOf(this.area,e.type).xp*mapOf(this.area).mob.xp_multiplier),age:0});
