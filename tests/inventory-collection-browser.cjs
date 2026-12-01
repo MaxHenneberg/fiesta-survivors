@@ -91,9 +91,22 @@ const {character,armorIcons,dropIcons}=window.FIESTA_ASSETS;
         assert(await button(inv,name).evaluate(el=>el===document.activeElement));
         assert.equal(await button(inv,name).getAttribute("aria-pressed"),"true");
       }
+      for(const [name,slot] of [["Ring des Lebens","7"],["Ring der Kraft","9"],["Amulett des Lebens","1"]]){
+        const position=await button(equipped,"Angelegt: "+name).evaluate(el=>[parseFloat(el.style.left),parseFloat(el.style.top)]);
+        const [x,y]=character.equipmentSlots[slot];
+        assert(Math.abs(position[0]-x/340*100)<.001&&Math.abs(position[1]-y/704*100)<.001,
+          "equipped jewelry sits inside its native equipment slot");
+      }
+      await page.mouse.move(5,5);
+      await page.screenshot({path:path.join(screens,'inventory-jewelry-equipped-'+viewport.width+'.png')});
       assert.equal(await page.evaluate(()=>FiestaForge.jewelryStats(profile,"mage").mageCooldown),.8);
       assert.equal(await page.evaluate(()=>FiestaForge.materialBag(profile,2).Elrue),96);
       assert.equal(await page.evaluate(()=>FiestaForge.materialBag(profile,1).Elrue),99);
+      await page.evaluate(()=>{FiestaForge.materialBag(profile,2).Elrue=0;});
+      await button(inv,"Ring des Lebens").click();
+      assert(await variants.getByRole("button",{name:/^Verbessern/}).isDisabled());
+      assert(await button(variants,"Ablegen").evaluate(el=>el===document.activeElement));
+      await page.keyboard.press("Escape");
       await button(inv,'Zepter der Macht des Zombiekönigs').click();
       assert.equal(await page.evaluate(()=>profile.staff),'powerwand');
       await first.click();await button(inv,'Kurzstab').click();

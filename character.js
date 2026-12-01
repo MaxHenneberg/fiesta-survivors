@@ -32,7 +32,7 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
   }
   const legacyLines=n=>[[`Alte Rüstung · Stufe ${n}`,"tip-name"],["Vorherige Spielversion"],[`Verteidigung: ${FiestaForge.defense(n)}`],["Klicken zum Anlegen oder Ablegen"]];
   const petLines=id=>[[names[id],"tip-name"],["Begleiter"],["Bringt Beute zum Charakter"],["Klicken zum Anlegen oder Ablegen"]];
-  const jewelrySlots={ring1:[18,215,328],ring2:[26,115,328],amulet:[16,165,102]};
+  const jewelrySlots={ring1:[7,128,237],ring2:[9,202,237],amulet:[1,128,163]};
   function jewelryLines(id,classId){
     const forge=FiestaForge, definition=forge.jewelryItems()[id], rank=profile.jewelryUpgrades[id]||0;
     const value=forge.jewelryValue(profile,id);
