@@ -553,7 +553,12 @@ async function verifyBossOnly(page,dir){
       await page.locator('#gearVariantOptions').getByRole('button',{name:variant,exact:true}).click();
       assert(await page.locator('#characterEquipment').getByRole('button',{name:'Angelegt: '+variant}).isVisible());
       await page.getByRole('button',{name:'Tier 2 Gear'}).click();
-      assert.equal(await page.locator('#characterInventory button').count(),cls==='Mage'?18:0);
+      assert.equal(await page.locator('#characterInventory button').count(),cls==='Mage'?21:3);
+      const jewelry=page.locator('#characterInventory [data-jewelry]');
+      assert.deepEqual(await jewelry.evaluateAll(items=>items.map(item=>item.dataset.jewelry)),
+        ['life_ring','power_ring','life_amulet']);
+      assert.deepEqual(await jewelry.evaluateAll(items=>items.map(item=>item.getAttribute('aria-disabled'))),
+        [null,null,null]);
       if(cls==='Mage'){
         await page.locator('#characterInventory').getByRole('button',{name:'Reizender Stab',exact:true}).click();
         assert(await page.locator('#characterEquipment').getByRole('button',{name:'Reizender Stab +0'}).isVisible());
