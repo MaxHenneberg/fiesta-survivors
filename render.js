@@ -27,7 +27,7 @@
   const fragment = `
     precision highp float;
     uniform sampler2D uTex,uTown,uShip,uWater,uFoliage,uWeaponTex;
-    uniform float uWeaponGlow,uDungeon,uMirror,uDarkness;
+    uniform float uWeaponGlow,uDungeon,uMirror,uDarkness,uMineCut;
     uniform vec3 uEchoTint;
     uniform vec4 uFogRoom[3],uThreshold[6];
     uniform vec3 uFogDepth;
@@ -104,6 +104,7 @@
         vec3 c=mix(vec3(.105,.32,.37),vec3(.18,.49,.52),.5+.5*sin(p.x*.19+p.y*.1));
         gl_FragColor=vec4(c+thin+glint*vec3(.22,.22,.16),1.);return;
       }
+      if(uMineCut>0. && vWorld.z>uMineCut)discard;
       vec4 tex=texture2D(uTex,vUV);
       if(tex.a<.36)discard;
       if(uSurface.w>.5 && vWorld.z>uPlayer.z+.45 && length((gl_FragCoord.xy-uViewport*.5)/min(uViewport.x,uViewport.y))<.11
@@ -157,7 +158,7 @@
       gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
       gl.useProgram(program);
       this.locations={};
-      for(const n of ["uObject","uCamera","uView","uAnim","uTex","uTown","uShip","uWater","uFoliage","uWeaponTex","uWeaponGlow","uWaterFrame","uDungeon","uDarkness","uFogRoom[0]","uThreshold[0]","uFogDepth","uMirror","uEchoTint","uSurface","uPlayer","uViewport"])
+      for(const n of ["uObject","uCamera","uView","uAnim","uTex","uTown","uShip","uWater","uFoliage","uWeaponTex","uWeaponGlow","uWaterFrame","uDungeon","uDarkness","uMineCut","uFogRoom[0]","uThreshold[0]","uFogDepth","uMirror","uEchoTint","uSurface","uPlayer","uViewport"])
         this.locations[n]=gl.getUniformLocation(program,n);
       for(const n of ["aPos","aNext","aNormal","aUV"]){this.locations[n]=gl.getAttribLocation(program,n);gl.enableVertexAttribArray(this.locations[n]);}
       this.locations.aOpacity=gl.getAttribLocation(program,"aOpacity");
@@ -209,6 +210,7 @@
       this.spellEffects=new FiestaSpellEffects(this,{...assets.spellEffects,...fogClip,...weaponClips,...(assets.dropEffect?{drop:{flight:assets.dropEffect}}:{})},binary);
       this.scene=assets.scene.map(m=>this.mesh(m));
       this.scenes={roumen:this.scene,...Object.fromEntries(Object.entries(assets.maps||{}).map(([id,map])=>[id,map.scene.map(m=>this.mesh(m))]))};
+      this.mineDoors=(assets.maps?.mine?.doors||[]).map(model=>model.map(mesh=>this.mesh(mesh)));
       this.terrains={};
       for(const [id,map] of Object.entries(assets.maps||{})){
         const terrain=map.nav.terrain;
@@ -353,7 +355,9 @@
       const gl=this.gl,l=this.locations,p=run.player,c=this.cam;
       this.activeTerrain=title?null:this.terrains[run.area];
       this.drawOnTerrain=false;
-      const dungeon=!title&&run.area==='specialization';gl.clearColor(dungeon?.025:.14,dungeon?.02:.37,dungeon?.055:.40,1);gl.uniform1f(l.uDungeon,dungeon?1:0);gl.uniform1f(l.uMirror,0);
+      const dungeon=!title&&run.area==='specialization', mine=!title&&run.area==='mine';
+      if(mine)gl.clearColor(.027,.036,.055,1);
+      else gl.clearColor(dungeon?.025:.14,dungeon?.02:.37,dungeon?.055:.40,1);gl.uniform1f(l.uDungeon,dungeon?1:0);gl.uniform1f(l.uMirror,0);
       const state=dungeon&&run.dungeon;
       gl.uniform1f(l.uDarkness,state?.darkness||0);
       if(state){
@@ -370,7 +374,9 @@
         c.x=-3.2;c.y=portrait?-.4:-2.5;
         c.z=portrait?1.2:2.4;
       }else{
-        const smoothing=this.forceCamera?1:1-Math.exp(-dt*10);
+        const mineTransition=mine&&this.mineRoom!==run.dungeon?.room;
+        const smoothing=this.forceCamera||mineTransition?1:1-Math.exp(-dt*10);
+        this.mineRoom=mine?run.dungeon?.room:null;
         c.x+=(p.x-c.x)*smoothing;c.y+=(p.y-c.y)*smoothing;c.z=1+this.groundHeight(c.x,c.y);c.angle=0;
       }
       this.forceCamera=title;
@@ -411,7 +417,10 @@
         this.ctx.clearRect(0,0,this.w,this.h);
         return;
       }
-      if(!dungeon&&!['moon','goblin','scaffold'].includes(run.area))this.drawMesh(this.water,0,0,-8.0,1,0,1);
+      if(!dungeon&&!['moon','goblin','scaffold','mine'].includes(run.area))this.drawMesh(this.water,0,0,-8.0,1,0,1);
+      // WarBL was authored for a low camera. Cut roof and tall wall faces
+      // at playfield height for the top-down view while keeping the native base.
+      gl.uniform1f(l.uMineCut,mine?this.groundHeight(p.x,p.y)+2.25:0);
       for(const m of this.scene){
         const [x0,y0,x1,y1]=m.bounds;
         if(x1<c.x-radius||y1<c.y-radius||x0>c.x+radius||y0>c.y+radius)continue;
@@ -429,7 +438,9 @@
           gl.depthMask(true);gl.disable(gl.BLEND);
         }else this.drawMesh(m,0,0,0,1,0,0,0,null,!m.terrain);
       }
+      gl.uniform1f(l.uMineCut,0);
       if(state)this.dungeonPassages(run,radius);
+      if(!title&&run.area==="mine")this.drawMineDoors(run);
       this.drawOnTerrain=!!this.activeTerrain;
       for(const g of run.gems){
         if(g.pet){for(const mesh of this.petMeshes[g.pet]||[])this.drawMesh(mesh,g.x,g.y,.3+.08*Math.sin(g.age*4),.7,g.age);continue;}
@@ -451,6 +462,11 @@
       if(!title&&run.boss?.maraPuzzle)for(const copy of run.boss.maraPuzzle.copies){
         actors.push({...copy,type:"mara",z:0,h:2.55,seed:0,stationary:true});
       }
+      if(!title&&run.area==="mine"){
+        actors.push(...(run.dungeon?.npcs||[]));
+        for(const hazard of run.dungeon?.hazards||[])if(hazard.kind==="tornado")
+          actors.push({...hazard,type:"minetornado",h:3.2,z:0,angle:0,seed:0});
+      }
       if(!title)actors.push({type:run.classId==='hunter'?'hunter':'mage',x:p.x,y:p.y,z:0,h:2.18,angle:p.angle,hit:0,seed:0});
       // The original corridor vaults can sit between the overhead camera and
       // a fighter. Preserve character depth against other actors in the dark.
@@ -471,7 +487,7 @@
         }
         if(!stunned&&!player&&a.cast)attackFrame=this.bossAttackFrame(a,run.time);
         const idle=player?!p.move:Boolean(stunned||a.stationary||a.skills&&!a.moving);
-        const tint=a.stationary?a.color.match(/[a-f0-9]{2}/gi).map(hex=>parseInt(hex,16)/255):[0,0,0];
+        const tint=a.stationary&&a.color?a.color.match(/[a-f0-9]{2}/gi).map(hex=>parseInt(hex,16)/255):[0,0,0];
         gl.uniform3f(l.uEchoTint,...tint);
         gl.uniform1f(l.uMirror,a.type==="mirror"?1:0);
         this.actor(a.type==='mirror'?(a.classId==='hunter'?'hunter':'mage'):(FiestaGame.creatures[a.type]?.model||a.type),a.x,a.y,a.z+.09,a.h,a.angle,this.step*(player?(p.move?1.75:.5):1.5)+a.seed,idle,a.hit>0?.75:0,false,cast,attackFrame);
@@ -510,6 +526,14 @@
         left+=w+gap;
       }
       c.restore();
+    }
+    drawMineDoors(run){
+      for(const [index,room] of run.nav.rooms.entries()){
+        if(!room.exit||index<(run.dungeon?.opened??0))continue;
+        const [x,y,dx]=room.exit;
+        const meshes=this.mineDoors[index===2?1:0]||[];
+        for(const mesh of meshes)this.drawMesh(mesh,x,y,this.groundHeight(x,y),1,dx?Math.PI/2:0);
+      }
     }
     dungeonPassages(run,radius){
       const gl=this.gl,state=run.dungeon;
@@ -592,10 +616,10 @@
       for(const path of paths){
         for(let i=0;i<path.length;i++){
           const [ax,ay]=path[i],[bx,by]=path[(i+1)%path.length];
-          const [sx,sy]=this.screen(ax,ay,.10),[tx,ty]=this.screen(bx,by,.10);
+          const [sx,sy]=this.screen(ax,ay,.10+this.groundHeight(ax,ay)),[tx,ty]=this.screen(bx,by,.10+this.groundHeight(bx,by));
           const span=Math.hypot(tx-sx,ty-sy),worldSpan=Math.hypot(bx-ax,by-ay);
           if(span<.1||worldSpan<.001)continue;
-          const [ox,oy]=this.screen(ax-(by-ay)/worldSpan*.19,ay+(bx-ax)/worldSpan*.19,.10);
+          const [ox,oy]=this.screen(ax-(by-ay)/worldSpan*.19,ay+(bx-ax)/worldSpan*.19,.10+this.groundHeight(ax,ay));
           const thickness=Math.max(2,Math.abs((tx-sx)*(oy-sy)-(ty-sy)*(ox-sx))/span*2);
           c.save();
           c.translate(sx,sy);
@@ -622,6 +646,7 @@
       if(cast?.shape&&!cast.resolved){
         this.drawBossWarning(cast.shape,(run.time-cast.start)/(cast.impact-cast.start));
       }
+      for(const hazard of run.dungeon?.hazards||[])if(hazard.kind==="ice")this.drawBossWarning(hazard,.2);
       for(const echo of boss.echoImpacts||[]){
         const warning=1-(echo.at-run.time)/1.25;
         if(warning>=0)this.drawBossWarning(echo.shape,warning);

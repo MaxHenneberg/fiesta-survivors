@@ -37,7 +37,7 @@ const {character,armorIcons,dropIcons}=window.FIESTA_ASSETS;
       await page.keyboard.press('ArrowRight');assert.equal(await second.getAttribute('aria-pressed'),'true');
       await second.hover();assert.equal(await page.locator('#characterTooltip').innerText(),'Tier 2 Gear');
       const moon=await names();
-      assert.deepEqual(moon.map(([n])=>n),['Entzückender Hut','Entzückendes Hemd','Entzückende Hose','Entzückende Schuhe','Reizender Stab','Zepter der Macht des Zombiekönigs','Seidener Hut','Seidenes Hemd','Seidene Hose','Seidene Schuhe','Stab der Macht','Zepter des Geistes des Goblinkönigs','Seelenkappe','Seelenumhang','Seelenhose','Seelenschuhe','Stab des Geistes','Feenzepter','Ring des Lebens','Ring der Kraft','Amulett des Lebens']);
+      assert.deepEqual(moon.map(([n])=>n),['Entzückender Hut','Entzückendes Hemd','Entzückende Hose','Entzückende Schuhe','Reizender Stab','Zepter der Macht des Zombiekönigs','Seidener Hut','Seidenes Hemd','Seidene Hose','Seidene Schuhe','Stab der Macht','Zepter des Geistes des Goblinkönigs','Seelenkappe','Seelenumhang','Seelenhose','Seelenschuhe','Stab des Geistes','Feenzepter','Gabriels Silberring','Gabriels Goldring','Gabriels Halskette']);
       assert.equal(await inv.locator('[aria-disabled=true]').count(),21);
       await page.click('#characterClose');
 
@@ -82,7 +82,7 @@ const {character,armorIcons,dropIcons}=window.FIESTA_ASSETS;
       await page.screenshot({path:path.join(screens,'inventory-tier-1-'+viewport.width+'.png')});
       await second.click();assert.deepEqual(await names(),moon);
       await page.mouse.move(5,5);await page.screenshot({path:path.join(screens,'inventory-tier-2-'+viewport.width+'.png')});
-      for(const name of ["Ring des Lebens","Ring der Kraft","Amulett des Lebens"]){
+      for(const name of ["Gabriels Silberring","Gabriels Goldring","Gabriels Halskette"]){
         await button(inv,name).click();
         await button(variants,"Anlegen").click();
         await variants.getByRole("button",{name:/^Verbessern/}).click();
@@ -91,7 +91,7 @@ const {character,armorIcons,dropIcons}=window.FIESTA_ASSETS;
         assert(await button(inv,name).evaluate(el=>el===document.activeElement));
         assert.equal(await button(inv,name).getAttribute("aria-pressed"),"true");
       }
-      for(const [name,slot] of [["Ring des Lebens","7"],["Ring der Kraft","9"],["Amulett des Lebens","1"]]){
+      for(const [name,slot] of [["Gabriels Silberring","7"],["Gabriels Goldring","9"],["Gabriels Halskette","1"]]){
         const position=await button(equipped,"Angelegt: "+name).evaluate(el=>[parseFloat(el.style.left),parseFloat(el.style.top)]);
         const [x,y]=character.equipmentSlots[slot];
         assert(Math.abs(position[0]-x/340*100)<.001&&Math.abs(position[1]-y/704*100)<.001,
@@ -103,7 +103,7 @@ const {character,armorIcons,dropIcons}=window.FIESTA_ASSETS;
       assert.equal(await page.evaluate(()=>FiestaForge.materialBag(profile,2).Elrue),96);
       assert.equal(await page.evaluate(()=>FiestaForge.materialBag(profile,1).Elrue),99);
       await page.evaluate(()=>{FiestaForge.materialBag(profile,2).Elrue=0;});
-      await button(inv,"Ring des Lebens").click();
+      await button(inv,"Gabriels Silberring").click();
       assert(await variants.getByRole("button",{name:/^Verbessern/}).isDisabled());
       assert(await button(variants,"Ablegen").evaluate(el=>el===document.activeElement));
       await page.keyboard.press("Escape");
@@ -120,7 +120,7 @@ const {character,armorIcons,dropIcons}=window.FIESTA_ASSETS;
       assert.equal(await page.evaluate(()=>profile.hunter.bow),'battlebow');
       assert.equal(await page.evaluate(()=>profile.hunter.equippedArmorSlots.legs),'18301');
       await second.click();assert.equal(await inv.getByRole('button').count(),3);
-      assert.equal(await button(inv,'Ring des Lebens').getAttribute('aria-pressed'),'false');
+      assert.equal(await button(inv,'Gabriels Silberring').getAttribute('aria-pressed'),'false');
       assert.deepEqual(errors,[]);await page.close();
     }
     console.log('Two native bags, stable collection slots, alias and eclipse variants, profiles and keyboard passed.');

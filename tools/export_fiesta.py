@@ -50,7 +50,20 @@ ACTORS = {
     "marasailor": ("MaraSailor", "MaraSailor_run_Bip01_Run.kf", None),
     "mara": ("Mara", "Mara_run_Bip01_Run.kf", "Mara_idle_Bip01_Stand.kf"),
 }
+MINE_ACTORS = {
+    "devilwarrior": ("DT_Devildom", "DT_Devildom_Bip01_Run.kf", "DT_Devildom_Bip01_Stand.kf"),
+    "icemurumuru": ("SW_S_IMurumuru", "SW_S_IMurumuru_Base_Run.kf", "SW_S_IMurumuru_Base_Stand.kf"),
+    "stormmurumuru": ("SW_S_SMurumuru", "SW_S_SMurumuru_Base_Run.kf", "SW_S_SMurumuru_Base_Stand.kf"),
+    "forasworker": ("Foras", "Foras_Bip01_Run.kf", "Foras_Bip01_Stand.kf"),
+    "foraschief": ("ForasChief", "ForasChief_Bip01_Run.kf", "ForasChief_Bip01_Stand.kf"),
+    "icecitra": ("SW_FCitrie", "SW_FCitrie_Bip01_Run.kf", "SW_FCitrie_Bip01_Stand.kf"),
+    "stormcitra": ("SW_FCitrie", "SW_FCitrie_Bip01_Run.kf", "SW_FCitrie_Bip01_Stand.kf"),
+    "minetornado": ("SW_Tornado", "SW_Tornado_Main_Run.kf", "SW_Tornado_Main_Stand.kf"),
+}
+MINE_VARIANTS = {"icecitra": "SW_ICitrie.dds", "stormcitra": "SW_SCitrie.dds"}
 BOSS_ATTACKS = {
+    "icecitra": {"iceTail": "SW_FCitrie_Bip01_Attack.kf", "iceMeteor": "SW_ICitrie_Bip01_Skill04_W.kf"},
+    "stormcitra": {"stormTail": "SW_FCitrie_Bip01_Attack.kf", "stormCast": "SW_SCitrie_Bip01_Skill05_W.kf"},
     "kingslime": {"slimeLeap": "KingSlime_Base_AttackSkill1.kf", "slimeWave": "KingSlime_Base_SD_KingSlimeSkill04_W.kf"},
     "mara": {"maraSlash": "Mara_Bip01_AttackSkill1.kf", "maraMirror": "Mara_Bip01_Attack2.kf"},
     "zombie": {"zombieDrain": "Zombie_Attack_Bip01_AttackSkill.kf", "zombieLights": "Zombie_Bip01_A_skill01_wide.kf"},
@@ -313,7 +326,7 @@ def actors():
     result = {}
     spells = {}
     boss_attacks = {}
-    for key, (folder, run, idle) in ACTORS.items():
+    for key, (folder, run, idle) in {**ACTORS, **MINE_ACTORS}.items():
         path = CLIENT / "reschar" / folder
         d = read(path / (folder+".nif"))
         gs = [g for g in d.blocks if valid_geom(g) and source(g) and (key not in ("mage","skeleton","skelknight","skelwarrior","skelarcher","goblin","goblinmage","goblinking") or not g.flags&1)]
@@ -354,6 +367,8 @@ def actors():
                 armor_parts[len(chunks)] = (slot, 0)
                 fallback = CLIENT/'reschar'/'Fighter-m'/'Leg.dds' if slot=='legs' else path/('Body.DDS' if slot=='body' else 'Bushoes.dds')
                 tex=local_dds(fallback, 'mage-base')
+            elif key in MINE_VARIANTS and source(g).file_name.decode().lower().endswith("sw_fcitrie.dds"):
+                tex=local_dds(path/MINE_VARIANTS[key], "warbl")
             else:
                 tex=texture(source(g))
             chunks.append((np.array(frames), normal @ clips[0][g][:3, :3], uv, idx, tex))
@@ -617,6 +632,7 @@ def convert_part(group):
     selection_animations.clear()
     if group == "world":
         from export_shadow import shadow_arena
+        from export_mine import mine_arena
         scene, nav = arena()
         import export_bay
         bay_scene, bay_nav = bay_arena()
@@ -624,7 +640,7 @@ def convert_part(group):
         goblin_scene, goblin_nav = export_bay.export(sys.modules[__name__], 'goblin')
         scaffold_scene, scaffold_nav = export_bay.export(sys.modules[__name__], 'scaffold')
         data = dict(scene=scene, nav=nav, maps={
-            'goblin': {'scene': goblin_scene, 'nav': goblin_nav}, 'scaffold': {'scene': scaffold_scene, 'nav': scaffold_nav}, 'moon': {'scene': moon_scene, 'nav': moon_nav}, 'bay': {'scene': bay_scene, 'nav': bay_nav}, 'specialization': shadow_arena()})
+            'goblin': {'scene': goblin_scene, 'nav': goblin_nav}, 'scaffold': {'scene': scaffold_scene, 'nav': scaffold_nav}, 'moon': {'scene': moon_scene, 'nav': moon_nav}, 'bay': {'scene': bay_scene, 'nav': bay_nav}, 'specialization': shadow_arena(), 'mine': mine_arena()})
     elif group == "game":
         data = game_art()
     else:

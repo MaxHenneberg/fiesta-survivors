@@ -45,9 +45,13 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
     }
     return lines;
   }
-  function showJewelry(origin,id,classId,result=""){
-    const forge=FiestaForge, definition=forge.jewelryItems()[id], equipped=profile.equippedJewelry[classId][definition.slot]===id;
-    const rank=profile.jewelryUpgrades[id]||0, material=forge.stone(rank), quantity=forge.materialBag(profile,definition.tier)[material];
+  function showGearActions(origin,id,classId,jewelry,result=""){
+    const forge=FiestaForge,gear=forge.classGear(profile,classId);
+    const definition=jewelry?forge.jewelryItems()[id]:armorItem(id);
+    const slots=jewelry?profile.equippedJewelry[classId]:gear.equippedArmorSlots;
+    const equipped=slots[definition.slot]===id;
+    const rank=(jewelry?profile.jewelryUpgrades:gear.armorUpgrades)[id]||0;
+    const material=forge.stone(rank),quantity=forge.materialBag(profile,definition.tier)[material];
     hideTip();
     variantOrigin=origin;
     origin.setAttribute("aria-expanded","true");
@@ -55,7 +59,9 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
     const list=$("gearVariantOptions");
     list.replaceChildren();
     const detail=document.createElement("p");
-    detail.textContent=jewelryLines(id,classId).slice(1).map(([line])=>line).join(" · ");
+    const defense=Math.round((definition.defense||0)*(1+rank*FiestaBalance.player.enhancement.bonus_per_level));
+    detail.textContent=jewelry?jewelryLines(id,classId).slice(1).map(([line])=>line).join(" · "):
+      "Rüstung · Tier 2 · "+defense+" Verteidigung";
     list.append(detail);
     const equipButton=document.createElement("button");
     equipButton.type="button";
@@ -67,16 +73,22 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
     improve.disabled=rank>=forge.maxUpgrade||quantity<1;
     const repeat=(message="",focusUpgrade=false)=>{
       save();onChange();draw();
-      const next=inventory.querySelector('[data-jewelry="'+id+'"]')||equipment.querySelector('[data-jewelry="'+id+'"]');
-      if(next)showJewelry(next,id,classId,message);
+      const attr=jewelry?"data-jewelry":"data-armor-enhance",selector='['+attr+'="'+id+'"]';
+      const next=inventory.querySelector(selector)||equipment.querySelector(selector);
+      if(next)showGearActions(next,id,classId,jewelry,message);
       if(focusUpgrade){
         const button=$("gearVariantOptions").querySelector("button:nth-of-type(2)");
         if(button&&!button.disabled)button.focus();
       }
     };
-    equipButton.onclick=()=>{forge.toggleJewelry(profile,classId,id);repeat();};
+    equipButton.onclick=()=>{
+      if(jewelry)forge.toggleJewelry(profile,classId,id);
+      else if(equipped)forge.unequipArmor(profile,classId,definition.slot);
+      else forge.equipArmor(profile,classId,id);
+      repeat();
+    };
     improve.onclick=()=>{
-      const outcome=forge.enhanceJewelry(profile,id);
+      const outcome=jewelry?forge.enhanceJewelry(profile,id):forge.enhanceArmor(profile,id,Math.random,classId);
       if(outcome)repeat(outcome.after>outcome.before?`Verbessert auf +${outcome.after}.`:outcome.after<outcome.before?`Herabgestuft auf +${outcome.after}.`:`Fehlgeschlagen · bleibt +${outcome.after}.`,true);
     };
     list.append(equipButton,improve);
@@ -95,20 +107,31 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
     const equipped=profile.equippedJewelry[classId][definition.slot]===id;
     const lines=owned?jewelryLines(id,classId):[[definition.name,"tip-name"],["Schmuck · Tier 2"],["Noch nicht gefunden"]];
     const label=container===equipment?"Angelegt: "+definition.name:definition.name;
-    const button=item(container,position,label,null,lines,owned?origin=>showJewelry(origin,id,classId):null,equipped,!owned,owned?profile.jewelryUpgrades[id]||0:null);
+    const icon=itemIcon(id);
+    const button=item(container,position,label,icon,lines,owned?origin=>showGearActions(origin,id,classId,true):null,equipped,!owned,owned?profile.jewelryUpgrades[id]||0:null);
     button.dataset.jewelry=id;
-    button.firstElementChild.textContent=definition.slot==="amulet"?"◇":"○";
-    button.firstElementChild.setAttribute("aria-hidden","true");
+    if(!icon){
+      button.firstElementChild.textContent=definition.slot==="amulet"?"◇":"○";
+      button.firstElementChild.setAttribute("aria-hidden","true");
+    }
     if(owned){
       button.setAttribute("aria-controls","gearVariants");
       button.setAttribute("aria-expanded","false");
     }
   }
+  const mineArmor=new Set(["1516","1517","1518","1519"]);
   function draw(){hideTip();equipment.replaceChildren();inventory.replaceChildren();const equip=art?.equipmentSlots||{},id=getClass(),gear=FiestaForge.classGear(profile,id),hunter=id==='hunter',armorName=hunter?'Jäger':'Magier',bow=hunter?FiestaForge.bows[gear.bow]:null;
     const weaponId=hunter?gear.bow:gear.staff;
     const weaponName=hunter?bow.name:FiestaForge.staffs[gear.staff].name,damage=getStats().damage;
     item(equipment,equip['4']||[128,200],`${weaponName} +${gear.weapon}`,hunter?itemIcon(gear.bow):itemIcon(gear.staff)||itemIcon('staff'),[[`${weaponName} +${gear.weapon}`,"tip-name"],[hunter?(gear.bow==='crossbow'?"Waffe · Armbrust":"Waffe · Bogen"):"Waffe · Stab"],[`${hunter?'Schuss':'Magiegeschoss'}-Schaden: ${damage}`],[`Krit-Chance: ${Math.round((FiestaBalance.player.critical.base_chance+FiestaForge.weaponCritBonus(weaponId))*100)} % (Basis + Waffe)`],[`Verstärkung: +${FiestaForge.bonus(gear.weapon)} ${hunter?'Angriff':'Zauberstärke'}`]]);
-    for(const [slot,armorId] of Object.entries(gear.equippedArmorSlots||{})){const a=armorItem(armorId),xy=equip[armorSlots[slot]];if(a&&xy)item(equipment,xy,`Angelegt: ${a.name}`,armorIcon(armorId),armorLines(a),()=>FiestaForge.unequipArmor(profile,id,slot),true);}
+    for(const [slot,armorId] of Object.entries(gear.equippedArmorSlots||{})){
+      const a=armorItem(armorId),xy=equip[armorSlots[slot]];
+      if(!a||!xy)continue;
+      const enhanceable=mineArmor.has(armorId);
+      const action=enhanceable?origin=>showGearActions(origin,armorId,id,false):()=>FiestaForge.unequipArmor(profile,id,slot);
+      const button=item(equipment,xy,`Angelegt: ${a.name}`,armorIcon(armorId),armorLines(a),action,true);
+      if(enhanceable)button.dataset.armorEnhance=armorId;
+    }
     if(gear.equippedArmor&&!Object.keys(gear.equippedArmorSlots||{}).length)item(equipment,equip['5']||[165,200],`Angelegt: Alte Rüstung Stufe ${gear.equippedArmor}`,art?.armorIcons?.[Math.min(3,Math.floor((gear.equippedArmor-1)/5))],legacyLines(gear.equippedArmor),()=>gear.equippedArmor=0,true);
     for(const [slot,jewelryId] of Object.entries(profile.equippedJewelry[id])){
       const [artSlot,x,y]=jewelrySlots[slot];
@@ -128,6 +151,7 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
       if(multi)lines[lines.length-1]=[available.length+' Varianten · Zum Auswählen anklicken'];
       const button=item(inventory,slots[position],base.name,armorIcon(baseId),lines,
         available.length?origin=>{
+          if(mineArmor.has(baseId))return showGearActions(origin,available[0],id,false);
           if(!multi){change(available[0]);return;}
           const choices=available.map(key=>{
             const a=armorItem(key),tutorial=a.sourceName.startsWith('Tuto'),level=gear.armorUpgrades[key]||0;
@@ -136,6 +160,10 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
           });
           return showVariants(origin,base.name,choices);
         }:null,!!active,!available.length);
+      if(mineArmor.has(baseId)&&available.length){
+        button.dataset.armorEnhance=baseId;
+        lines[lines.length-1]=["Klicken für Anlegen und Verbessern"];
+      }
       if(multi)markVariants(button,available.length);
     };
     const drawWeapon=(key,position,where)=>{
@@ -155,7 +183,7 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
       if(sprite)bag.style.backgroundImage='url("'+sprite[selected?'on':'off']+'")';
     }
     $("characterEmpty").hidden=true;
-    $("characterHelp").textContent=tier===2?"Grau: noch nicht gefunden · Schmuck anklicken für Optionen":"Grau: noch nicht gefunden · Anklicken: anlegen";
+    $("characterHelp").textContent=tier===2?"Grau: noch nicht gefunden · Schmuck und Seelenteile für Optionen anklicken":"Grau: noch nicht gefunden · Anklicken: anlegen";
     if(tier===2){
       const drawAccessories=()=>Object.keys(FiestaForge.jewelryItems()).forEach((key,i)=>drawJewelry(inventory,slots[18+i],key,id));
       if(hunter){drawAccessories();return;}

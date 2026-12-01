@@ -1,7 +1,7 @@
 {
   "items": {
     "life_ring": {
-      "name": "Ring des Lebens",
+      "name": "Gabriels Silberring",
       "slot": "ring1",
       "tier": 2,
       "stat": "hp",
@@ -9,7 +9,7 @@
       "per_level": 5
     },
     "power_ring": {
-      "name": "Ring der Kraft",
+      "name": "Gabriels Goldring",
       "slot": "ring2",
       "tier": 2,
       "stat": "damage",
@@ -17,7 +17,7 @@
       "per_level": 1
     },
     "life_amulet": {
-      "name": "Amulett des Lebens",
+      "name": "Gabriels Halskette",
       "slot": "amulet",
       "tier": 2,
       "stat": "hp",

@@ -212,6 +212,12 @@ def native_effect(name, directory="reseffect", scoped=False):
     return clip
 
 
+FILES.update({
+    "iceTail": (None,None,"SW_FCitrie_Attack"),
+    "iceMeteor": ("SW_ICitrie_Skill04_W",None,"SW_ICitrie_Skill04_W_Dmg"),
+    "stormTail": (None,None,"SW_FCitrie_Attack"),
+    "stormCast": (None,None,"SW_SCitrie_Skill05_W"),
+})
 def spell_effects():
-    return {kind:{stage:native_effect(name, scoped=kind.startswith(("hunter_", "enemy_", "boss"))) for stage,name in zip(("cast","flight","impact"),names) if name}
+    return {kind:{stage:native_effect(name, scoped=kind.startswith(("hunter_", "enemy_", "boss")) or kind in ("iceTail","iceMeteor","stormTail","stormCast")) for stage,name in zip(("cast","flight","impact"),names) if name}
             for kind,names in FILES.items()}

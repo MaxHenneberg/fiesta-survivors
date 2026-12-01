@@ -1,0 +1,33 @@
+{
+  "experience": {
+    "category": "experience",
+    "boss_only": false,
+    "base_chance": 1
+  },
+  "Elrue": {
+    "category": "material",
+    "boss_only": false,
+    "tier": 2,
+    "group": "stones",
+    "base_chance": 3
+  },
+  "Lix": {
+    "category": "material",
+    "boss_only": false,
+    "tier": 2,
+    "group": "stones",
+    "base_chance": 2
+  },
+  "Xir": {
+    "category": "material",
+    "boss_only": false,
+    "tier": 2,
+    "group": "stones",
+    "base_chance": 1
+  },
+  "_groups": {
+    "stones": {
+      "base_chance": 0.12
+    }
+  }
+}

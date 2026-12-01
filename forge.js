@@ -158,6 +158,15 @@
     profile.jewelry.push(id);
     return id;
   }
-  const api={jewelryItems,toggleJewelry,jewelryValue,jewelryStats,enhanceJewelry,awardBossJewelry,names,bows,staffs,selectStaff,weaponDrop,bossWeaponDrops,fresh,restore,unlockAll,stone,collect,bonus,weaponBonus,weaponCritBonus,classGear,selectBow,defense,enhance,itemTier,materialBag,rates,enhanceArmor,get success(){return rates("weapon",1).success_rate},get maxUpgrade(){return balance().player.enhancement.maximum},armorCatalog,acquireArmor,equipArmor,unequipArmor,armorDefense,armorDrop};
+  function mineAccess(profile,classId){
+    if(classId!=="mage")return "Die Teufelsmine steht dem Magier offen.";
+    const armor=profile.equippedArmorSlots;
+    const required={feet:"1516",head:"1517",legs:"1518",body:"1519"};
+    if(!["spiritstaff","fairywand"].includes(profile.staff)||profile.weapon<6||
+      Object.entries(required).some(([slot,id])=>armor[slot]!==id||(profile.armorUpgrades[id]||0)<6))
+      return "Rüste eine Schafottplatz-Waffe und alle vier Seelenteile mindestens auf +6 auf und lege sie an.";
+    return "";
+  }
+  const api={mineAccess,jewelryItems,toggleJewelry,jewelryValue,jewelryStats,enhanceJewelry,awardBossJewelry,names,bows,staffs,selectStaff,weaponDrop,bossWeaponDrops,fresh,restore,unlockAll,stone,collect,bonus,weaponBonus,weaponCritBonus,classGear,selectBow,defense,enhance,itemTier,materialBag,rates,enhanceArmor,get success(){return rates("weapon",1).success_rate},get maxUpgrade(){return balance().player.enhancement.maximum},armorCatalog,acquireArmor,equipArmor,unequipArmor,armorDefense,armorDrop};
   if(typeof module!=="undefined")module.exports=api;else window.FiestaForge=api;
 })();

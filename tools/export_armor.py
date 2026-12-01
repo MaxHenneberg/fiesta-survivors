@@ -30,6 +30,9 @@ def armor_art():
 # ItemViewInfo.shn: weapon LinkFile / MiniMonster IDs (index in 8x8 atlas).
 def drop_icons():
     entries = {
+        'life_ring': ('RngItem000', 1),
+        'power_ring': ('RngItem000', 2),
+        'life_amulet': ('NckItem000', 4),
         'staff': ('ItemEqu000', 44),
         'shortstaff': ('ItemEqu000',44),
         'longstaff': ('ItemEqu000',45),

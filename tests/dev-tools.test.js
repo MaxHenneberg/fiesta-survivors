@@ -21,7 +21,7 @@ test('balance reload fetches every JSON file and keeps the prior values if valid
     'balancing/player.json':JSON.parse(read('balancing/player.json')),
     'balancing/mine-jewelry.json':JSON.parse(read('balancing/mine-jewelry.json'))
   };
-  for(const area of ['roumen','bay','specialization','moon','goblin','scaffold'])for(const name of ['mob','loot'])files[`balancing/${area}/${name}.json`]=JSON.parse(read(`balancing/${area}/${name}.json`));
+  for(const area of ['roumen','bay','specialization','moon','goblin','scaffold','mine'])for(const name of ['mob','loot'])files[`balancing/${area}/${name}.json`]=JSON.parse(read(`balancing/${area}/${name}.json`));
   const requests=[];
   const context={window:{},fetch:async(url,options)=>{requests.push({url,options});return{ok:true,json:async()=>JSON.parse(JSON.stringify(files[url]))};}};
   vm.runInNewContext(read('balancing.js'),context);

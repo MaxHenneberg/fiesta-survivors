@@ -2,7 +2,7 @@
 
 const exporters = {
   common: ["export_fiesta", "export_spells"],
-  world: ["export_bay", "export_shadow"],
+  world: ["export_bay", "export_shadow", "export_mine"],
   game: ["export_menu", "export_forge", "export_character", "export_worldmap", "export_hunter", "export_armor"]
 };
 
@@ -24,7 +24,7 @@ self.onmessage = async ({data: {group, sources, files}}) => {
         const runtime = await loadPyodide({
           indexURL: new URL("vendor/pyodide/", self.location.href).href,
           stdout(line) {
-            if (/triangles|Hafenmarkt|Schattenverlies|Charakterauswahl/.test(line)) {
+            if (/triangles|Hafenmarkt|Schattenverlies|Teufelsmine|Charakterauswahl/.test(line)) {
               progress(line.replace(/\s+\d+ triangles.*/, " · Bewegung berechnet"), Math.min(90, 25 + ++stage * 3));
             }
           }
