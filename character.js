@@ -32,12 +32,88 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
   }
   const legacyLines=n=>[[`Alte Rüstung · Stufe ${n}`,"tip-name"],["Vorherige Spielversion"],[`Verteidigung: ${FiestaForge.defense(n)}`],["Klicken zum Anlegen oder Ablegen"]];
   const petLines=id=>[[names[id],"tip-name"],["Begleiter"],["Bringt Beute zum Charakter"],["Klicken zum Anlegen oder Ablegen"]];
+  const jewelrySlots={ring1:[18,215,328],ring2:[26,115,328],amulet:[16,165,102]};
+  function jewelryLines(id,classId){
+    const forge=FiestaForge, definition=forge.jewelryItems()[id], rank=profile.jewelryUpgrades[id]||0;
+    const value=forge.jewelryValue(profile,id);
+    const stat=definition.stat==="hp"?`+${value} maximale Lebenspunkte`:`+${value} % Schaden`;
+    const lines=[[`${definition.name} +${rank}`,"tip-name"],["Schmuck · Tier 2"],[stat]];
+    if(classId==="mage"){
+      const pieces=forge.jewelryStats(profile,classId).pieces;
+      const bonus=Math.round((1-FiestaBalance.jewelry.mage_cooldown_multiplier)*100);
+      lines.push([`Set ${pieces}/3 · −${bonus} % Abklingzeit für Feuerblitz und Magieexplosion`]);
+    }
+    return lines;
+  }
+  function showJewelry(origin,id,classId,result=""){
+    const forge=FiestaForge, definition=forge.jewelryItems()[id], equipped=profile.equippedJewelry[classId][definition.slot]===id;
+    const rank=profile.jewelryUpgrades[id]||0, material=forge.stone(rank), quantity=forge.materialBag(profile,definition.tier)[material];
+    hideTip();
+    variantOrigin=origin;
+    origin.setAttribute("aria-expanded","true");
+    $("gearVariantsTitle").textContent=definition.name+" +"+rank;
+    const list=$("gearVariantOptions");
+    list.replaceChildren();
+    const detail=document.createElement("p");
+    detail.textContent=jewelryLines(id,classId).slice(1).map(([line])=>line).join(" · ");
+    list.append(detail);
+    const equipButton=document.createElement("button");
+    equipButton.type="button";
+    equipButton.textContent=equipped?"Ablegen":"Anlegen";
+    const improve=document.createElement("button");
+    improve.type="button";
+    const rules=forge.rates("armor",definition.tier);
+    improve.textContent=rank>=forge.maxUpgrade?"Maximale Verstärkung":`Verbessern · 1 ${material} T2 (verfügbar: ${quantity}) · ${Math.round(rules.success_rate[rank]*100)} % Erfolg`;
+    improve.disabled=rank>=forge.maxUpgrade||quantity<1;
+    const repeat=(message="",focusUpgrade=false)=>{
+      save();onChange();draw();
+      const next=inventory.querySelector('[data-jewelry="'+id+'"]')||equipment.querySelector('[data-jewelry="'+id+'"]');
+      if(next)showJewelry(next,id,classId,message);
+      if(focusUpgrade){
+        const button=$("gearVariantOptions").querySelector("button:nth-of-type(2)");
+        if(button&&!button.disabled)button.focus();
+      }
+    };
+    equipButton.onclick=()=>{forge.toggleJewelry(profile,classId,id);repeat();};
+    improve.onclick=()=>{
+      const outcome=forge.enhanceJewelry(profile,id);
+      if(outcome)repeat(outcome.after>outcome.before?`Verbessert auf +${outcome.after}.`:outcome.after<outcome.before?`Herabgestuft auf +${outcome.after}.`:`Fehlgeschlagen · bleibt +${outcome.after}.`,true);
+    };
+    list.append(equipButton,improve);
+    if(result){
+      const message=document.createElement("p");
+      message.setAttribute("role","status");
+      message.textContent=result;
+      list.append(message);
+    }
+    variantPanel.hidden=false;
+    equipButton.focus();
+    return false;
+  }
+  function drawJewelry(container,position,id,classId){
+    const definition=FiestaForge.jewelryItems()[id], owned=profile.jewelry.includes(id);
+    const equipped=profile.equippedJewelry[classId][definition.slot]===id;
+    const lines=owned?jewelryLines(id,classId):[[definition.name,"tip-name"],["Schmuck · Tier 2"],["Noch nicht gefunden"]];
+    const label=container===equipment?"Angelegt: "+definition.name:definition.name;
+    const button=item(container,position,label,null,lines,owned?origin=>showJewelry(origin,id,classId):null,equipped,!owned,owned?profile.jewelryUpgrades[id]||0:null);
+    button.dataset.jewelry=id;
+    button.firstElementChild.textContent=definition.slot==="amulet"?"◇":"○";
+    button.firstElementChild.setAttribute("aria-hidden","true");
+    if(owned){
+      button.setAttribute("aria-controls","gearVariants");
+      button.setAttribute("aria-expanded","false");
+    }
+  }
   function draw(){hideTip();equipment.replaceChildren();inventory.replaceChildren();const equip=art?.equipmentSlots||{},id=getClass(),gear=FiestaForge.classGear(profile,id),hunter=id==='hunter',armorName=hunter?'Jäger':'Magier',bow=hunter?FiestaForge.bows[gear.bow]:null;
     const weaponId=hunter?gear.bow:gear.staff;
     const weaponName=hunter?bow.name:FiestaForge.staffs[gear.staff].name,damage=getStats().damage;
     item(equipment,equip['4']||[128,200],`${weaponName} +${gear.weapon}`,hunter?itemIcon(gear.bow):itemIcon(gear.staff)||itemIcon('staff'),[[`${weaponName} +${gear.weapon}`,"tip-name"],[hunter?(gear.bow==='crossbow'?"Waffe · Armbrust":"Waffe · Bogen"):"Waffe · Stab"],[`${hunter?'Schuss':'Magiegeschoss'}-Schaden: ${damage}`],[`Krit-Chance: ${Math.round((FiestaBalance.player.critical.base_chance+FiestaForge.weaponCritBonus(weaponId))*100)} % (Basis + Waffe)`],[`Verstärkung: +${FiestaForge.bonus(gear.weapon)} ${hunter?'Angriff':'Zauberstärke'}`]]);
     for(const [slot,armorId] of Object.entries(gear.equippedArmorSlots||{})){const a=armorItem(armorId),xy=equip[armorSlots[slot]];if(a&&xy)item(equipment,xy,`Angelegt: ${a.name}`,armorIcon(armorId),armorLines(a),()=>FiestaForge.unequipArmor(profile,id,slot),true);}
     if(gear.equippedArmor&&!Object.keys(gear.equippedArmorSlots||{}).length)item(equipment,equip['5']||[165,200],`Angelegt: Alte Rüstung Stufe ${gear.equippedArmor}`,art?.armorIcons?.[Math.min(3,Math.floor((gear.equippedArmor-1)/5))],legacyLines(gear.equippedArmor),()=>gear.equippedArmor=0,true);
+    for(const [slot,jewelryId] of Object.entries(profile.equippedJewelry[id])){
+      const [artSlot,x,y]=jewelrySlots[slot];
+      drawJewelry(equipment,equip[artSlot]||[x,y],jewelryId,id);
+    }
     if(profile.pet)item(equipment,equip['21']||[52,193],`${names[profile.pet]} (angelegt)`,itemIcon(profile.pet),petLines(profile.pet),()=>profile.pet=null,true);
     const owned=new Set(gear.armorItems),equipped=new Set(Object.values(gear.equippedArmorSlots));
     const catalog=hunter?FiestaForge.bows:FiestaForge.staffs,weaponList=hunter?gear.bows:gear.staffs;
@@ -78,10 +154,11 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
       const sprite=art?.bagTabs?.[Number(bag.dataset.tier)-1];
       if(sprite)bag.style.backgroundImage='url("'+sprite[selected?'on':'off']+'")';
     }
-    $("characterEmpty").hidden=tier===1||!hunter;
-    $("characterHelp").hidden=!$("characterEmpty").hidden;
+    $("characterEmpty").hidden=true;
+    $("characterHelp").textContent=tier===2?"Grau: noch nicht gefunden · Schmuck anklicken für Optionen":"Grau: noch nicht gefunden · Anklicken: anlegen";
     if(tier===2){
-      if(hunter){$("characterEmpty").textContent='Für den Jäger gibt es noch keine Tier-2-Ausrüstung.';return;}
+      const drawAccessories=()=>Object.keys(FiestaForge.jewelryItems()).forEach((key,i)=>drawJewelry(inventory,slots[18+i],key,id));
+      if(hunter){drawAccessories();return;}
       ['1509','1511','1510','1508'].forEach((key,i)=>drawArmor(key,i,'Mondscheingrab'));
       drawWeapon('zeststaff',4,'Fundort: Mondscheingrab · Zombiekönig');
       drawWeapon('powerwand',5,'Fundort: Mondscheingrab · Zombiekönig');
@@ -91,6 +168,7 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
       ['1517','1519','1518','1516'].forEach((key,i)=>drawArmor(key,12+i,'Schafottplatz'));
       drawWeapon('spiritstaff',16,'Fundort: Schafottplatz · Folterkönig');
       drawWeapon('fairywand',17,'Fundort: Schafottplatz · Folterkönig');
+      drawAccessories();
       return;
     }
     const sets=hunter?[['1001','1003','1002','1000'],['1005','1007','1006','1004']]:[['1501','1503','1502','1500'],['1505','1507','1506','1504']];

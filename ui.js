@@ -19,6 +19,13 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
   run.canDropGrouped=(id,item)=>item.category!=='armor'||(!forge.classGear(profile,run.classId).armorItems.includes(id)&&!run.gems.some(g=>g.armor===id));
   run.onWeaponDrop=(current,enemy,modifier)=>{for(const [id,item] of Object.entries(FiestaBalance.maps[current.area||'roumen'].loot))if(item.category==='weapon'&&!item.group&&item.class===current.classId&&!item.boss_only&&current.time>=(item.available_after||0)&&current.random()<item.base_chance*modifier)current.gems.push({x:enemy.x+.35,y:enemy.y-.2,weapon:id,age:0});};
   run.onArmor=id=>{if(forge.acquireArmor(profile,run.classId,id))storeGear();};
+  run.onEncounterReward=(current,encounter)=>{
+    const id=forge.awardBossJewelry(profile,encounter,current.random);
+    if(!id)return;
+    const name=forge.jewelryItems()[id].name;
+    current.bossRewards.push("Schmuck: "+name+" erhalten.");
+    storeGear();
+  };
   run.onBossReward=current=>{
     const hunter=current.classId==='hunter',catalog=hunter?forge.bows:forge.staffs;
     const owned=hunter?profile.hunter.bows:profile.staffs;
@@ -32,7 +39,17 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
   run.onWeaponPickup=id=>{const hunter=run.classId==='hunter',catalog=hunter?forge.bows:forge.staffs,list=hunter?profile.hunter.bows:profile.staffs;if(Object.hasOwn(catalog,id)&&!list.includes(id)){list.push(id);storeGear();run.events.push('weapon:'+catalog[id].name);}};
   run.petSystem=new FiestaPets.System(profile,storeGear);
   run.armorLevel=profile.equippedArmor;run.armorEquipment=profile.equippedArmorSlots;
-  const character=mountCharacter(profile,storeGear,()=>{const gear=forge.classGear(profile,selectedClass),bonus=forge.weaponBonus(profile,selectedClass);run.armorLevel=gear.equippedArmor;run.armorEquipment=gear.equippedArmorSlots;run.player.defense=forge.armorDefense(profile,selectedClass);run.weaponId=selectedClass==='hunter'?gear.bow:profile.staff;run.weaponType=gear.bow==='crossbow'?'crossbow':'bow';if(run.phase!=="ready"){run.player.power+=bonus-(run.weaponBonus||0);run.weaponBonus=bonus;run.weaponLevel=gear.weapon;run.petSystem.start(run,profile.pet);}else if(selectedClass==='hunter')document.querySelector('.kit').textContent='Stufe 1 · '+forge.bows[gear.bow].name+' +'+gear.weapon;},FIESTA_ASSETS.character,FIESTA_ASSETS.forge.art.weapon,()=>({level:run.phase==='ready'?1:run.level,hp:run.phase==='ready'?FiestaBalance.character[1].hp*FiestaBalance.player.classes[selectedClass].hp_modifier:run.player.hp,maxHP:run.phase==='ready'?FiestaBalance.character[1].hp*FiestaBalance.player.classes[selectedClass].hp_modifier:run.player.maxHP,damage:run.phase==='ready'?FiestaBalance.player.classes[selectedClass].power-FiestaBalance.player.weapon_power[selectedClass==='hunter'?'shortbow':'shortstaff']+(FiestaBalance.player.weapon_power[selectedClass==='hunter'?'shortbow':'shortstaff']+forge.weaponBonus(profile,selectedClass))*(selectedClass==='hunter'?FiestaBalance.player.skills.hunter.basic_weapon_modifier:FiestaBalance.player.skills.mage.power_weapon_modifier):run.basicDamage()}),()=>selectedClass,FIESTA_ASSETS);
+  function characterStats(){
+    if(run.phase!=="ready")return {level:run.level,hp:run.player.hp,maxHP:run.player.maxHP,damage:run.basicDamage()*(1+run.jewelry.damage/100)};
+    const {damage,hp}=forge.jewelryStats(profile,selectedClass);
+    const settings=FiestaBalance.player,hunter=selectedClass==="hunter";
+    const maxHP=FiestaBalance.character[1].hp*settings.classes[selectedClass].hp_modifier+hp;
+    const baseWeapon=settings.weapon_power[hunter?"shortbow":"shortstaff"];
+    const weapon=baseWeapon+forge.weaponBonus(profile,selectedClass);
+    const modifier=hunter?settings.skills.hunter.basic_weapon_modifier:settings.skills.mage.power_weapon_modifier;
+    return {level:1,hp:maxHP,maxHP,damage:(settings.classes[selectedClass].power-baseWeapon+weapon*modifier)*(1+damage/100)};
+  }
+  const character=mountCharacter(profile,storeGear,()=>{const gear=forge.classGear(profile,selectedClass),bonus=forge.weaponBonus(profile,selectedClass);run.armorLevel=gear.equippedArmor;run.armorEquipment=gear.equippedArmorSlots;run.player.defense=forge.armorDefense(profile,selectedClass);run.weaponId=selectedClass==='hunter'?gear.bow:profile.staff;run.weaponType=gear.bow==='crossbow'?'crossbow':'bow';if(run.phase!=="ready"){run.player.power+=bonus-(run.weaponBonus||0);run.weaponBonus=bonus;run.weaponLevel=gear.weapon;run.setJewelry(forge.jewelryStats(profile,selectedClass));run.petSystem.start(run,profile.pet);}else if(selectedClass==='hunter')document.querySelector('.kit').textContent='Stufe 1 · '+forge.bows[gear.bow].name+' +'+gear.weapon;},FIESTA_ASSETS.character,FIESTA_ASSETS.forge.art.weapon,characterStats,()=>selectedClass,FIESTA_ASSETS);
   function bank(){if(run.bossOnly||settled||run.time<=0)return;settled=true;forge.collect(profile,run.materials);storeGear();}
   const bossOnlyToggle=$("bossOnly"),bossOnlyKey="fiesta-survivors.dev.bossOnly";
   try{bossOnlyToggle.checked=localStorage.getItem(bossOnlyKey)==="1";}catch{}
@@ -80,7 +97,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
   function toast(text,seconds=2){$("toast").textContent=text;$("toast").style.opacity=1;toastTime=seconds;}
   function clearInput(){pressed.clear();}
   function launch(){
-    const gear=forge.classGear(profile,selectedClass);clearInput();settled=false;run.start(forge.weaponBonus(profile,selectedClass),gear.weapon,forge.armorDefense(profile,selectedClass),selectedClass,gear.bow==='crossbow'?'crossbow':'bow',{bossOnly:bossOnlyToggle.checked});run.armorLevel=gear.equippedArmor;run.armorEquipment=gear.equippedArmorSlots;run.weaponId=selectedClass==='hunter'?gear.bow:profile.staff;run.petSystem.start(run,profile.pet);sound("start");
+    const gear=forge.classGear(profile,selectedClass);clearInput();settled=false;run.start(forge.weaponBonus(profile,selectedClass),gear.weapon,forge.armorDefense(profile,selectedClass),selectedClass,gear.bow==='crossbow'?'crossbow':'bow',{bossOnly:bossOnlyToggle.checked,jewelry:forge.jewelryStats(profile,selectedClass)});run.armorLevel=gear.equippedArmor;run.armorEquipment=gear.equippedArmorSlots;run.weaponId=selectedClass==='hunter'?gear.bow:profile.staff;run.petSystem.start(run,profile.pet);sound("start");
     const track=area==='moon'?media.moonMusic:area==='goblin'?media.goblinMusic:media.music;
     if(track){if(music.getAttribute('src')!==track)music.src=track;}else music.removeAttribute('src');
     music.currentTime=0;renderer.forceCamera=true;

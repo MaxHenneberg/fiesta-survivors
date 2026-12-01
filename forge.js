@@ -14,7 +14,7 @@
     spiritstaff:{name:"Stab des Geistes",tier:2,level:50,get power(){return balance().player.weapon_power.spiritstaff}},
     fairywand:{name:"Feenzepter",tier:2,level:60,get power(){return balance().player.weapon_power.fairywand}}
   });
-  const fresh=()=>({version:1,shadowCleared:false,weapon:0,staff:'shortstaff',staffs:['shortstaff'],staffUpgrades:{shortstaff:0,longstaff:0,magicstaff:0,roumenstaff:0},runs:0,armor:[],equippedArmor:0,armorItems:[],armorUpgrades:{},equippedArmorSlots:{},pets:[],pet:null,hunter:{weapon:0,upgrades:{longbow:0,shortbow:0,lightbow:0,battlebow:0,crossbow:0},bows:['shortbow'],bow:'shortbow',armor:[],equippedArmor:0,armorItems:[],armorUpgrades:{},equippedArmorSlots:{}},materials:Object.fromEntries(names.map(n=>[n,0])),materialsByTier:{}});
+  const fresh=()=>({version:1,shadowCleared:false,weapon:0,staff:'shortstaff',staffs:['shortstaff'],staffUpgrades:{shortstaff:0,longstaff:0,magicstaff:0,roumenstaff:0},runs:0,armor:[],equippedArmor:0,armorItems:[],armorUpgrades:{},equippedArmorSlots:{},pets:[],pet:null,hunter:{weapon:0,upgrades:{longbow:0,shortbow:0,lightbow:0,battlebow:0,crossbow:0},bows:['shortbow'],bow:'shortbow',armor:[],equippedArmor:0,armorItems:[],armorUpgrades:{},equippedArmorSlots:{}},materials:Object.fromEntries(names.map(n=>[n,0])),materialsByTier:{},jewelry:[],jewelryUpgrades:{},equippedJewelry:{mage:{},hunter:{}}});
   const count=n=>Number.isFinite(n)?Math.max(0,Math.min(999999,Math.floor(n))):0;
   function restore(saved){
     const p=fresh();if(!saved||typeof saved!=="object")return p;
@@ -39,6 +39,13 @@
       p.hunter.armor=[...new Set((Array.isArray(hunter.armor)?hunter.armor:[]).filter(n=>Number.isInteger(n)&&n>=1&&n<=20))];
       p.hunter.equippedArmor=p.hunter.armor.includes(hunter.equippedArmor)?hunter.equippedArmor:0;
     }
+    const catalog=jewelryItems();
+    p.jewelry=Object.keys(catalog).filter(id=>Array.isArray(saved.jewelry)&&saved.jewelry.includes(id));
+    for(const id of p.jewelry){
+      p.jewelryUpgrades[id]=Math.min(balance().player.enhancement.maximum,count(saved.jewelryUpgrades?.[id]));
+      const {slot}=catalog[id];
+      for(const classId of ["mage","hunter"])if(saved.equippedJewelry?.[classId]?.[slot]===id)p.equippedJewelry[classId][slot]=id;
+    }
     restoreArmor(p,saved,"mage");restoreArmor(p.hunter,hunter||{},"hunter");
     for(const name of names)p.materials[name]=count(saved.materials?.[name]);
     for(const [tier,bag] of Object.entries(saved.materialsByTier||{}))if(/^[1-9][0-9]*$/.test(tier)&&tier!=="1")p.materialsByTier[tier]=Object.fromEntries(names.map(n=>[n,count(bag?.[n])]));
@@ -46,6 +53,7 @@
   }
   function unlockAll(profile){
     profile.shadowCleared=true;
+    for(const id of Object.keys(jewelryItems()))if(!profile.jewelry.includes(id))profile.jewelry.push(id);
     profile.staffs=[...new Set([...profile.staffs,...Object.keys(staffs)])];
     profile.hunter.bows=[...new Set([...profile.hunter.bows,...Object.keys(bows)])];
     for(const armor of Object.values(armorCatalog.items))acquireArmor(profile,armor.classId,armor.id);
@@ -115,6 +123,41 @@
     const gear=classGear(profile,classId),armor=item(id);if(!armor||armor.classId!==classId||!gear.armorItems.includes(id))return null;
     const result=attempt(profile,gear.armorUpgrades[id]||0,'armor',itemTier(armor),random);if(result)gear.armorUpgrades[id]=result.after;return result;
   }
-  const api={names,bows,staffs,selectStaff,weaponDrop,bossWeaponDrops,fresh,restore,unlockAll,stone,collect,bonus,weaponBonus,weaponCritBonus,classGear,selectBow,defense,enhance,itemTier,materialBag,rates,enhanceArmor,get success(){return rates("weapon",1).success_rate},get maxUpgrade(){return balance().player.enhancement.maximum},armorCatalog,acquireArmor,equipArmor,unequipArmor,armorDefense,armorDrop};
+  function jewelryItems(){return balance().jewelry.items;}
+  function toggleJewelry(profile,classId,id){
+    if(!profile.jewelry.includes(id)||!Object.hasOwn(profile.equippedJewelry,classId))return false;
+    const {slot}=jewelryItems()[id], equipped=profile.equippedJewelry[classId];
+    if(equipped[slot]===id)delete equipped[slot];
+    else equipped[slot]=id;
+    return true;
+  }
+  function jewelryValue(profile,id){
+    const item=jewelryItems()[id];
+    return item.base+(profile.jewelryUpgrades[id]||0)*item.per_level;
+  }
+  function jewelryStats(profile,classId){
+    const equipped=Object.values(profile.equippedJewelry[classId]);
+    const stats={hp:0,damage:0,pieces:equipped.length,mageCooldown:1};
+    for(const id of equipped)stats[jewelryItems()[id].stat]+=jewelryValue(profile,id);
+    if(classId==="mage"&&stats.pieces===Object.keys(jewelryItems()).length)stats.mageCooldown=balance().jewelry.mage_cooldown_multiplier;
+    return stats;
+  }
+  function enhanceJewelry(profile,id,random=Math.random){
+    if(!profile.jewelry.includes(id))return null;
+    const result=attempt(profile,profile.jewelryUpgrades[id]||0,"armor",itemTier(jewelryItems()[id]),random);
+    if(result)profile.jewelryUpgrades[id]=result.after;
+    return result;
+  }
+  function awardBossJewelry(profile,encounterId,random=Math.random){
+    const encounters=balance().jewelry.encounters;
+    if(!Object.hasOwn(encounters,encounterId))return null;
+    const {chance,items}=encounters[encounterId];
+    const missing=items.filter(id=>!profile.jewelry.includes(id));
+    if(!missing.length||random()>=chance)return null;
+    const id=missing[Math.floor(random()*missing.length)];
+    profile.jewelry.push(id);
+    return id;
+  }
+  const api={jewelryItems,toggleJewelry,jewelryValue,jewelryStats,enhanceJewelry,awardBossJewelry,names,bows,staffs,selectStaff,weaponDrop,bossWeaponDrops,fresh,restore,unlockAll,stone,collect,bonus,weaponBonus,weaponCritBonus,classGear,selectBow,defense,enhance,itemTier,materialBag,rates,enhanceArmor,get success(){return rates("weapon",1).success_rate},get maxUpgrade(){return balance().player.enhancement.maximum},armorCatalog,acquireArmor,equipArmor,unequipArmor,armorDefense,armorDrop};
   if(typeof module!=="undefined")module.exports=api;else window.FiestaForge=api;
 })();

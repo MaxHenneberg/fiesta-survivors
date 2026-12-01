@@ -183,7 +183,7 @@
         player:{...point,angle:0,move:false,hp:balance().character[1].hp,maxHP:balance().character[1].hp,power:balance().player.classes.mage.power,interval:balance().player.attack_interval,bolts:1,fire:0,ice:0,lightning:0,
           aura:0,magnet:balance().player.magnet_radius,speed:balance().player.movement.speed,inv:0,dash:0,dashMax:balance().player.movement.dash_cooldown,dashTime:0,dx:0,dy:-1},
         enemies:[],shots:[],enemyShots:[],gems:[],materials:{Elrue:0,Lix:0,Xir:0,Karis:0},effects:[],events:[],ranks:{},choices:[],nextId:0,
-        damageMeter:{startedAt:0,totals:{}},spawnClock:0,hunterCastUntil:0,attackClock:balance().player.initial_attack_delay,pulseClock:balance().player.initial_aura_delay,spellClocks:{fire:0,ice:0,lightning:0},bossRewards:[],bossOnly:false,bossSent:false,boss:null,lastEcho:null,routeClock:0});
+        damageMeter:{startedAt:0,totals:{}},spawnClock:0,hunterCastUntil:0,attackClock:balance().player.initial_attack_delay,pulseClock:balance().player.initial_aura_delay,spellClocks:{fire:0,ice:0,lightning:0},bossRewards:[],jewelry:{hp:0,damage:0,mageCooldown:1},bossOnly:false,bossSent:false,boss:null,lastEcho:null,routeClock:0});
       this.dungeon=null;
       if(this.area==='specialization'&&this.nav.rooms){
         this.dungeon={room:0,elapsed:0,cleared:[],crossing:false,darkness:0,poisonDamage:0};
@@ -191,7 +191,7 @@
       }
       this.nav.route(this.nav.origin);
     }
-    start(weaponBonus=0,weaponLevel=0,defense=0,classId="mage",weaponType="bow",{bossOnly=false}={}){
+    start(weaponBonus=0,weaponLevel=0,defense=0,classId="mage",weaponType="bow",{bossOnly=false,jewelry={hp:0,damage:0,mageCooldown:1}}={}){
       this.reset();
       this.classId=classId==="hunter"?"hunter":"mage";
       this.weaponId=this.classId==="hunter"?"shortbow":"shortstaff";
@@ -204,6 +204,7 @@
         Object.assign(this.player,{hunter_aimed:0,hunter_power:0,hunter_bow:0,hunter_crossbow:0,hunter_dodge:0,
           hunter_poison:0,hunter_bone:0,hunter_multi:0,hunter_aim:0,hunter_protection:0});
       }else this.ranks.power=1;
+      this.setJewelry(jewelry,true);
       this.phase="playing";
       const mob=mapOf(this.area).mob,spawn=mob.spawn;
       if(bossOnly){
@@ -212,11 +213,17 @@
       }
       for(let n=0;n<spawn.initial_count;n++)this.spawn(spawn.initial_type||(this.area==='bay'?'maracrew':'slime'),5+n,10+n);
     }
+    setJewelry(stats,fill=false){
+      const player=this.player;
+      player.maxHP+=stats.hp-this.jewelry.hp;
+      player.hp=fill?player.maxHP:Math.min(player.hp,player.maxHP);
+      this.jewelry=stats;
+    }
     prepareBossOnly(mob){
       this.level=20;
       const stats=balance().character[this.level];
       this.need=stats.xp_needed;
-      this.player.hp=this.player.maxHP=stats.hp*balance().player.classes[this.classId].hp_modifier;
+      this.player.hp=this.player.maxHP=stats.hp*balance().player.classes[this.classId].hp_modifier+this.jewelry.hp;
       const abilities=this.classId==="hunter"?hunterUpgrades:upgrades;
       for(const ability of abilities){
         for(let rank=this.ranks[ability.id]||0;rank<5;rank++)ability.apply(this.player);
@@ -710,7 +717,7 @@
     hit(e,baseDamage,arrow=false,source=null,from=this.player){
       if(e.hp<=0||baseDamage<=0||e.maraPuzzle||this.gateBetween(from,e))return false;
       const critical=this.random()<this.criticalChance(arrow);
-      const damage=Math.max(1,Math.round(baseDamage*(critical?balance().player.critical.multiplier:1)));
+      const damage=Math.max(1,Math.round(baseDamage*(1+this.jewelry.damage/100)*(critical?balance().player.critical.multiplier:1)));
       if(source)this.damageMeter.totals[source]=(this.damageMeter.totals[source]||0)+damage;
       const life=critical?.95:.8;
       const rows=e.damageRows??=[];
@@ -730,7 +737,10 @@
       this.fx("burst",e.x,e.y,creatures[e.type].color,.40,1.2);
       this.kills++;
       const boss=e.type===mapOf(this.area).mob.spawn.boss;
-      if(!this.bossOnly)this.dropLoot(e,boss);
+      if(!this.bossOnly){
+        this.dropLoot(e,boss);
+        if(e.lootEncounter)this.onEncounterReward?.(this,e.lootEncounter);
+      }
       if(boss){
         this.phase="won";this.events.push("end");
       }
@@ -768,7 +778,7 @@
     levelUp(){
       if(this.level>=Object.keys(balance().character).length)return;
       this.xp-=this.need;this.level++;this.need=balance().character[this.level].xp_needed;
-      const max=balance().character[this.level].hp*balance().player.classes[this.classId].hp_modifier;this.player.hp=Math.min(max,this.player.hp+max-this.player.maxHP);this.player.maxHP=max;
+      const max=balance().character[this.level].hp*balance().player.classes[this.classId].hp_modifier+this.jewelry.hp;this.player.hp=Math.min(max,this.player.hp+max-this.player.maxHP);this.player.maxHP=max;
       this.phase="upgrade";
       const options=(this.classId==="hunter"?hunterUpgrades:upgrades).filter(u=>(this.ranks[u.id]||0)<u.max);
       if(!options.length){this.xp=0;this.phase="playing";return;}
@@ -802,7 +812,7 @@
         this.spellClocks[kind]-=dt;
         if(!p[kind]||this.spellClocks[kind]>0)continue;
         const first=nearby.find(n=>n.e.hp>0);if(!first)continue;
-        this.spellClocks[kind]=delay;const target=first.e;
+        this.spellClocks[kind]=delay*(kind==="fire"?this.jewelry.mageCooldown:1);const target=first.e;
         this.animateCast(kind,target);
         if(kind==="lightning"){
           const struck=new Set();let e=target,from=p;
@@ -972,7 +982,7 @@
         this.animateCast("aura");
         const radius=balance().player.skills.mage.aura.radius+balance().player.skills.mage.aura.radius_rank*p.aura;this.spellEffect("aura","impact",p,{radius});
         for(const {e,dist} of nearby)if(dist<radius)this.hit(e,balance().player.skills.mage.aura.base_damage+balance().player.skills.mage.aura.rank_damage*p.aura+this.weaponDamage()*balance().player.skills.mage.aura.weapon_modifier,false,"aura");
-        this.pulseClock=balance().player.skills.mage.aura.cooldown;
+        this.pulseClock=balance().player.skills.mage.aura.cooldown*this.jewelry.mageCooldown;
       }
       for(const s of this.shots){
         if(s.start>this.time){s.x=p.x;s.y=p.y;continue;}

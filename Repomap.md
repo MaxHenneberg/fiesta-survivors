@@ -41,6 +41,8 @@ Das Mondscheingrab nutzt in `tools/export_bay.py` das Originalfeld `EldCem01` mi
 
 Die Entwickleroption **Unlock-All** in der Charakterauswahl füllt das lokale Profil über die Waffen-, Rüstungs- und Begleiterkataloge. Die Materialvorräte richten sich nach den konfigurierten Schmiedetiers. Die zwei Originaltaschen aus `ChrInv.nif` schalten zwischen festen Sammlungsplätzen für Tier 1 und Tier 2 um. `armor-data.js` ordnet Tutorial- und Finsternisvarianten ihren Plätzen zu. `character.js` zeigt gefundene Varianten mit ihren jeweiligen Verstärkungen an.
 
+Tier-2-Schmuck hat drei feste Taschenplätze. Das Inventar bietet Anlegen, Ablegen und Verbessern am Gegenstand an. Besitz und Stufen bleiben im lokalen Profil. Die Ausstattung ist je Klasse separat. **Unlock-All** liefert Schmuck und Tier-2-Schmiedesteine für die Vorschau. Die Werte und beide Begegnungswürfe stehen in [balancing/mine-jewelry.json](balancing/mine-jewelry.json). Markierte Begegnungen melden ihren Sieg über `Run.onEncounterReward`; die derzeit spielbaren Karten nutzen diese Dropgruppe noch nicht.
+
 ## Lokal prüfen
 
 Kommandos aus dem Repository-Stamm ausführen. Für den Browserimport eine Fiesta-Installation bereithalten.
