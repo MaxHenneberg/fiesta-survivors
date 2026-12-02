@@ -99,7 +99,7 @@ def navigation(field):
                 zones=game.pack(memberships,"u1"), rooms=rooms)
 
 
-def terrain_sample(terrain, vertices, triangles, highest=False):
+def terrain_sample(terrain, vertices, triangles, highest=False, lower_support=None):
     sample = np.fmax if highest else np.fmin
     for triangle in vertices[triangles]:
         xy = triangle[:,:2]
@@ -117,9 +117,15 @@ def terrain_sample(terrain, vertices, triangles, highest=False):
         z = triangle[0,2]+uv@(triangle[1:,2]-triangle[0,2])
         iy,ix = y[inside],x[inside]
         terrain[iy,ix] = sample(terrain[iy,ix],z[inside])
+        if lower_support is not None:
+            # The lower WarBL cavern has an overlapping recessed underlay.
+            # Record its walkable surface separately from that underlay.
+            floor = inside&(z>=41.5)&(z<=46.5)&(x>=81)&(y>=100)
+            fy,fx = y[floor],x[floor]
+            lower_support[fy,fx] = np.fmax(lower_support[fy,fx],z[floor])
 
 
-def geometry(path, places, batches, terrain=None, ramp=None):
+def geometry(path, places, batches, terrain=None, ramp=None, lower_support=None):
     data = game.read(path)
     for node in data.blocks:
         if not game.valid_geom(node) or not game.source(node) or node.flags&1:
@@ -145,7 +151,7 @@ def geometry(path, places, batches, terrain=None, ramp=None):
             floor = floor or (name=="lowbossroomgate.dds" and node.name==b"Splited")
             floor = floor or (name=="lowbossroom_wall02.dds" and node.name==b"Splited")
             if terrain is not None and floor:
-                terrain_sample(terrain,pos,indices)
+                terrain_sample(terrain,pos,indices,lower_support=lower_support if name=="base_ground.dds" else None)
             if ramp is not None and name=="view-tower.dds" and node.name==b"Splited":
                 # The descending bridge overlaps the lower mine floor in XY.
                 terrain_sample(ramp,pos,indices,highest=True)
@@ -226,24 +232,53 @@ def fill_ramp_seams(ramp):
                 view[gap] = (start+(end-start)*(offset/(width+1)))[gap]
 
 
-def settle_ramp_ground(terrain):
+def settle_ramp_ground(terrain,ramp,solid,step,lower_support):
     # The north-west route follows the raised side of WarBL's switchback.
     # Take each height from a cross-section of the imported surface and
     # keep seams and overlapping lower-floor samples out of that corridor.
     path = [(62,131),(67,131),(73,131),(77,131),(77,124),(77,117),(77,112),
             (78,106),(81,102),(85,98),(89,95),(93,93),(96,92)]
-    heights = np.array([np.median(terrain[y-1:y+2,x-1:x+2]) for x,y in path])
     x,y = np.meshgrid(np.arange(terrain.shape[1]),np.arange(terrain.shape[0]))
     distance = np.full(terrain.shape,np.inf)
-    reference = np.zeros_like(terrain)
+    segments = np.zeros(terrain.shape,dtype=np.intp)
+    fraction = np.zeros_like(terrain)
     for i,((ax,ay),(bx,by)) in enumerate(zip(path,path[1:])):
         dx,dy = bx-ax,by-ay
         along = np.clip(((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy),0,1)
         gap = (x-ax-along*dx)**2+(y-ay-along*dy)**2
         closer = gap<distance
         distance[closer] = gap[closer]
-        reference[closer] = (heights[i]+along*(heights[i+1]-heights[i]))[closer]
-    weight = np.clip((6.2-np.sqrt(distance))/1.4,0,1)
+        segments[closer] = i
+        fraction[closer] = along[closer]
+    distance = np.sqrt(distance)
+    lane = np.zeros(terrain.shape,dtype=bool)
+    # Choose the SHBD walkable horizontal run touched by the ramp's
+    # centreline. A lower passage beyond the separating wall must keep
+    # its own ground, even when it projects close to the same XY path.
+    for row in range(len(terrain)):
+        # Integer height nodes belong to cells on either side of the
+        # sampling line. Preserve edge support for interpolation.
+        for native_row in (int(row/step)-1,int(row/step)):
+            if not 0<=native_row<len(solid):
+                continue
+            edges = np.flatnonzero(np.diff(np.r_[True,solid[native_row],True]))
+            candidates = []
+            for left,right in edges.reshape(-1,2):
+                cols = (np.arange(left,right)+.5)*step
+                gap = np.min(np.interp(cols,np.arange(terrain.shape[1]),distance[row]))
+                candidates.append((gap,left,right))
+            if candidates:
+                nearest = min(gap for gap,_,_ in candidates)
+                for gap,left,right in candidates:
+                    if gap<4.8 and gap<=nearest+.65:
+                        lane[row,int(np.floor(left*step)):int(np.ceil(right*step))+1] = True
+    is_ramp_surface = lane&np.isfinite(ramp)
+    terrain[is_ramp_surface] = ramp[is_ramp_surface]
+    underlay = ~lane&np.isfinite(lower_support)&(terrain<41.5)
+    terrain[underlay] = lower_support[underlay]
+    heights = np.array([np.median(terrain[row-1:row+2,col-1:col+2]) for col,row in path])
+    reference = heights[segments]+fraction*(heights[segments+1]-heights[segments])
+    weight = np.clip((6.2-distance)/1.4,0,1)*lane
     clamped = reference+np.clip(terrain-reference,-.24,.24)
     terrain += (clamped-terrain)*weight
 
@@ -265,9 +300,10 @@ def mine_arena():
     nav = navigation(field)
     terrain = np.full((161,161),np.nan,dtype="<f4")
     ramp = terrain.copy()
+    lower_support = terrain.copy()
     batches = defaultdict(list)
     print("Teufelsmine · WarBL",flush=True)
-    geometry(field/"WarBL.nif",[np.eye(4)],batches,terrain,ramp)
+    geometry(field/"WarBL.nif",[np.eye(4)],batches,terrain,ramp,lower_support)
     lines = source_bytes(field/"WarBL.shmd").decode("latin1").splitlines()
     for i,line in enumerate(lines):
         match = re.fullmatch(r"(resmap[^ ]+\.nif)\s+(\d+)\s*",line.strip(),re.I)
@@ -283,7 +319,6 @@ def mine_arena():
             places.append(matrix)
         geometry(path,places,batches)
     fill_ramp_seams(ramp)
-    terrain[np.isfinite(ramp)] = ramp[np.isfinite(ramp)]
     # Fill grid gaps left by sloped edges and indoor mesh seams.
     points = np.argwhere(np.isfinite(terrain))
     if not len(points):
@@ -295,11 +330,11 @@ def mine_arena():
             if 0<=row<len(terrain) and 0<=col<len(terrain) and not np.isfinite(terrain[row,col]):
                 terrain[row,col] = terrain[y,x]
                 queue.append((row,col))
-    settle_ramp_ground(terrain)
-    nav["terrain"] = dict(w=len(terrain),h=len(terrain),x=0,y=0,z=game.pack(terrain,"<f4"))
-    doors = []
     mask = np.unpackbits(np.frombuffer(base64.b64decode(nav["bits"]),dtype="u1"),
                          bitorder="little").reshape(nav["h"],nav["w"])
+    settle_ramp_ground(terrain,ramp,mask,nav["step"],lower_support)
+    nav["terrain"] = dict(w=len(terrain),h=len(terrain),x=0,y=0,z=game.pack(terrain,"<f4"))
+    doors = []
     clips = {variant:gate_lift(variant) for variant in (1,2)}
     for index,room in enumerate(nav["rooms"][:-1]):
         variant = 2 if index==2 else 1

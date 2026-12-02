@@ -2,7 +2,7 @@ const assert=require("node:assert/strict");
 const path=require("node:path");
 
 async function verifyCameraPaths(page){
-  const paths=await page.evaluate(()=>{
+  const measured=await page.evaluate(()=>{
     const r=window.__testRun,nav=r.nav,renderer=window.__mineRenderer;
     const methods=window.__mineRenderFrame;
     FiestaRenderer.prototype.frame=methods;
@@ -28,10 +28,29 @@ async function verifyCameraPaths(page){
       }
       results.push({steps,groundStep,cameraStep});
     }
+    const crossings=[];
+    for(const [x0,y0,x1,y1] of [[61,89,94,147],[90,25,109,53]]){
+      let samples=0,maximum=0;
+      for(let y=y0;y<y1;y+=.25)for(let x=x0;x<x1;x+=.25)for(const [dx,dy] of [[.5,0],[0,.5]]){
+        if(!nav.fits(x,y)||!nav.fits(x+dx,y+dy))continue;
+        const p={x,y};nav.move(p,dx,dy);
+        if(Math.hypot(p.x-x-dx,p.y-y-dy)>.001)continue;
+        samples++;
+        maximum=Math.max(maximum,Math.abs(renderer.groundHeight(x,y)-renderer.groundHeight(p.x,p.y)));
+      }
+      crossings.push({samples,maximum});
+    }
+    const side={x:82,y:112},start=renderer.groundHeight(side.x,side.y);
+    nav.move(side,1,0);
+    const reach=side.x,sideStep=Math.abs(renderer.groundHeight(side.x,side.y)-start);
+    nav.move(side,-1,0);
     Object.assign(r.player,original);renderer.forceCamera=true;
-    return results;
+    return {paths:results,crossings,sideStep,reach,back:side.x};
   });
-  assert(paths.every(p=>p.steps>0&&p.groundStep<1.1&&p.cameraStep<.55),JSON.stringify(paths));
+  assert(measured.paths.every(p=>p.steps>0&&p.groundStep<1.1&&p.cameraStep<.55),JSON.stringify(measured.paths));
+  assert(measured.crossings.every(c=>c.samples>4000&&c.maximum<1.1),JSON.stringify(measured.crossings));
+  assert(Math.abs(measured.reach-83)<.001&&Math.abs(measured.back-82)<.001&&measured.sideStep<.12,
+    JSON.stringify(measured));
 }
 
 module.exports=async function verifyMine(page,dir){
