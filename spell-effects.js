@@ -9,7 +9,7 @@
     attribute float aRadius,aAge;
     uniform mat4 uNode;
     uniform mat3 uBasis;
-    uniform vec4 uObject,uView;
+    uniform vec4 uObject,uView,uUV;
     uniform vec2 uOrigin,uPitch;
     uniform vec3 uStyle;
     uniform float uTrail;
@@ -36,7 +36,7 @@
       }
       gl_Position=vec4(uOrigin+offset*uView.xy,0.,1.);
       gl_PointSize=max(1.,aRadius*2.*uObject.z*uView.z);
-      vUV=aUV;vColor=vec4(aColor.rgb,aColor.a*uObject.w);
+      vUV=aUV*uUV.xy+uUV.zw;vColor=vec4(aColor.rgb,aColor.a*uObject.w);
     }`;
   const fragment = `
     precision highp float;
@@ -75,7 +75,7 @@
       gl.linkProgram(program);
       if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
       this.loc={};
-      for(const key of ["uNode","uBasis","uObject","uOrigin","uPitch","uView","uStyle","uTrail"])
+      for(const key of ["uNode","uBasis","uObject","uOrigin","uPitch","uView","uStyle","uTrail","uUV"])
         this.loc[key]=gl.getUniformLocation(program,key);
       for(const key of ["aPosition","aUV","aColor","aRadius","aAge"])
         this.loc[key]=gl.getAttribLocation(program,key);
@@ -114,7 +114,7 @@
       gl.uniform3f(this.loc.uStyle,mode,blend[0]===0?1:0,alignBillboard?1:0);
       gl.bindTexture(gl.TEXTURE_2D,this.r.textures[texture]);
     }
-    clip(kind,stage,x,y,z,angle,age,scale=.043,trail=0,ground=false,basis=identityBasis){
+    clip(kind,stage,x,y,z,angle,age,scale=.043,trail=0,ground=false,basis=identityBasis,opacity=1){
       const clip=this.clips[kind]?.[stage];if(!clip)return;
       if(age<0)return;
       if(stage==="impact")age+=clip.impactOffset;
@@ -133,7 +133,9 @@
         const [alpha,texture]=part.frames[frame];if(alpha<=.002)continue;
         const alignBillboard=kind==="enemy_karatempler"&&stage==="flight"&&part.billboard;
         this.style(ground?3:part.billboard?2:0,part.blend,part.textures[texture],alignBillboard);
-        gl.uniform4f(l.uObject,co,si,scale,alpha);
+        gl.uniform4f(l.uObject,co,si,scale,alpha*opacity);
+        if(part.uvMotion)gl.uniform4fv(l.uUV,part.uvMotion[frame]);
+        else gl.uniform4f(l.uUV,1,1,0,0);
         const off=part.m.length===16?0:frame*16;
         gl.uniformMatrix4fv(l.uNode,false,part.m.subarray(off,off+16));
         gl.vertexAttrib4f(l.aColor,...part.tint,1);
@@ -143,7 +145,7 @@
       }
       if(ground)return;
       gl.uniformMatrix4fv(l.uNode,false,identity);
-      gl.uniform4f(l.uObject,co,si,scale,kind==="fog"?.19:1);gl.uniform1f(l.uTrail,trail);
+      gl.uniform4f(l.uObject,co,si,scale,kind==="fog"?.19:opacity);gl.uniform1f(l.uTrail,trail);
       gl.disableVertexAttribArray(l.aUV);gl.vertexAttrib2f(l.aUV,0,0);
       for(const em of clip.particles){
         const [start,count]=em.ranges[frame];if(!count)continue;
@@ -169,6 +171,7 @@
         }
         // Keep the character readable: cast cues use only their native ground rune.
         if(f.stage==="cast"){
+          if(f.kind==="iceMeteor")this.clip(f.kind,"cast",f.x,f.y,.65,f.angle||0,age,.026);
           if(f.kind.startsWith("hunter_")){
             const kind=f.kind==="hunter_poison"&&run.weaponType==="crossbow"?"hunter_poison_crossbow":f.kind;
             this.clip(kind,"cast",run.player.x,run.player.y,.09,(run.player.cast?.angle||0)-r.cam.angle,age,.035);
@@ -181,8 +184,10 @@
           this.clip(f.kind,"flight",f.x+dx*progress,f.y+dy*progress,.9,Math.atan2(-dx,dy),age,.055,80);
         }else{
           const cast=f.stage==="cast",p=cast?run.player:f;
-          const scale=f.radius?f.radius/135:.043;
-          this.clip(f.kind,f.stage,p.x,p.y,f.ground||f.kind==="aura"||f.kind==="hunter_multi"?.1:.6,f.angle??0,age,scale);
+          // The original Citra ground circles are roughly 300 native units across their radius.
+          const scale=f.radius?f.radius/(["iceMeteor","stormCast"].includes(f.kind)?300:135):.043;
+          const opacity=f.kind==="stormCast"?.55:f.kind==="iceMeteor"?.76:1;
+          this.clip(f.kind,f.stage,p.x,p.y,f.ground||f.kind==="aura"||f.kind==="hunter_multi"?.1:.6,f.angle??0,age,scale,0,false,identityBasis,opacity);
         }
       }
       if(ground&&run.dungeon && this.clips.fog){
@@ -197,6 +202,15 @@
             this.clip('fog','flight',x,y,.1,0,run.time+x*.29+y*.16,.038);
           }
         }
+      }
+      if(!ground&&run.area==="mine")for(const hazard of run.dungeon.hazards){
+        if(hazard.kind!=="tornado")continue;
+        // Hold the authored rotation in motion without restarting the KF's fade-in.
+        const duration=this.clips.mineTornado?.flight?.duration;
+        if(!duration)continue;
+        const age=run.time-hazard.start;
+        const sample=age<.52?age:.52+(age-.52)%Math.min(.74,duration-.53);
+        this.clip("mineTornado","flight",hazard.x,hazard.y,.14,0,sample,.030,0,false,identityBasis,.74);
       }
       if(!ground)for(const s of run.shots){
         const age=run.time-s.start;

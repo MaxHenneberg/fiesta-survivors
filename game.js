@@ -74,12 +74,14 @@
       {id:"torturerBlow", name:"Henkerschlag", hint:"Lenke den Schlag auf den Gitterbolzen", wait:2, windup:1.55, shape:"line", length:12, width:1.15, damage:1.65}
     ],
     icecitra: [
-      {id:"iceTail",name:"Schweifschlag",hint:"Aus dem Schweifbereich laufen",wait:2.8,windup:1.15,shape:"cone",radius:4.5,spread:1.05,damage:1},
-      {id:"iceMeteor",name:"Eismeteor",hint:"Zielkreis und Eisfeld meiden",wait:3.2,windup:1.55,shape:"circle",range:15,radius:3.2,damage:1.3}
+      {id:"iceMeteor",pattern:"meteors",name:"Eismeteore",hint:"Zielkreise und Eis meiden",wait:1.5,windup:1.25,shape:"circle",range:15,radius:2.9,damage:1.3},
+      {id:"iceTail",name:"Schweifschlag",hint:"Seitlich aus dem Fächer laufen",wait:.65,windup:.95,shape:"cone",radius:6.7,spread:1.18,damage:1.1},
+      {id:"iceMeteor",pattern:"frost",name:"Frostring",hint:"In die Mitte oder ganz hinaus",wait:1.3,windup:1.65,damage:1.4}
     ],
     stormcitra: [
-      {id:"stormTail",name:"Schweifschlag",hint:"Aus dem Schweifbereich laufen",wait:2.7,windup:1.1,shape:"cone",radius:5,spread:1.1,damage:1},
-      {id:"stormCast",name:"Tornado",hint:"Zielkreis und Tornado meiden",wait:2.45,windup:1.45,shape:"circle",range:15,radius:3.25,damage:1.2}
+      {id:"stormCast",pattern:"tornado",name:"Kreuztornados",hint:"Zielkreis und Windbahn meiden",wait:1.2,windup:1.2,shape:"circle",range:18,radius:3.3,damage:1.4},
+      {id:"stormTail",name:"Schweifschlag",hint:"Seitlich aus dem Fächer laufen",wait:.55,windup:.9,shape:"cone",radius:7.6,spread:1.28,damage:1.2},
+      {id:"stormCast",pattern:"sectors",name:"Drehsturm",hint:"In die freien Sektoren wechseln",wait:1,windup:1.35,damage:1.45}
     ],
     mirror: [{id:"mirrorEcho",name:"Gegenangriff",hint:"Wechsle deine Position",wait:2.2}]
   };
@@ -166,6 +168,17 @@
         if(this.wall(k)||this.distance[k]>=0)continue;
         this.queue[tail++]=k;this.distance[k]=this.distance[i]+1;
       }}
+    }
+    pathFrom(index,limit=this.size){
+      const path=[];
+      if(!(this.distance[index]>=0))return path;
+      for(let i=index;i!==this.target&&path.length<limit;){
+        path.push(this.point(i));
+        const next=[i-1,i+1,i-this.w,i+this.w].find(k=>this.distance[k]===this.distance[i]-1);
+        if(next===undefined)break;
+        i=next;
+      }
+      return path.reverse();
     }
     move(a,dx,dy,r=.16,allows=()=>true){
       const parts=Math.max(1,Math.ceil(Math.hypot(dx,dy)/.16));
@@ -277,7 +290,13 @@
       const duration=this.nav.rooms[state.room].gate?.duration||0;
       this.events.push("mine-door");
       if(duration>0){
-        state.doorMotion={index:state.room,start:this.time,end:this.time+duration};
+        const {rect,exit}=this.nav.rooms[state.room];
+        const radius=Math.max(rect[2]-rect[0],rect[3]-rect[1])+6;
+        const cells=this.nav.roomCells[state.room].filter(i=>{
+          const p=this.nav.point(i);return Math.hypot(p.x-exit[0],p.y-exit[1])<radius;
+        });
+        const approach=this.nav.point(this.nav.nearest(exit[0],exit[1],cells));
+        state.doorMotion={index:state.room,start:this.time,end:this.time+duration,approach};
       }else this.finishMineDoor();
     }
     finishMineDoor(){
@@ -297,20 +316,22 @@
       state.followups=state.followups.filter(impact=>{
         if(this.time<impact.at)return true;
         const {id,shape,damage,sweep}=impact;
-        if(this.shapeHits(shape,p))this.damagePlayer(damage);
-        this.mineImpact(id,shape,sweep);
+        if(this.shapeHits(shape,p))this.damagePlayer(damage,false,id==="iceMeteor"?.14:.18);
+        this.mineImpact(id,shape,sweep,impact.visualOnly);
         return false;
       });
       state.hazards=state.hazards.filter(hazard=>{
         if(this.time>=hazard.until)return false;
+        if(hazard.kind==="ice"&&this.time>=hazard.next&&this.shapeHits(hazard,p)&&
+          this.damagePlayer(mob.icecitra.base_dmg*.58,false,.075))hazard.next=this.time+1.15;
         if(hazard.kind==="tornado"){
-          const length=separation(hazard,p);
-          if(hazard.sweep)nav.move(hazard,hazard.dx*dt*2.9,hazard.dy*dt*2.9,.1);
-          else if(length>.1)nav.move(hazard,(p.x-hazard.x)/length*dt*2.25,(p.y-hazard.y)/length*dt*2.25,.1);
-          if(separation(hazard,p)<1.05&&this.time>=hazard.next){
-            hazard.next=this.time+.8;
-            this.damagePlayer(mob.stormcitra.base_dmg*.58);
-          }
+          const goal=hazard.sweep?null:nav.toward(hazard,p);
+          const length=goal?separation(hazard,goal):1;
+          const vx=goal?(goal.x-hazard.x)/Math.max(.15,length):hazard.dx;
+          const vy=goal?(goal.y-hazard.y)/Math.max(.15,length):hazard.dy;
+          nav.move(hazard,vx*dt*3.65,vy*dt*3.65,.12);
+          if(separation(hazard,p)<1.2&&this.time>=hazard.next&&
+            this.damagePlayer(mob.stormcitra.base_dmg*.72,false,.11))hazard.next=this.time+.68;
         }
         return true;
       });
@@ -322,15 +343,16 @@
         if(!nav.insideRoom(nav.rooms[state.room+1],p))return;
         state.room++;state.stage++;state.elapsed=0;state.crossing=false;this.bossSent=false;
         this.wave=state.stage+1;this.spawnClock=0;
-        state.awaitingArena=state.stage===2&&Boolean(nav.rooms[state.room].encounterRadius);
-        this.events.push(state.awaitingArena?"mine-ramp":"mine-stage");
+        state.awaitingArena=[1,2,4].includes(state.stage);
+        this.events.push(state.stage===2?"mine-ramp":"mine-stage");
       }
       if(!nav.insideRoom(nav.rooms[state.room],p))return;
       const {stage}=state;
       const room=nav.rooms[state.room];
       if(state.awaitingArena){
         const [x,y]=room.target;
-        if(Math.hypot(p.x-x,p.y-y)>room.encounterRadius-5)return;
+        const reach=state.stage===2?(room.encounterRadius??21)-5:10;
+        if(Math.hypot(p.x-x,p.y-y)>reach||!this.lineOfSight(p,{x,y}))return;
         state.awaitingArena=false;this.events.push("mine-stage");
       }
       const end=mob.wave_scaling[stage].duration;
@@ -346,13 +368,7 @@
         if(stage===1&&!this.boss&&this.bossSent&&!this.enemies.some(e=>e.hp>0))this.openMineDoor();
         return;
       }
-      if(state.rescue){
-        if(!this.enemies.some(e=>e.hp>0)){
-          state.npcs=[];state.rescue=false;
-          this.events.push("mine-rescue");this.openMineDoor();
-        }
-        return;
-      }
+      if(state.rescue)return;
       if(state.elapsed<end){
         const {spawn}=mob,wave=mob.wave_scaling[stage];
         if(this.spawnClock<=0&&this.enemies.length<spawn.max_enemies){
@@ -361,7 +377,7 @@
         }
         return;
       }
-      if(state.stage===2){
+      if(state.stage===2&&!this.enemies.some(e=>e.hp>0)){
         state.stage=3;state.elapsed=0;this.wave=4;
         this.events.push("mine-stage");
       }else if(!this.enemies.some(e=>e.hp>0)){
@@ -372,12 +388,55 @@
           state.npcs=[{...center,type:"foraschief",angle:0,h:2.2,z:0,seed:0,stationary:true}];
           for(let index=0;index<4;index++){
             const angle=index*Math.PI/2;
-            this.spawn("devilwarrior",0,0,[center.x+Math.cos(angle)*2,center.y+Math.sin(angle)*2]);
+            const guard=this.spawn("devilwarrior",0,0,[center.x+Math.cos(angle)*2,center.y+Math.sin(angle)*2]);
+            if(guard)guard.mineGuard=true;
           }
           state.rescue=true;
           this.events.push("mine-rescue-start");
         }
       }
+    }
+    mineObjective(){
+      const state=this.dungeon;
+      if(this.area!=="mine"||!state||!["playing","paused","upgrade"].includes(this.phase))return null;
+      const nav=this.nav,p=this.player;
+      const nearestEnemy=enemies=>enemies.reduce((closest,enemy)=>{
+        const score=e=>{
+          const distance=nav.distance[nav.cell(e.x,e.y)];
+          return distance>=0?distance:nav.size+separation(e,p);
+        };
+        return !closest||score(enemy)<score(closest)?enemy:closest;
+      },null);
+      if(state.rescue){
+        const chief=state.npcs[0];
+        const guards=this.enemies.filter(e=>e.mineGuard&&e.hp>0);
+        const guard=nearestEnemy(guards);
+        const ready=!guard&&separation(p,chief)<2.05&&this.lineOfSight(p,chief);
+        return {target:guard||chief,chief,guards,ready,text:guard?`Foras-Häuptling befreien · Bewacher ${4-guards.length}/4`:
+          ready?"E · Foras-Häuptling befreien":"Zum Foras-Häuptling · 4/4"};
+      }
+      if(state.doorMotion)return {target:state.doorMotion.approach,text:"Tor öffnet sich"};
+      const unfinishedFight=state.stage===1&&this.bossSent&&!this.boss;
+      const unfinishedWave=(state.stage===0||state.stage===2||state.stage===3)&&
+        state.elapsed>=mapOf(this.area).mob.wave_scaling[state.stage].duration;
+      if(unfinishedFight||unfinishedWave){
+        const remaining=this.enemies.filter(e=>e.hp>0);
+        const target=nearestEnemy(remaining);
+        if(target)return {target,enemies:remaining,text:`Verbleibende Gegner · ${remaining.length}`};
+      }
+      if(state.crossing||state.awaitingArena){
+        const room=state.room+(state.crossing?1:0);
+        const [x,y]=nav.rooms[room].target;
+        return {target:{x,y},text:["","Zu Eis-Citra","Zum Foras-Häuptling","Zu Sturm-Citra"][room]};
+      }
+      return null;
+    }
+    rescueMineChief(){
+      const objective=this.mineObjective();
+      if(this.phase!=="playing"||!objective?.ready)return false;
+      this.dungeon.npcs=[];this.dungeon.rescue=false;
+      this.events.push("mine-rescue");this.openMineDoor();
+      return true;
     }
     mineReinforcements(storm){
       const state=this.dungeon,boss=this.boss,late=boss.hp<boss.maxHP*.35;
@@ -388,23 +447,58 @@
       for(const type of groups.slice(0,Math.max(0,cap-count)))this.spawn(type,5,11);
       state.nextAdd=this.time+(storm?(late?6:9):(late?9:13));
     }
-    mineImpact(id,shape,sweep=false){
+    mineImpact(id,shape,sweep=false,visualOnly=false){
       const ice=id==="iceMeteor",state=this.dungeon;
-      this.spellEffect(id,"impact",shape,{radius:shape.radius,ground:true});
-      const kind=ice?"ice":"tornado",limit=ice?4:3;
+      if(shape.type==="cone"){
+        const point={x:shape.x+shape.dx*5,y:shape.y+shape.dy*5};
+        this.spellEffect(id,"impact",point,{radius:4,ground:true});
+      }else this.spellEffect(id,"impact",shape,{radius:Math.min(shape.radius,7),ground:true});
+      if(visualOnly)return;
+      const kind=ice?"ice":"tornado",limit=ice?5:4;
       if(state.hazards.filter(hazard=>hazard.kind===kind).length>=limit)return;
-      state.hazards.push({...shape,kind,sweep,until:this.time+(ice?5:7),next:this.time+.8});
+      state.hazards.push({...shape,kind,sweep,start:this.time,until:this.time+(ice?5.4:6.2),next:this.time+.25});
     }
-    queueMineFollowup(cast,stats,ice){
-      const {x,y}=this.player;
-      const shape={...cast.shape,x,y,radius:ice?2.7:2.6};
-      if(!ice){
-        const {dx,dy}=cast.shape;
-        // The second tornado sweeps across the arena rather than pursuing the player.
-        shape.dx=-dy;shape.dy=dx;
+    minePattern(boss,cast){
+      const {skill,shape}=cast,state=this.dungeon,nav=this.nav,p=this.player;
+      const [x,y]=nav.rooms[state.room].target;
+      const {pattern,id}=skill;
+      const ice=id==="iceMeteor",damage=mapOf(this.area).mob[boss.type].base_dmg*skill.damage;
+      const late=boss.hp<boss.maxHP*(ice?.65:.55);
+      const schedule=(area,delay=0,{sweep=false,visualOnly=false}={})=>{
+        state.followups.push({id,pattern,shape:area,sweep,visualOnly,start:this.time,at:cast.impact+delay,damage});
+      };
+      if(pattern==="frost"){
+        const ring={type:"circle",x,y,radius:late?11.8:10,inner:late?3.35:4.25};
+        schedule(ring,0,{visualOnly:true});
+        if(late)schedule({...ring,radius:ring.inner,inner:0},1.6,{visualOnly:true});
+      }else if(pattern==="sectors"){
+        const heading=Math.atan2(p.y-y,p.x-x);
+        for(const [turn,delay] of [[0,0],[Math.PI/2,1.05],...(late?[[Math.PI,2.1]]:[])]){
+          for(const reverse of [0,Math.PI]){
+            const angle=heading+turn+reverse;
+            schedule({type:"cone",x,y,dx:Math.cos(angle),dy:Math.sin(angle),radius:21,spread:late?.70:.63},
+              delay,{visualOnly:true});
+          }
+        }
+      }else{
+        const target=(tx,ty)=>nav.point(nav.nearest(tx,ty,nav.roomCells[state.room]));
+        const vx=p.move?p.dx:shape.dx,vy=p.move?p.dy:shape.dy;
+        const lead=target(p.x+vx*4.9,p.y+vy*4.9);
+        if(ice){
+          schedule({...shape,...lead,radius:3.2},.48);
+          if(late){
+            const flank=target(p.x-vy*4,p.y+vx*4);
+            schedule({...shape,...flank,radius:2.9},.96);
+          }
+        }else{
+          const start=target(lead.x-vx*3,lead.y-vy*3);
+          schedule({...shape,...start,dx:vx,dy:vy,radius:2.8},.50,{sweep:true});
+          if(late){
+            const side=target(lead.x-vy*5,lead.y+vx*5);
+            schedule({...shape,...side,dx:vy,dy:-vx,radius:2.7},.95,{sweep:true});
+          }
+        }
       }
-      this.dungeon.followups.push({id:cast.skill.id,shape,sweep:!ice,
-        start:this.time,at:this.time+(ice?1.15:1.05),damage:stats.base_dmg*(ice?.9:1)});
     }
     updateDungeon(dt){
       const state=this.dungeon,nav=this.nav,rooms=nav.rooms,p=this.player;
@@ -500,11 +594,12 @@
         seed:this.random()*10,id:++this.nextId};
       this.enemies.push(e);return e;
     }
-    damagePlayer(damage,unavoidable=false){
+    damagePlayer(damage,unavoidable=false,minimumFraction=0){
       const p=this.player,config=balance().player;
       if(!unavoidable&&p.inv>0)return false;
       if(!unavoidable&&p.hunter_dodge&&this.random()<p.hunter_dodge){p.inv=config.dodge_invulnerability;return false;}
-      p.hp=Math.max(0,p.hp-Math.max(1,Math.ceil(damage*100/(100+(p.defense||0)*config.defense_coefficient))));
+      const mitigated=damage*100/(100+(p.defense||0)*config.defense_coefficient);
+      p.hp=Math.max(0,p.hp-Math.max(1,Math.ceil(mitigated),Math.ceil(p.maxHP*minimumFraction)));
       p.inv=config.invulnerability;
       this.events.push("hurt");
       this.fx("ring",p.x,p.y,"#ff907e",.4,1.2);
@@ -543,10 +638,6 @@
         const fallback=this.classId==="hunter"?"hunter_power":"fire";
         skill={...skill,...mirrorAttacks[this.classId][this.lastEcho?.id||fallback]};
       }
-      if(skill.id==="iceMeteor"&&boss.hp<=boss.maxHP*.6)
-        skill={...skill,name:"Doppelter Eismeteor",hint:"Nach dem Einschlag weiterlaufen"};
-      if(skill.id==="stormCast"&&boss.hp<=boss.maxHP*.7)
-        skill={...skill,name:"Doppelter Tornado",hint:"Einer folgt, einer zieht vorbei"};
       const target=boss.type==="mirror"&&this.lastEcho?this.lastEcho:this.player;
       const vx=target.x-boss.x,vy=target.y-boss.y,dist=Math.hypot(vx,vy);
       const dx=dist?vx/dist:Math.sin(boss.angle),dy=dist?vy/dist:-Math.cos(boss.angle);
@@ -565,6 +656,7 @@
         }
       }
       if(skill.id==="iceMeteor")this.spellEffect(skill.id,"cast",boss,{angle:boss.angle});
+      if(skill.pattern)this.minePattern(boss,cast);
       if(skill.id==="maraMirror")cast.maraClue=mirrorColors[Math.floor(this.random()*mirrorColors.length)];
       if(skill.id==="zombieDrain"){
         cast.cover=this.findDrainCover(boss);
@@ -750,12 +842,9 @@
           this.spellEffect(skill.id,"impact",boss,{angle:boss.angle});
           break;
         case "iceMeteor":
-        case "stormCast": {
-          const ice=skill.id==="iceMeteor";
-          this.mineImpact(skill.id,shape);
-          if(boss.hp<=boss.maxHP*(ice?.6:.7))this.queueMineFollowup(cast,stats,ice);
+        case "stormCast":
+          if(shape)this.mineImpact(skill.id,shape);
           break;
-        }
         case "torturerChain":
           this.spellEffect(skill.id,"impact",boss,{angle:boss.angle,ground:true});
           if(this.shapeHits(shape,p)&&!this.gateBetween(boss,p))boss.pullUntil=this.time+.35;
@@ -852,7 +941,8 @@
           cast.resolved=true;
           const {skill,shape}=cast,p=this.player;
           if(shape&&!skill.leap&&skill.id!=="torturerChain"&&this.shapeHits(shape,p)&&!this.gateBetween(boss,p)){
-            this.damagePlayer(stats.base_dmg*skill.damage);
+            const mineDamage=boss.type==="stormcitra"?.18:boss.type==="icecitra"?.14:0;
+            this.damagePlayer(stats.base_dmg*skill.damage,false,mineDamage);
           }
           this.resolveBossSkill(boss,cast,stats);
           if(this.phase!=="playing"||boss.maraPuzzle)return true;
@@ -874,7 +964,7 @@
         boss.cast=null;
         boss.skillIndex=boss.retryPuzzle?1:(boss.skillIndex+1)%boss.skills.length;
         boss.retryPuzzle=false;
-        const pace=boss.type==="stormcitra"&&boss.hp<boss.maxHP*.35?.72:1;
+        const pace=boss.type==="stormcitra"&&boss.hp<boss.maxHP*.35?.62:1;
         boss.nextCast=cast.end+boss.skills[boss.skillIndex].wait*pace;
       }
       if(this.time>=boss.nextCast){
@@ -890,6 +980,13 @@
       if(boss.drain)return {skill:bossSkills.zombieking[0],phase:"channel",remaining:Math.max(0,boss.drain.until-this.time),total:3.1};
       const cast=boss.cast;
       if(cast?.coverLead&&this.time<cast.start)return {skill:cast.skill,phase:"prepare",remaining:cast.start-this.time,total:cast.coverLead};
+      if(this.area==="mine"&&(!cast||cast.resolved)){
+        const upcoming=this.dungeon.followups.find(impact=>impact.at>this.time&&impact.at-this.time<=1.55);
+        if(upcoming){
+          const skill=boss.skills.find(candidate=>candidate.pattern===upcoming.pattern);
+          return {skill,phase:"warning",remaining:upcoming.at-this.time,total:1.55};
+        }
+      }
       if(cast)return {skill:cast.skill, phase:cast.resolved?"impact":"warning",
         remaining:Math.max(0,cast.impact-this.time), total:cast.skill.windup};
       const skill=boss.skills[boss.skillIndex];

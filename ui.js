@@ -183,6 +183,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
       if(run.phase==="playing"||run.phase==="paused"){e.preventDefault();if(!e.repeat)pause();}return;
     }
     if(run.phase!=="playing")return;
+    if(e.code==="KeyE"&&area==="mine"&&!e.repeat&&run.rescueMineChief()){e.preventDefault();return;}
     if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space","KeyW","KeyA","KeyS","KeyD"].includes(e.code)){
       e.preventDefault();pressed.add(e.code);if(e.code==="Space"&&!e.repeat)run.dash();
     }
@@ -322,6 +323,9 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
     $("time").textContent=area==="mine"&&(run.boss?.hp>0||run.dungeon?.crossing||run.dungeon?.doorMotion||run.dungeon?.awaitingArena||run.dungeon?.rescue)?
       "—":clock(Math.ceil(wave.secondsLeft));
     $("wave").textContent=wave.index+"/"+wave.total;
+    const objective=run.mineObjective(),guide=$("mineObjective");
+    guide.hidden=!objective;
+    if(guide.textContent!==(objective?.text||""))guide.textContent=objective?.text||"";
     $("kills").textContent=run.kills;
     $("dashLabel").textContent=p.dash>0?p.dash.toFixed(1).replace(".",",")+" s":"Spurt";$("dash").disabled=p.dash>0;
     updateBossTarget(run.boss);
@@ -353,7 +357,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
         if(event==="mine-door-open")toast("Das Tor ist offen.");
         if(event==="mine-ramp")toast("Folge der Rampe in die große Kammer.",3);
         if(event==="mine-stage"&&[2,3].includes(run.dungeon.stage))toast("Teufelskrieger · Welle "+(run.dungeon.stage-1)+"/2");
-        if(event==="mine-rescue-start")toast("Befreie den umzingelten Foras-Häuptling.",4);
+        if(event==="mine-rescue-start")toast("Besiege die vier Bewacher des Foras-Häuptlings.",4);
         if(event==="mine-rescue")toast("Der Foras-Häuptling ist befreit.");
         if(event==="mine-finish")toast("Der Foras-Häuptling dankt dir.",3);
         if(event==="wave")toast("Welle "+run.wave);if(event==="boss")toast(bossDefinition().name+" erscheint!");

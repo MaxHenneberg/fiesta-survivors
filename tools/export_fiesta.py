@@ -58,7 +58,6 @@ MINE_ACTORS = {
     "foraschief": ("ForasChief", "ForasChief_Bip01_Run.kf", "ForasChief_Bip01_Stand.kf"),
     "icecitra": ("SW_FCitrie", "SW_FCitrie_Bip01_Run.kf", "SW_FCitrie_Bip01_Stand.kf"),
     "stormcitra": ("SW_FCitrie", "SW_FCitrie_Bip01_Run.kf", "SW_FCitrie_Bip01_Stand.kf"),
-    "minetornado": ("SW_Tornado", "SW_Tornado_Main_Skill01_W.kf", None),
 }
 MINE_VARIANTS = {"icecitra": "SW_ICitrie.dds", "stormcitra": "SW_SCitrie.dds"}
 BOSS_ATTACKS = {
@@ -330,6 +329,10 @@ def actors():
         path = CLIENT / "reschar" / folder
         d = read(path / (folder+".nif"))
         gs = [g for g in d.blocks if valid_geom(g) and source(g) and (key not in ("mage","skeleton","skelknight","skelwarrior","skelarcher","goblin","goblinmage","goblinking") or not g.flags&1)]
+        if key in ("icemurumuru", "stormmurumuru"):
+            # Unskinned fragments in these NIFs are dormant visual-effect layers.
+            # Only the native skinned body belongs in the opaque combat pass.
+            gs = [part for part in gs if part.skin_instance]
         clips = []
         for fname, count in ((run, 10), (idle, 6)):
             if fname:

@@ -99,7 +99,11 @@ module.exports=async function verifyMine(page,dir){
       &&["life_ring","power_ring","life_amulet"].every(id=>assets.dropIcons[id]?.startsWith("data:image/"))
       &&window.__testAudio.some(a=>a.src===window.__testMedia.mineMusic)
       &&Boolean(window.__testMedia.mineDoor)
-      &&assets.actors.minetornado?.some(model=>new Set(model.frames).size>=5)
+      &&assets.spellEffects.mineTornado?.flight?.layers.some(layer=>layer.uvMotion?.length&&new Set(layer.frames.map(frame=>frame[0])).size>=5)
+      &&["icemurumuru","stormmurumuru"].every(id=>assets.actors[id]?.length===1)
+      &&mine.scene.filter(m=>m.mineRoof).length===2
+      &&mine.scene.some(m=>m.mineShell&&!m.mineRoof)
+      &&mine.scene.some(m=>m.t.toLowerCase().includes("crystal")&&!m.mineShell)
       &&["iceMeteor","stormCast"].every(id=>assets.spellEffects[id]?.impact)
       &&["iceTail","iceMeteor","stormTail","stormCast"].every(id=>assets.bossAttacks[id]?.count>0);
   }));
@@ -119,17 +123,29 @@ module.exports=async function verifyMine(page,dir){
     const advance=()=>Object.getPrototypeOf(r).tick.call(r,.02);
     const clear=()=>{for(const e of r.enemies.filter(e=>e.hp>0))r.hurt(e,e.hp);};
     const end=()=>{r.dungeon.elapsed=FiestaBalance.maps.mine.mob.wave_scaling[r.dungeon.stage].duration;advance();};
-    const enter=i=>{const [x,y]=r.nav.rooms[i].target;Object.assign(p,r.nav.point(r.nav.nearest(x-5,y-2,r.nav.roomCells[i])));advance();};
+    const enter=i=>{
+      const [x,y]=r.nav.rooms[i].target;
+      const goal=r.nav.point(r.nav.nearest(x-5,y-2,r.nav.roomCells[i]));
+      Object.assign(p,r.lineOfSight(goal,{x,y})?goal:{x,y});
+      advance();
+    };
     const open=()=>{const {index,end}=r.dungeon.doorMotion,door=r.nav.cell(...r.nav.rooms[index].exit);
       if(!r.nav.wall(door))throw Error("passage opened before original gate animation");
       r.time=end;advance();
       if(r.nav.wall(door))throw Error("passage remains solid after original gate animation");
     };
     window.__mineTest={advance,clear,end,enter,open};
-    clear();end();open();
+    clear();end();
+    const approach=r.mineObjective().target;
+    if(!r.nav.insideRoom(r.nav.rooms[0],approach))throw Error("guide must stop at the pending gate");
+    open();advance();
+    const target=r.mineObjective().target,route=r.nav.pathFrom(r.nav.cell(target.x,target.y));
+    const [left,bottom,right,top]=r.nav.rooms[0].rect;
+    if(route.length<10||!route.every(p=>r.nav.fits(p.x,p.y))||
+       !route.some(p=>p.x>=left&&p.x<right&&p.y>=bottom&&p.y<top))throw Error("guide must follow native walkable cells through the gate");
     const opened=!r.nav.wall(r.nav.cell(...r.nav.rooms[0].exit));
     enter(1);
-    r.boss.hp=r.boss.maxHP*.5;r.announceBossSkill(r.boss,r.boss.skills[1]);
+    r.boss.hp=r.boss.maxHP*.5;r.announceBossSkill(r.boss,r.boss.skills[0]);
     return {open:opened,type:r.boss.type,skill:r.boss.cast.skill.id,round:r.dungeon.stage};
   });
   assert.deepEqual(first,{open:true,type:"icecitra",skill:"iceMeteor",round:1});
@@ -144,11 +160,23 @@ module.exports=async function verifyMine(page,dir){
     const firstItem=window.__testProfile.jewelry[0];
     enter(2);clear();end();clear();end();
     const rescue=r.dungeon.npcs[0]?.type;
-    clear();advance();open();enter(3);
-    r.boss.hp=r.boss.maxHP*.5;r.announceBossSkill(r.boss,r.boss.skills[1]);
-    return {ice,firstItem,rescue,boss:r.boss.type,stage:r.dungeon.stage};
+    if(r.mineObjective()?.guards?.length!==4||r.rescueMineChief())throw Error("guards must block the rescue");
+    clear();
+    Object.assign(r.player,r.nav.point(r.nav.nearest(109,120,r.nav.roomCells[2])));advance();
+    if(r.dungeon.doorMotion||r.rescueMineChief())throw Error("rescue requires approaching the chief");
+    Object.assign(r.player,r.dungeon.npcs[0]);advance();
+    if(!r.mineObjective().ready)throw Error("missing rescue prompt");
+    return {ice,firstItem,rescue};
   });
-  assert.deepEqual(second,{ice:"ice",firstItem:"life_ring",rescue:"foraschief",boss:"stormcitra",stage:4});
+  assert.deepEqual(second,{ice:"ice",firstItem:"life_ring",rescue:"foraschief"});
+  await page.waitForFunction(()=>document.querySelector("#mineObjective").textContent.includes("E ·"));
+  await page.keyboard.press("e");
+  assert.deepEqual(await page.evaluate(()=>{
+    const r=window.__testRun,{open,enter}=window.__mineTest;
+    open();enter(3);
+    r.boss.hp=r.boss.maxHP*.5;r.announceBossSkill(r.boss,r.boss.skills[0]);
+    return [r.boss.type,r.dungeon.stage];
+  }),["stormcitra",4]);
   await page.waitForFunction(()=>document.querySelector("#bossTimer").dataset.phase==="warning");
   await page.screenshot({path:path.join(dir,"mine-storm-warning.png")});
   const victory=await page.evaluate(()=>{

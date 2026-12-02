@@ -27,7 +27,8 @@
   const fragment = `
     precision highp float;
     uniform sampler2D uTex,uTown,uShip,uWater,uFoliage,uWeaponTex;
-    uniform float uWeaponGlow,uDungeon,uMirror,uDarkness,uMineCut;
+    uniform float uWeaponGlow,uDungeon,uMirror,uDarkness,uMineShell;
+    uniform vec3 uMineFocus;
     uniform vec3 uEchoTint;
     uniform vec4 uFogRoom[3],uThreshold[6];
     uniform vec3 uFogDepth;
@@ -104,7 +105,15 @@
         vec3 c=mix(vec3(.105,.32,.37),vec3(.18,.49,.52),.5+.5*sin(p.x*.19+p.y*.1));
         gl_FragColor=vec4(c+thin+glint*vec3(.22,.22,.16),1.);return;
       }
-      if(uMineCut>0. && vWorld.z>uMineCut)discard;
+      float opacity=1.;
+      if(uMineShell>.5){
+        // The rock shell is composited over the opaque scene. Reveal only
+        // surfaces in front of the player at the camera's projected depth.
+        float distance=length((gl_FragCoord.xy-uMineFocus.xy)/uViewport);
+        float foreground=smoothstep(.001,.009,uMineFocus.z-gl_FragCoord.z);
+        opacity=1.-(1.-smoothstep(.40,.69,distance))*foreground;
+        if(opacity<.004)discard;
+      }
       vec4 tex=texture2D(uTex,vUV);
       if(tex.a<.36)discard;
       if(uSurface.w>.5 && vWorld.z>uPlayer.z+.45 && length((gl_FragCoord.xy-uViewport*.5)/min(uViewport.x,uViewport.y))<.11
@@ -140,7 +149,7 @@
       }
       c=mix(c,c*vec3(.32,.22,.52),uMirror*.8);
       c=mix(c,uEchoTint*.7+c*.3,step(.01,length(uEchoTint))*.7);
-      gl_FragColor=vec4(c,1.);
+      gl_FragColor=vec4(c,opacity);
     }`;
   function binary(base64,Type){const str=atob(base64), bytes=new Uint8Array(str.length);
     for(let i=0;i<str.length;i++)bytes[i]=str.charCodeAt(i);return new Type(bytes.buffer);}
@@ -158,7 +167,7 @@
       gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
       gl.useProgram(program);
       this.locations={};
-      for(const n of ["uObject","uCamera","uView","uAnim","uTex","uTown","uShip","uWater","uFoliage","uWeaponTex","uWeaponGlow","uWaterFrame","uDungeon","uDarkness","uMineCut","uFogRoom[0]","uThreshold[0]","uFogDepth","uMirror","uEchoTint","uSurface","uPlayer","uViewport"])
+      for(const n of ["uObject","uCamera","uView","uAnim","uTex","uTown","uShip","uWater","uFoliage","uWeaponTex","uWeaponGlow","uWaterFrame","uDungeon","uDarkness","uMineShell","uMineFocus","uFogRoom[0]","uThreshold[0]","uFogDepth","uMirror","uEchoTint","uSurface","uPlayer","uViewport"])
         this.locations[n]=gl.getUniformLocation(program,n);
       for(const n of ["aPos","aNext","aNormal","aUV"]){this.locations[n]=gl.getAttribLocation(program,n);gl.enableVertexAttribArray(this.locations[n]);}
       this.locations.aOpacity=gl.getAttribLocation(program,"aOpacity");
@@ -237,7 +246,7 @@
     mesh(m){
       const gl=this.gl,indices=binary(m.i,Uint16Array);
       const mesh={p:this.buffer(binary(m.p,Float32Array)),n:this.buffer(binary(m.n,Int8Array)),
-        uv:this.buffer(binary(m.uv,Float32Array)),i:this.buffer(indices,gl.ELEMENT_ARRAY_BUFFER),count:indices.length,t:m.t,bounds:m.bounds,water:m.water,opacity:m.opacity?this.buffer(binary(m.opacity,Uint8Array)):null,terrain:m.t?.includes("/terrain-"),effectAnchors:m.effectAnchors,effectAxes:m.effectAxes,weaponId:m.weaponId,weaponSockets:m.weaponSockets,armorSlot:m.armorSlot,armorSet:m.armorSet};
+        uv:this.buffer(binary(m.uv,Float32Array)),i:this.buffer(indices,gl.ELEMENT_ARRAY_BUFFER),count:indices.length,t:m.t,bounds:m.bounds,mineShell:m.mineShell,mineRoof:m.mineRoof,water:m.water,opacity:m.opacity?this.buffer(binary(m.opacity,Uint8Array)):null,terrain:m.t?.includes("/terrain-"),effectAnchors:m.effectAnchors,effectAxes:m.effectAxes,weaponId:m.weaponId,weaponSockets:m.weaponSockets,armorSlot:m.armorSlot,armorSet:m.armorSet};
       if(m.frames)mesh.frames=m.frames.map(f=>this.buffer(Float32Array.from(binary(f,Int16Array),n=>n/4096)));
       return mesh;
     }
@@ -424,12 +433,17 @@
         return;
       }
       if(!dungeon&&!['moon','goblin','scaffold','mine'].includes(run.area))this.drawMesh(this.water,0,0,-8.0,1,0,1);
-      // WarBL was authored for a low camera. Cut roof and tall wall faces
-      // at playfield height for the top-down view while keeping the native base.
-      gl.uniform1f(l.uMineCut,mine?c.z+1.25:0);
+      if(mine){
+        const [sx,sy]=this.screen(p.x,p.y,.85);
+        const relativeY=-(p.x-c.x)*Math.sin(c.angle)+(p.y-c.y)*Math.cos(c.angle);
+        const depth=.5+(relativeY*this.cos-(this.groundHeight(p.x,p.y)+.85-c.z)*this.sin)/320;
+        gl.uniform3f(l.uMineFocus,sx*this.dpr,(this.h-sy)*this.dpr,depth);
+      }
+      const mineShells=[];
       for(const m of this.scene){
         const [x0,y0,x1,y1]=m.bounds;
         if(x1<c.x-radius||y1<c.y-radius||x0>c.x+radius||y0>c.y+radius)continue;
+        if(mine&&m.mineShell){if(!m.mineRoof)mineShells.push(m);continue;}
         if(m.water){
           gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
           const {frames,duration}=m.water;
@@ -442,9 +456,8 @@
           this.drawMesh(m,0,0,0,1,0,4);
           if(m.opacity)gl.disableVertexAttribArray(l.aOpacity);
           gl.depthMask(true);gl.disable(gl.BLEND);
-        }else this.drawMesh(m,0,0,0,1,0,0,0,null,!m.terrain);
+        }else this.drawMesh(m,0,0,0,1,0,0,0,null,!mine&&!m.terrain);
       }
-      gl.uniform1f(l.uMineCut,0);
       if(state)this.dungeonPassages(run,radius);
       if(!title&&run.area==="mine")this.drawMineDoors(run);
       this.drawOnTerrain=!!this.activeTerrain;
@@ -470,8 +483,6 @@
       }
       if(!title&&run.area==="mine"){
         actors.push(...(run.dungeon?.npcs||[]));
-        for(const hazard of run.dungeon?.hazards||[])if(hazard.kind==="tornado")
-          actors.push({...hazard,type:"minetornado",h:3.2,z:0,angle:0,seed:0});
       }
       if(!title)actors.push({type:run.classId==='hunter'?'hunter':'mage',x:p.x,y:p.y,z:0,h:2.18,angle:p.angle,hit:0,seed:0});
       // The original corridor vaults can sit between the overhead camera and
@@ -502,6 +513,14 @@
       gl.uniform3f(l.uEchoTint,0,0,0);
       if(run.pet)for(const mesh of this.petMeshes[run.pet.id]||[])this.drawMesh(mesh,run.pet.x,run.pet.y,.35+.12*Math.sin(this.step*5),.9,run.pet.angle);
       this.drawOnTerrain=false;
+      if(mineShells.length){
+        // Depth-test structural surfaces against the terrain and actors
+        // already drawn. Blended surfaces do not mask one another in depth.
+        gl.uniform1f(l.uMineShell,1);
+        gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+        for(const mesh of mineShells)this.drawMesh(mesh,0,0,0);
+        gl.depthMask(true);gl.disable(gl.BLEND);gl.uniform1f(l.uMineShell,0);
+      }
       if((this.portraitClock=(this.portraitClock||0)-dt)<=0){this.portraitClock=.25;this.portrait(run.classId,document.getElementById('hudPortrait'));}
       this.ctx.clearRect(0,0,this.w,this.h);
       if(run.boss?.hp>0 && FiestaBalance.maps[run.area || 'roumen'].mob[run.boss.type].portrait==='player' && this.lastMirrorPortrait!==run.boss){
@@ -607,7 +626,7 @@
       const sample=Math.max(0,Math.min(1,elapsed/phase.duration))*(phase.count-1),index=Math.floor(sample);
       return [phase.start+index,phase.start+Math.min(index+1,phase.count-1),sample-index];
     }
-    drawBossWarning(shape,intensity){
+    drawBossWarning(shape,intensity,mine=null){
       const c=this.ctx,brush=this.bossWarningBrush;
       const point=(x,y)=>[x,y];
       const arc=(radius,heading,length,steps)=>Array.from({length:steps+1},(_,i)=>{
@@ -628,7 +647,30 @@
         if(shape.inner)paths.push(arc(shape.inner,0,Math.PI*2,36));
       }
       c.save();
-      c.globalAlpha=.48+Math.max(0,Math.min(1,intensity))*.30;
+      const progress=Math.max(0,Math.min(1,intensity));
+      if(mine){
+        c.beginPath();
+        for(const path of paths){
+          c.moveTo(...this.screen(...path[0],.10));
+          for(let index=0;index<path.length;index++){
+            const [ax,ay]=path[index],[bx,by]=path[(index+1)%path.length];
+            const steps=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/.8));
+            for(let step=1;step<=steps;step++)
+              c.lineTo(...this.screen(ax+(bx-ax)*step/steps,ay+(by-ay)*step/steps,.10));
+          }
+          c.closePath();
+        }
+        c.globalAlpha=mine==="ice"?.21:.12+progress*.18;
+        c.fillStyle=mine==="storm"?"#da9cff":"#67d9ff";
+        c.fill("evenodd");
+        c.globalAlpha=mine==="ice"?.65:.65+progress*.35;
+        c.lineWidth=mine==="ice"?2:2.4;
+        if(mine==="ice"||intensity<.24)c.setLineDash([6,5]);
+        c.strokeStyle=mine==="storm"?"#f4acd3":"#8ce9ff";
+        c.stroke();c.restore();
+        return;
+      }
+      c.globalAlpha=.48+progress*.30;
       for(const path of paths){
         for(let i=0;i<path.length;i++){
           const [ax,ay]=path[i],[bx,by]=path[(i+1)%path.length];
@@ -655,16 +697,51 @@
       c.strokeStyle="#211815";c.lineWidth=5;c.strokeText(symbol,x,y);
       c.fillStyle=color;c.fillText(symbol,x,y);
     }
+    drawMineObjective(run){
+      const objective=run.mineObjective();
+      if(!objective?.target)return;
+      const c=this.ctx,nav=run.nav,{target,chief,guards,enemies}=objective;
+      if(chief)this.bossMarker(chief,"!", "#ffe3a2",2.4);
+      for(const enemy of guards||enemies||[])this.bossMarker(enemy,"◆","#ff9c6f",2.3);
+      if(objective.ready)return;
+      const cell=nav.cell(target.x,target.y);
+      if(this.mineGuide?.nav!==nav||this.mineGuide.cell!==cell||this.mineGuide.origin!==nav.target)
+        this.mineGuide={nav,cell,origin:nav.target,path:nav.pathFrom(cell)};
+      const points=this.mineGuide.path;
+      const stride=Math.max(2,Math.round(1.6/nav.step));
+      const first=2+Math.floor(run.time*4)%stride;
+      c.save();
+      for(let i=first;i<Math.min(points.length,first+stride*12);i+=stride){
+        const p=points[i],next=points[Math.min(points.length-1,i+1)];
+        const [x,y]=this.screen(p.x,p.y,.12),[nx,ny]=this.screen(next.x,next.y,.12);
+        if((x===nx&&y===ny)||x<-12||x>this.w+12||y<-12||y>this.h+12)continue;
+        c.save();c.translate(x,y);c.rotate(Math.atan2(ny-y,nx-x));
+        c.beginPath();c.moveTo(-5,-6);c.lineTo(3,0);c.lineTo(-5,6);
+        c.strokeStyle="#18140f";c.lineWidth=5;c.stroke();
+        c.strokeStyle="#fff0af";c.lineWidth=2.3;c.stroke();c.restore();
+      }
+      c.restore();
+    }
     drawBossMechanics(run,ring){
       const boss=run.boss;
       if(!boss||boss.hp<=0||run.phase==="lost"||run.phase==="won")return;
       const c=this.ctx,cast=boss.cast;
-      if(cast?.shape&&!cast.resolved){
-        this.drawBossWarning(cast.shape,(run.time-cast.start)/(cast.impact-cast.start));
+      const mine=run.area==="mine",theme=mine?(boss.type==="icecitra"?"frost":"storm"):null;
+      for(const hazard of run.dungeon?.hazards||[]){
+        if(hazard.kind==="ice")this.drawBossWarning(hazard,.2,"ice");
+        else if(hazard.kind==="tornado"){
+          this.drawBossWarning({type:"circle",x:hazard.x,y:hazard.y,radius:1.2},.08,"storm");
+          if(!hazard.sweep)continue;
+          const {x,y,dx,dy}=hazard;
+          this.drawBossWarning({type:"line",x,y,dx,dy,length:run.clearDistance(hazard,dx,dy,3.8),width:.65},.08,"storm");
+        }
       }
-      for(const hazard of run.dungeon?.hazards||[])if(hazard.kind==="ice")this.drawBossWarning(hazard,.2);
-      for(const impact of run.dungeon?.followups||[])
-        this.drawBossWarning(impact.shape,(run.time-impact.start)/(impact.at-impact.start));
+      if(cast?.shape&&!cast.resolved)
+        this.drawBossWarning(cast.shape,(run.time-cast.start)/(cast.impact-cast.start),theme);
+      for(const impact of run.dungeon?.followups||[]){
+        const remaining=impact.at-run.time;
+        if(remaining<=1.55)this.drawBossWarning(impact.shape,1-remaining/Math.min(1.55,impact.at-impact.start),theme);
+      }
       for(const echo of boss.echoImpacts||[]){
         const warning=1-(echo.at-run.time)/1.25;
         if(warning>=0)this.drawBossWarning(echo.shape,warning);
@@ -730,6 +807,7 @@
       const ring=(x,y,z,r,color,width=1.5)=>{const a=this.screen(x,y,z);
         c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.ellipse(a[0],a[1],r*scale,r*scale*this.sin,0,0,Math.PI*2);c.stroke();};
       this.drawBossMechanics(run,ring);
+      if(run.area==="mine")this.drawMineObjective(run);
       ring(p.x,p.y,.08,.54,p.inv>0?"#fff2a5":"rgba(137,255,224,.82)");
       for(const g of run.gems){
         if(g.weapon||g.armor){const [x,y]=this.screen(g.x,g.y,.4+.09*Math.sin(g.age*5)),s=Math.max(20,scale*.7),icon=this.itemDropIcons[g.weapon||g.armor];

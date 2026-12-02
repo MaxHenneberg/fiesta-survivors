@@ -163,13 +163,19 @@ def geometry(path, places, batches, terrain=None, ramp=None, lower_support=None)
                 if target is None:
                     raise ValueError(f"WarBL texture {filename} missing beside {path.name}")
                 tex = game.local_dds(target,"warbl")
+            # Keep all native triangles. Only structural shells can dissolve
+            # around the player/camera ray. Decoration and terrain stay opaque.
+            shell = name=="base_wall.dds" or (name=="lowbossroom_wall02.dds" and not floor)
+            # Two independent four-vertex covers close the original boss rooms
+            # from above. Keep them in the pack as roof geometry.
+            roof = shell and name=="lowbossroom_wall02.dds" and len(pos)==4 and np.ptp(pos[:,2])<.01
             sector = tuple((pos.mean(axis=0)[:2]//12).astype(int))
-            batches[tex,sector].append((pos,normals@transform[:3,:3],uv,indices))
+            batches[tex,sector,shell,roof].append((pos,normals@transform[:3,:3],uv,indices))
 
 
 def render_batches(batches):
     scene = []
-    for (tex,_),parts in batches.items():
+    for (tex,_,shell,roof),parts in batches.items():
         bucket = []
         count = 0
         def flush():
@@ -180,6 +186,10 @@ def render_batches(batches):
             lo,hi = v.min(axis=0),v.max(axis=0)
             item = game.mesh(v,np.concatenate(ns),np.concatenate(uvs),np.concatenate(indices),tex)
             item["bounds"] = [*lo[:2],*hi[:2]]
+            if shell:
+                item["mineShell"] = True
+            if roof:
+                item["mineRoof"] = True
             scene.append(item)
         for v,n,uv,idx in parts:
             if count+len(v)>=65536:
