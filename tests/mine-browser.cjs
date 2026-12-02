@@ -48,7 +48,7 @@ async function verifyCameraPaths(page){
     return {paths:results,crossings,sideStep,reach,back:side.x};
   });
   assert(measured.paths.every(p=>p.steps>0&&p.groundStep<1.1&&p.cameraStep<.55),JSON.stringify(measured.paths));
-  assert(measured.crossings.every(c=>c.samples>4000&&c.maximum<1.1),JSON.stringify(measured.crossings));
+  assert(measured.crossings.every(c=>c.samples>4000&&c.maximum<.7),JSON.stringify(measured.crossings));
   assert(Math.abs(measured.reach-83)<.001&&Math.abs(measured.back-82)<.001&&measured.sideStep<.12,
     JSON.stringify(measured));
 }

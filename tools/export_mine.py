@@ -274,7 +274,7 @@ def settle_ramp_ground(terrain,ramp,solid,step,lower_support):
                         lane[row,int(np.floor(left*step)):int(np.ceil(right*step))+1] = True
     is_ramp_surface = lane&np.isfinite(ramp)
     terrain[is_ramp_surface] = ramp[is_ramp_surface]
-    underlay = ~lane&np.isfinite(lower_support)&(terrain<41.5)
+    underlay = ~lane&np.isfinite(lower_support)&(lower_support>terrain+.3)
     terrain[underlay] = lower_support[underlay]
     heights = np.array([np.median(terrain[row-1:row+2,col-1:col+2]) for col,row in path])
     reference = heights[segments]+fraction*(heights[segments+1]-heights[segments])
