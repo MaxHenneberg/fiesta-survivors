@@ -154,11 +154,13 @@ test("WarBL bosses leave readable escape lanes and punish remaining in a marked 
     run.area="mine";
     run.start(0,6,222,"mage","staff",{bossOnly:true});
     nav.setDoors(room);
-    Object.assign(run.dungeon,{room,stage:room===1?1:4,followups:[],hazards:[]});
+    Object.assign(run.dungeon,{room,stage:room===1?1:4,followups:[{pattern:"old"}],hazards:[{kind:"ice"}]});
     run.boss=null;run.enemies=[];
     const [x,y]=nav.rooms[room].target,p=run.player;
     Object.assign(p,{x:x+6,y});
     run.startBoss(type,[x,y]);
+    assert.deepEqual(run.dungeon.followups,[]);
+    assert.deepEqual(run.dungeon.hazards,[]);
     const boss=run.boss,skill=boss.skills.find(s=>s.pattern===pattern);
     boss.hp=boss.maxHP*.5;
     run.announceBossSkill(boss,skill);

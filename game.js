@@ -625,6 +625,10 @@
       const boss=this.boss;
       if(type==="icecitra")boss.lootEncounter="mine_first";
       if(type==="stormcitra")boss.lootEncounter="mine_final";
+      if(boss.lootEncounter){
+        this.dungeon.followups.length=0;
+        this.dungeon.hazards.length=0;
+      }
       if(type==="mirror")boss.classId=this.classId;
       if(type==="goblinking"){boss.banners=[];boss.echoImpacts=[];}
       boss.skills=bossSkills[type];
