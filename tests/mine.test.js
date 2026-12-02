@@ -9,7 +9,8 @@ function chamberNav(){
   const rooms=Array.from({length:4},(_,index)=>{
     const y0=index*23;
     const rect=index<3?[-12,y0+21,12,y0+23]:undefined;
-    return {zone:index+1,target:[0,y0+8],bounds:[-12,y0,12,y0+21],exit:rect?[0,y0+22,0,1]:undefined,rect};
+    return {zone:index+1,target:[0,y0+8],bounds:[-12,y0,12,y0+21],exit:rect?[0,y0+22,0,1]:undefined,
+      rect,gate:rect?{duration:.5}:undefined,encounterRadius:index===2?10:undefined};
   });
   for(let row=0;row<h;row++)for(let col=0;col<w;col++){
     const i=row*w+col;
@@ -42,9 +43,19 @@ test("WarBL chambers contain a wave, two Citra battles, two intermissions, and a
   run.onEncounterReward=(_run,id)=>forge.awardBossJewelry(profile,id,()=>0);
   run.start();
   run.level=20;
-  const tick=()=>run.tick(.025);
+  run.player.inv=99999;
+  const tick=(dt=.025)=>run.tick(dt);
   const cross=index=>{Object.assign(run.player,nav.point(nav.nearest(...nav.rooms[index].target)));tick();};
   const clear=()=>{for(const enemy of run.enemies.filter(e=>e.hp>0))run.hurt(enemy,enemy.hp);};
+  const open=(index)=>{
+    const i=nav.cell(...nav.rooms[index].exit);
+    assert.equal(run.dungeon.doorMotion.index,index);
+    assert(nav.wall(i),"the frame in which the match is cleared keeps the gate solid");
+    tick(.24);
+    assert(nav.wall(i),"the gate stays solid partway up");
+    tick(.27);
+    assert(!nav.wall(i),"the original passage is open after the lift");
+  };
   const waitForWave=()=>{
     run.dungeon.elapsed=balance.maps.mine.mob.wave_scaling[run.dungeon.stage].duration;
     tick();
@@ -53,7 +64,7 @@ test("WarBL chambers contain a wave, two Citra battles, two intermissions, and a
   assert(nav.wall(nav.cell(0,22)));
   tick();
   assert(run.enemies.some(e=>e.type==="devilwarrior"));
-  clear();waitForWave();
+  clear();waitForWave();open(0);
   assert.equal(run.dungeon.opened,1);
   assert(!nav.wall(nav.cell(0,22)));
   cross(1);
@@ -61,23 +72,34 @@ test("WarBL chambers contain a wave, two Citra battles, two intermissions, and a
   run.dungeon.nextAdd=run.time;
   tick();
   assert(run.enemies.some(e=>e.type==="icemurumuru"));
+  run.boss.hp=run.boss.maxHP*.5;
   run.announceBossSkill(run.boss,run.boss.skills[1]);
   run.resolveBossSkill(run.boss,run.boss.cast,balance.maps.mine.mob.icecitra);
+  assert.equal(run.boss.cast.skill.name,"Doppelter Eismeteor");
+  assert.equal(run.dungeon.followups.length,1);
+  assert.equal(run.dungeon.followups[0].sweep,false);
+  run.boss.cast.resolved=true;tick(1.16);
+  assert.equal(run.dungeon.hazards.filter(h=>h.kind==="ice").length,2);
   assert.equal(run.dungeon.hazards[0].kind,"ice");
-  clear();tick();
+  clear();tick();open(1);
   assert.deepEqual(profile.jewelry,["life_ring"]);
   assert.equal(run.phase,"playing");
   assert.equal(run.dungeon.hazards.length,0);
   assert.equal(run.dungeon.opened,2);
-  cross(2);
+  Object.assign(run.player,{x:0,y:48});tick();
   assert.equal(run.dungeon.stage,2);
+  assert(run.dungeon.awaitingArena);
+  assert.equal(run.dungeon.elapsed,0);
+  assert.equal(run.enemies.filter(e=>e.hp>0).length,0,"no wave spawns on the ramp");
+  cross(2);
+  assert(!run.dungeon.awaitingArena);
   clear();waitForWave();
   assert.equal(run.dungeon.stage,3);
   assert.equal(run.dungeon.opened,2);
   clear();waitForWave();
   assert.equal(run.dungeon.npcs[0].type,"foraschief");
   assert.equal(run.enemies.filter(e=>e.hp>0&&e.type==="devilwarrior").length,4);
-  clear();tick();
+  clear();tick();open(2);
   assert.equal(run.dungeon.opened,3);
   cross(3);
   assert.equal(run.boss.type,"stormcitra");
@@ -85,8 +107,20 @@ test("WarBL chambers contain a wave, two Citra battles, two intermissions, and a
   tick();
   assert(run.enemies.some(e=>e.type==="stormmurumuru"));
   assert(run.enemies.some(e=>e.type==="devilwarrior"));
+  const tuning=balance.maps.mine.mob;
+  assert(tuning.stormcitra.base_hp>=tuning.icecitra.base_hp*1.5);
+  assert(tuning.stormcitra.base_dmg>=tuning.icecitra.base_dmg*1.3);
+  run.boss.hp=run.boss.maxHP*.5;
   run.announceBossSkill(run.boss,run.boss.skills[1]);
-  run.resolveBossSkill(run.boss,run.boss.cast,balance.maps.mine.mob.stormcitra);
+  run.resolveBossSkill(run.boss,run.boss.cast,tuning.stormcitra);
+  assert.equal(run.boss.cast.skill.name,"Doppelter Tornado");
+  assert.equal(run.dungeon.followups.length,1);
+  assert(run.dungeon.followups[0].sweep);
+  run.boss.cast.resolved=true;tick(1.06);
+  assert(run.dungeon.hazards.some(h=>h.kind==="tornado"&&h.sweep));
+  run.boss.hp=run.boss.maxHP*.3;run.boss.cast.end=run.time-.01;
+  run.updateBoss(run.boss,tuning.stormcitra,0);
+  assert(run.boss.nextCast-run.time<run.boss.skills[run.boss.skillIndex].wait);
   assert.equal(run.dungeon.hazards[0].kind,"tornado");
   run.hurt(run.boss,run.boss.hp);
   assert.deepEqual(profile.jewelry,["life_ring","power_ring"]);

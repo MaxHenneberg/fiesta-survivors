@@ -1,6 +1,39 @@
 const assert=require("node:assert/strict");
 const path=require("node:path");
 
+async function verifyCameraPaths(page){
+  const paths=await page.evaluate(()=>{
+    const r=window.__testRun,nav=r.nav,renderer=window.__mineRenderer;
+    const methods=window.__mineRenderFrame;
+    FiestaRenderer.prototype.frame=methods;
+    const original={...r.player},results=[];
+    for(const [a,b] of [[[57,131],[101,123]],[[101,123],[57,131]],[[105,44],[86,22]],[[86,22],[105,44]]]){
+      const target=nav.nearest(...b);
+      let index=nav.nearest(...a);
+      const point=nav.point(index);
+      nav.route(target);renderer.forceCamera=true;renderer.followCamera(point,true,.02);
+      renderer.forceCamera=false;
+      let height=renderer.groundHeight(point.x,point.y), camera=renderer.cam.z, groundStep=0,cameraStep=0,steps=0;
+      while(index!==target&&steps<500){
+        const next=[index-1,index+1,index-nav.w,index+nav.w].find(cell=>nav.distance[cell]===nav.distance[index]-1);
+        if(next===undefined)throw Error("broken walking path in the native WarBL collision mask");
+        const p=nav.point(next);
+        nav.move(point,p.x-point.x,p.y-point.y);
+        if(Math.hypot(point.x-p.x,point.y-p.y)>.001)throw Error("the player could not cross the original ramp or bridge");
+        renderer.followCamera(point,true,.02);
+        const z=renderer.groundHeight(point.x,point.y);
+        groundStep=Math.max(groundStep,Math.abs(z-height));
+        cameraStep=Math.max(cameraStep,Math.abs(renderer.cam.z-camera));
+        height=z;camera=renderer.cam.z;index=next;steps++;
+      }
+      results.push({steps,groundStep,cameraStep});
+    }
+    Object.assign(r.player,original);renderer.forceCamera=true;
+    return results;
+  });
+  assert(paths.every(p=>p.steps>0&&p.groundStep<1.1&&p.cameraStep<.55),JSON.stringify(paths));
+}
+
 module.exports=async function verifyMine(page,dir){
   await page.click("#selectMage");
   await page.click("#start");
@@ -31,6 +64,14 @@ module.exports=async function verifyMine(page,dir){
   await choice.click();
   await page.click("#worldmapGo");
   await page.waitForFunction(()=>window.__testRun.area==="mine"&&window.__testRun.dungeon?.stage===0);
+  await page.evaluate(()=>{
+    const frame=FiestaRenderer.prototype.frame;
+    window.__mineRenderFrame=frame;
+    FiestaRenderer.prototype.frame=function(...args){
+      window.__mineRenderer=this;
+      return frame.apply(this,args);
+    };
+  });
   assert(await page.evaluate(()=>{
     const assets=window.__testAssets,r=window.__testRun,mine=assets.maps.mine;
     return mine.nav.rooms.length===4&&mine.scene.length>100&&mine.doors.every(model=>model.length)
@@ -43,6 +84,14 @@ module.exports=async function verifyMine(page,dir){
       &&["iceMeteor","stormCast"].every(id=>assets.spellEffects[id]?.impact)
       &&["iceTail","iceMeteor","stormTail","stormCast"].every(id=>assets.bossAttacks[id]?.count>0);
   }));
+  const initial=await page.evaluate(()=>{
+    const r=window.__testRun,nav=r.nav;
+    return {start:[r.player.x,r.player.y],closed:nav.rooms.slice(0,3).map(room=>nav.wall(nav.cell(...room.exit))),
+      lifts:nav.rooms.slice(0,3).map(room=>room.gate?.lift.at(-1))};
+  });
+  assert(Math.hypot(initial.start[0]-28,initial.start[1]-72)<1);
+  assert.deepEqual(initial.closed,[true,true,true]);
+  assert(initial.lifts.every(lift=>lift>5));
   await page.screenshot({path:path.join(dir,"mine-entrance.png")});
   const first=await page.evaluate(()=>{
     const r=window.__testRun,p=r.player;
@@ -52,26 +101,32 @@ module.exports=async function verifyMine(page,dir){
     const clear=()=>{for(const e of r.enemies.filter(e=>e.hp>0))r.hurt(e,e.hp);};
     const end=()=>{r.dungeon.elapsed=FiestaBalance.maps.mine.mob.wave_scaling[r.dungeon.stage].duration;advance();};
     const enter=i=>{const [x,y]=r.nav.rooms[i].target;Object.assign(p,r.nav.point(r.nav.nearest(x-5,y-2,r.nav.roomCells[i])));advance();};
-    window.__mineTest={advance,clear,end,enter};
-    clear();end();
-    const open=!r.nav.wall(r.nav.cell(...r.nav.rooms[0].exit));
+    const open=()=>{const {index,end}=r.dungeon.doorMotion,door=r.nav.cell(...r.nav.rooms[index].exit);
+      if(!r.nav.wall(door))throw Error("passage opened before original gate animation");
+      r.time=end;advance();
+      if(r.nav.wall(door))throw Error("passage remains solid after original gate animation");
+    };
+    window.__mineTest={advance,clear,end,enter,open};
+    clear();end();open();
+    const opened=!r.nav.wall(r.nav.cell(...r.nav.rooms[0].exit));
     enter(1);
-    r.announceBossSkill(r.boss,r.boss.skills[1]);
-    return {open,type:r.boss.type,skill:r.boss.cast.skill.id,round:r.dungeon.stage};
+    r.boss.hp=r.boss.maxHP*.5;r.announceBossSkill(r.boss,r.boss.skills[1]);
+    return {open:opened,type:r.boss.type,skill:r.boss.cast.skill.id,round:r.dungeon.stage};
   });
   assert.deepEqual(first,{open:true,type:"icecitra",skill:"iceMeteor",round:1});
   await page.waitForFunction(()=>document.querySelector("#bossTimer").dataset.phase==="warning");
   await page.screenshot({path:path.join(dir,"mine-ice-warning.png")});
   const second=await page.evaluate(()=>{
-    const r=window.__testRun,{advance,clear,end,enter}=window.__mineTest;
+    const r=window.__testRun,{advance,clear,end,enter,open}=window.__mineTest;
     r.time=r.boss.cast.impact;advance();
     const ice=r.dungeon.hazards[0]?.kind;
-    clear();advance();
+    if(!r.dungeon.followups.length)throw Error("expected staggered Eismeteor");
+    clear();advance();open();
     const firstItem=window.__testProfile.jewelry[0];
     enter(2);clear();end();clear();end();
     const rescue=r.dungeon.npcs[0]?.type;
-    clear();advance();enter(3);
-    r.announceBossSkill(r.boss,r.boss.skills[1]);
+    clear();advance();open();enter(3);
+    r.boss.hp=r.boss.maxHP*.5;r.announceBossSkill(r.boss,r.boss.skills[1]);
     return {ice,firstItem,rescue,boss:r.boss.type,stage:r.dungeon.stage};
   });
   assert.deepEqual(second,{ice:"ice",firstItem:"life_ring",rescue:"foraschief",boss:"stormcitra",stage:4});
@@ -81,10 +136,12 @@ module.exports=async function verifyMine(page,dir){
     const r=window.__testRun;
     r.time=r.boss.cast.impact;window.__mineTest.advance();
     const tornado=r.dungeon.hazards[0]?.kind;
+    if(!r.dungeon.followups.some(h=>h.sweep))throw Error("expected a lateral tornado");
     r.hurt(r.boss,r.boss.hp);
     return {tornado,result:r.phase,loot:window.__testProfile.jewelry};
   });
   assert.deepEqual(victory,{tornado:"tornado",result:"won",loot:["life_ring","power_ring"]});
   await page.getByText("Die Foras sind frei",{exact:true}).waitFor();
-  console.log("WarBL import, native actors and effects, soundtrack, door, rescue and both rewards verified.");
+  await verifyCameraPaths(page);
+  console.log("WarBL placement, original gate lifts, camera routes, soundtrack, boss phases, rescue and rewards verified.");
 };

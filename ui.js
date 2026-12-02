@@ -319,7 +319,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
     $("xpBar").setAttribute('aria-valuetext',run.level>=20?'Maximalstufe':`${run.xp} von ${run.need} Erfahrung`);
     [...$("hudExpOrbs").children].forEach((orb,i)=>orb.hidden=i>=completed);
     const wave=run.waveProgress();
-    $("time").textContent=area==="mine"&&(run.boss?.hp>0||run.dungeon?.crossing||run.dungeon?.rescue)?
+    $("time").textContent=area==="mine"&&(run.boss?.hp>0||run.dungeon?.crossing||run.dungeon?.doorMotion||run.dungeon?.awaitingArena||run.dungeon?.rescue)?
       "—":clock(Math.ceil(wave.secondsLeft));
     $("wave").textContent=wave.index+"/"+wave.total;
     $("kills").textContent=run.kills;
@@ -349,7 +349,9 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
       const n=Math.ceil(dt/(1/50));for(let i=0;i<n;i++)run.tick(dt/n,controls());
       for(const event of run.events.splice(0)){
         if(event==="door")toast("Das Gitter öffnet sich! Entkomme dem Giftnebel.");
-        if(event==="mine-door"){sound("mineDoor");toast("Das Tor zur nächsten Kammer ist offen.");}
+        if(event==="mine-door"){sound("mineDoor");toast("Das Tor hebt sich.");}
+        if(event==="mine-door-open")toast("Das Tor ist offen.");
+        if(event==="mine-ramp")toast("Folge der Rampe in die große Kammer.",3);
         if(event==="mine-stage"&&[2,3].includes(run.dungeon.stage))toast("Teufelskrieger · Welle "+(run.dungeon.stage-1)+"/2");
         if(event==="mine-rescue-start")toast("Befreie den umzingelten Foras-Häuptling.",4);
         if(event==="mine-rescue")toast("Der Foras-Häuptling ist befreit.");

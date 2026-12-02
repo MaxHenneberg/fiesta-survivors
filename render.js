@@ -350,6 +350,15 @@
       canvas.getContext('2d').putImageData(image,0,0);
       gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,this.canvas.width,this.canvas.height);
     }
+    followCamera(player,mine,dt){
+      const camera=this.cam;
+      const relocated=mine&&Math.hypot(player.x-camera.x,player.y-camera.y)>28;
+      const snap=this.forceCamera||relocated, smoothing=snap?1:1-Math.exp(-dt*10);
+      camera.x+=(player.x-camera.x)*smoothing;camera.y+=(player.y-camera.y)*smoothing;
+      const elevation=1+this.groundHeight(camera.x,camera.y);
+      camera.z=mine&&!snap?camera.z+(elevation-camera.z)*(1-Math.exp(-dt*7)):elevation;
+      camera.angle=0;
+    }
     frame(run,title,dt){
       this.resize();if(!this.w||!this.h)return;
       const gl=this.gl,l=this.locations,p=run.player,c=this.cam;
@@ -374,10 +383,7 @@
         c.x=-3.2;c.y=portrait?-.4:-2.5;
         c.z=portrait?1.2:2.4;
       }else{
-        const mineTransition=mine&&this.mineRoom!==run.dungeon?.room;
-        const smoothing=this.forceCamera||mineTransition?1:1-Math.exp(-dt*10);
-        this.mineRoom=mine?run.dungeon?.room:null;
-        c.x+=(p.x-c.x)*smoothing;c.y+=(p.y-c.y)*smoothing;c.z=1+this.groundHeight(c.x,c.y);c.angle=0;
+        this.followCamera(p,mine,dt);
       }
       this.forceCamera=title;
       const elevation=title?.23:.94;this.sin=Math.sin(elevation);this.cos=Math.cos(elevation);
@@ -420,7 +426,7 @@
       if(!dungeon&&!['moon','goblin','scaffold','mine'].includes(run.area))this.drawMesh(this.water,0,0,-8.0,1,0,1);
       // WarBL was authored for a low camera. Cut roof and tall wall faces
       // at playfield height for the top-down view while keeping the native base.
-      gl.uniform1f(l.uMineCut,mine?this.groundHeight(p.x,p.y)+2.25:0);
+      gl.uniform1f(l.uMineCut,mine?c.z+1.25:0);
       for(const m of this.scene){
         const [x0,y0,x1,y1]=m.bounds;
         if(x1<c.x-radius||y1<c.y-radius||x0>c.x+radius||y0>c.y+radius)continue;
@@ -530,9 +536,19 @@
     drawMineDoors(run){
       for(const [index,room] of run.nav.rooms.entries()){
         if(!room.exit||index<(run.dungeon?.opened??0))continue;
-        const [x,y,dx]=room.exit;
-        const meshes=this.mineDoors[index===2?1:0]||[];
-        for(const mesh of meshes)this.drawMesh(mesh,x,y,this.groundHeight(x,y),1,dx?Math.PI/2:0);
+        const gate=room.gate, [x,y]=gate?.center||room.exit;
+        const meshes=this.mineDoors[index]||[];
+        const motion=run.dungeon?.doorMotion;
+        let lift=0;
+        if(gate&&motion?.index===index){
+          const sample=Math.min(1,(run.time-motion.start)/gate.duration)*(gate.lift.length-1);
+          const frame=Math.floor(sample);
+          lift=gate.lift[frame]+(gate.lift[Math.min(frame+1,gate.lift.length-1)]-gate.lift[frame])*(sample-frame);
+        }
+        // The middle gate is edge-on in the overhead camera. A slight
+        // display yaw keeps its original leaf legible inside the SBI patch.
+        const yaw=(gate?.angle||0)-(index===1?Math.PI/9:0);
+        for(const mesh of meshes)this.drawMesh(mesh,x,y,this.groundHeight(x,y)+lift,1,yaw);
       }
     }
     dungeonPassages(run,radius){
@@ -647,6 +663,8 @@
         this.drawBossWarning(cast.shape,(run.time-cast.start)/(cast.impact-cast.start));
       }
       for(const hazard of run.dungeon?.hazards||[])if(hazard.kind==="ice")this.drawBossWarning(hazard,.2);
+      for(const impact of run.dungeon?.followups||[])
+        this.drawBossWarning(impact.shape,(run.time-impact.start)/(impact.at-impact.start));
       for(const echo of boss.echoImpacts||[]){
         const warning=1-(echo.at-run.time)/1.25;
         if(warning>=0)this.drawBossWarning(echo.shape,warning);

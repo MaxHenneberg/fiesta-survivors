@@ -1,5 +1,6 @@
 """Interpret player-supplied WarBL terrain, collision, and door records."""
 from collections import defaultdict, deque
+import base64
 import re
 import struct
 import numpy as np
@@ -84,14 +85,22 @@ def navigation(field):
         if index<len(doors):
             room.update(doors[index])
         rooms.append(room)
-    # WarBL MapInfo.RegenX/RegenY are in native model units.
-    spawn = np.array([1314,1366])/game.UNIT
+    # Survivor encounters follow the four positions marked on the WarBL minimap.
+    for index, (x,y) in enumerate(((28,72),(28,132),(105,125),(85,20))):
+        cells = room_cells[ordered[index]-1]
+        points = (cells[:,::-1]+.5)*step
+        nearest = np.argmin(np.sum((points-[x,y])**2,axis=1))
+        rooms[index]["target"] = points[nearest].tolist()
+    rooms[0]["encounterRadius"] = 17
+    rooms[2]["encounterRadius"] = 21
+    spawn = rooms[0]["target"]
     return dict(w=width,h=height,x=0,y=0,step=step, spawn={"x":spawn[0],"y":spawn[1]},
                 bits=game.pack(np.packbits(grid.ravel(),bitorder="little"),"u1"),
                 zones=game.pack(memberships,"u1"), rooms=rooms)
 
 
-def terrain_sample(terrain, vertices, triangles):
+def terrain_sample(terrain, vertices, triangles, highest=False):
+    sample = np.fmax if highest else np.fmin
     for triangle in vertices[triangles]:
         xy = triangle[:,:2]
         edge = xy[1:]-xy[0]
@@ -107,10 +116,10 @@ def terrain_sample(terrain, vertices, triangles):
         inside = (uv.min(axis=-1)>=-1.e-6)&(uv.sum(axis=-1)<=1.000001)
         z = triangle[0,2]+uv@(triangle[1:,2]-triangle[0,2])
         iy,ix = y[inside],x[inside]
-        terrain[iy,ix] = np.fmin(terrain[iy,ix],z[inside])
+        terrain[iy,ix] = sample(terrain[iy,ix],z[inside])
 
 
-def geometry(path, places, batches, terrain=None):
+def geometry(path, places, batches, terrain=None, ramp=None):
     data = game.read(path)
     for node in data.blocks:
         if not game.valid_geom(node) or not game.source(node) or node.flags&1:
@@ -132,10 +141,14 @@ def geometry(path, places, batches, terrain=None):
             # strips, and by a second, recessed layer beneath the grating.
             # Sample only the floor strips; ceilings must not lift the camera.
             floor = name in {"base_ground.dds","base_boss_ground.dds","base_boss_ground_a.dds",
-              "low_boss_center.dds","view-tower.dds","roundtile3.dds","tile.dds"}
+              "low_boss_center.dds","roundtile3.dds","tile.dds"}
             floor = floor or (name=="lowbossroomgate.dds" and node.name==b"Splited")
+            floor = floor or (name=="lowbossroom_wall02.dds" and node.name==b"Splited")
             if terrain is not None and floor:
                 terrain_sample(terrain,pos,indices)
+            if ramp is not None and name=="view-tower.dds" and node.name==b"Splited":
+                # The descending bridge overlaps the lower mine floor in XY.
+                terrain_sample(ramp,pos,indices,highest=True)
             if source.pixel_data:
                 tex = game.texture(source,"warbl")
             else:
@@ -173,13 +186,88 @@ def render_batches(batches):
     return scene
 
 
+def gate_opening(nav,mask,index,angle):
+    # The SBI rectangle describes collision. Fit the original leaf to the
+    # walkable cross-section inside that rectangle so visible gaps agree.
+    x,y,*_ = nav["rooms"][index]["exit"]
+    dx,dy = np.cos(angle),np.sin(angle)
+    step = nav["step"]
+    def free(px,py):
+        return not mask[int(py/step),int(px/step)]
+    sections = []
+    for offset in (0,-.5,.5,-1,1,-1.5,1.5):
+        cx,cy = x-dy*offset,y+dx*offset
+        if not free(cx,cy):
+            continue
+        ends = []
+        for sign in (-1,1):
+            distance = .125
+            while distance<8 and free(cx+sign*dx*distance,cy+sign*dy*distance):
+                distance += .125
+            ends.append(sign*distance)
+        width = ends[1]-ends[0]
+        shift = (ends[0]+ends[1])/2
+        sections.append((width,abs(offset),[cx+dx*shift,cy+dy*shift]))
+    width,_,center = min(sections)
+    return center, (width+.25)/4.27
+
+
+def fill_ramp_seams(ramp):
+    """Interpolate isolated seams between adjacent tiles of the same ramp."""
+    for axis in (0,1):
+        layer = np.swapaxes(ramp,0,axis)
+        for width in (1,2):
+            start,end = layer[:-width-1],layer[width+1:]
+            gap = np.isfinite(start)&np.isfinite(end)&(np.abs(start-end)<2)
+            for offset in range(1,width+1):
+                gap &= ~np.isfinite(layer[offset:offset+len(start)])
+            for offset in range(1,width+1):
+                view = layer[offset:offset+len(start)]
+                view[gap] = (start+(end-start)*(offset/(width+1)))[gap]
+
+
+def settle_ramp_ground(terrain):
+    # The north-west route follows the raised side of WarBL's switchback.
+    # Take each height from a cross-section of the imported surface and
+    # keep seams and overlapping lower-floor samples out of that corridor.
+    path = [(62,131),(67,131),(73,131),(77,131),(77,124),(77,117),(77,112),
+            (78,106),(81,102),(85,98),(89,95),(93,93),(96,92)]
+    heights = np.array([np.median(terrain[y-1:y+2,x-1:x+2]) for x,y in path])
+    x,y = np.meshgrid(np.arange(terrain.shape[1]),np.arange(terrain.shape[0]))
+    distance = np.full(terrain.shape,np.inf)
+    reference = np.zeros_like(terrain)
+    for i,((ax,ay),(bx,by)) in enumerate(zip(path,path[1:])):
+        dx,dy = bx-ax,by-ay
+        along = np.clip(((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy),0,1)
+        gap = (x-ax-along*dx)**2+(y-ay-along*dy)**2
+        closer = gap<distance
+        distance[closer] = gap[closer]
+        reference[closer] = (heights[i]+along*(heights[i+1]-heights[i]))[closer]
+    weight = np.clip((6.2-np.sqrt(distance))/1.4,0,1)
+    clamped = reference+np.clip(terrain-reference,-.24,.24)
+    terrain += (clamped-terrain)*weight
+
+
+def gate_lift(variant):
+    name = f"WarBL_Door{variant}"
+    path = game.CLIENT/"reschar"/name
+    data = game.read(path/(name+".nif"))
+    sequence = game.read(path/(name+"_root_Open.kf")).roots[0]
+    node = next(part for part in data.blocks if game.valid_geom(part))
+    poses = game.poses(data,sequence,16,loop=False)
+    heights = [float(pose[node][3,2]/game.UNIT) for pose in poses]
+    return dict(duration=float(sequence.stop_time-sequence.start_time),
+                lift=[z-heights[0] for z in heights])
+
+
 def mine_arena():
     field = game.CLIENT/"resmap/IDField/WarBL"
     nav = navigation(field)
     terrain = np.full((161,161),np.nan,dtype="<f4")
+    ramp = terrain.copy()
     batches = defaultdict(list)
     print("Teufelsmine · WarBL",flush=True)
-    geometry(field/"WarBL.nif",[np.eye(4)],batches,terrain)
+    geometry(field/"WarBL.nif",[np.eye(4)],batches,terrain,ramp)
     lines = source_bytes(field/"WarBL.shmd").decode("latin1").splitlines()
     for i,line in enumerate(lines):
         match = re.fullmatch(r"(resmap[^ ]+\.nif)\s+(\d+)\s*",line.strip(),re.I)
@@ -194,6 +282,8 @@ def mine_arena():
             matrix[3,:3] = [x,y,z]
             places.append(matrix)
         geometry(path,places,batches)
+    fill_ramp_seams(ramp)
+    terrain[np.isfinite(ramp)] = ramp[np.isfinite(ramp)]
     # Fill grid gaps left by sloped edges and indoor mesh seams.
     points = np.argwhere(np.isfinite(terrain))
     if not len(points):
@@ -205,11 +295,20 @@ def mine_arena():
             if 0<=row<len(terrain) and 0<=col<len(terrain) and not np.isfinite(terrain[row,col]):
                 terrain[row,col] = terrain[y,x]
                 queue.append((row,col))
+    settle_ramp_ground(terrain)
     nav["terrain"] = dict(w=len(terrain),h=len(terrain),x=0,y=0,z=game.pack(terrain,"<f4"))
     doors = []
-    for i in (1,2):
-        name = "WarBL_Door"+str(i)
+    mask = np.unpackbits(np.frombuffer(base64.b64decode(nav["bits"]),dtype="u1"),
+                         bitorder="little").reshape(nav["h"],nav["w"])
+    clips = {variant:gate_lift(variant) for variant in (1,2)}
+    for index,room in enumerate(nav["rooms"][:-1]):
+        variant = 2 if index==2 else 1
+        angle = [0,np.pi/2,-np.pi/4][index]
+        center,width_scale = gate_opening(nav,mask,index,angle)
+        name = f"WarBL_Door{variant}"
         pieces = defaultdict(list)
-        geometry(game.CLIENT/"reschar"/name/(name+".nif"),[np.eye(4)],pieces)
+        placement = np.diag([width_scale,1,1,1])
+        geometry(game.CLIENT/"reschar"/name/(name+".nif"),[placement],pieces)
         doors.append(render_batches(pieces))
+        room["gate"] = dict(**clips[variant],center=center,angle=angle)
     return dict(nav=nav,scene=render_batches(batches),doors=doors)

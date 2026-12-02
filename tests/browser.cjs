@@ -34,7 +34,7 @@ async function verifyBossCasts(page,dir,type,cls,layout=false){
     await page.evaluate(getTime=>{
       const r=window.__testRun,cast=r.boss.cast;
       const times={next:r.boss.nextCast+.001,start:cast?.start+.01,middle:cast?.start+(cast?.impact-cast?.start)*.75,
-        impact:cast?.impact+.01,end:cast?.end+.01};
+        impact:cast?.impact+.01,end:Math.max(cast?.end??0,r.boss.stunnedUntil??0)+.01};
       const next=times[getTime];
       Object.getPrototypeOf(r).tick.call(r,Math.max(0,next-r.time));
     },getTime);

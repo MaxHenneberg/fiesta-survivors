@@ -1,7 +1,9 @@
 {
   "world": [
     "reschar/WarBL_Door1/WarBL_Door1.nif",
+    "reschar/WarBL_Door1/WarBL_Door1_root_Open.kf",
     "reschar/WarBL_Door2/WarBL_Door2.nif",
+    "reschar/WarBL_Door2/WarBL_Door2_root_Open.kf",
     "reseffect/FragranceofPoison_ground.nif",
     "resmap/IDField/WarBL/WarBL.nif",
     "resmap/IDField/WarBL/WarBL.sbi",

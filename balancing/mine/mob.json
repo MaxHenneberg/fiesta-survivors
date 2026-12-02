@@ -90,8 +90,8 @@
   "stormcitra": {
     "name": "Sturmcitra",
     "portrait": "SW_SCitrie",
-    "base_hp": 6500,
-    "base_dmg": 55,
+    "base_hp": 8000,
+    "base_dmg": 64,
     "speed": 2,
     "xp": 0
   }

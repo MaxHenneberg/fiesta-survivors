@@ -75,11 +75,11 @@
     ],
     icecitra: [
       {id:"iceTail",name:"Schweifschlag",hint:"Aus dem Schweifbereich laufen",wait:2.8,windup:1.15,shape:"cone",radius:4.5,spread:1.05,damage:1},
-      {id:"iceMeteor",name:"Eismeteor",hint:"Verlasse den Zielkreis und meide das Eisfeld",wait:3.2,windup:1.55,shape:"circle",range:15,radius:3.2,damage:1.3}
+      {id:"iceMeteor",name:"Eismeteor",hint:"Zielkreis und Eisfeld meiden",wait:3.2,windup:1.55,shape:"circle",range:15,radius:3.2,damage:1.3}
     ],
     stormcitra: [
       {id:"stormTail",name:"Schweifschlag",hint:"Aus dem Schweifbereich laufen",wait:2.7,windup:1.1,shape:"cone",radius:5,spread:1.1,damage:1},
-      {id:"stormCast",name:"Sturmcitra: Tornado",hint:"Weiche Zielkreis und Tornado aus",wait:2.75,windup:1.55,shape:"circle",range:15,radius:3,damage:1.15}
+      {id:"stormCast",name:"Tornado",hint:"Zielkreis und Tornado meiden",wait:2.45,windup:1.45,shape:"circle",range:15,radius:3.25,damage:1.2}
     ],
     mirror: [{id:"mirrorEcho",name:"Gegenangriff",hint:"Wechsle deine Position",wait:2.2}]
   };
@@ -204,7 +204,7 @@
       if(['specialization','mine'].includes(this.area)&&this.nav.rooms){
         this.dungeon={room:0,elapsed:0,cleared:[],crossing:false,darkness:0,poisonDamage:0};
         this.nav.setDoors(0);
-        if(this.area==='mine')Object.assign(this.dungeon,{stage:0,opened:0,nextAdd:0,hazards:[],rescue:false,npcs:[]});
+        if(this.area==='mine')Object.assign(this.dungeon,{stage:0,opened:0,nextAdd:0,hazards:[],followups:[],rescue:false,npcs:[],doorMotion:null,awaitingArena:false});
       }
       this.nav.route(this.nav.origin);
     }
@@ -274,10 +274,18 @@
     }
     openMineDoor(){
       const state=this.dungeon;
-      state.opened=state.room+1;state.crossing=true;
+      const duration=this.nav.rooms[state.room].gate?.duration||0;
+      this.events.push("mine-door");
+      if(duration>0){
+        state.doorMotion={index:state.room,start:this.time,end:this.time+duration};
+      }else this.finishMineDoor();
+    }
+    finishMineDoor(){
+      const state=this.dungeon;
+      state.opened=state.room+1;state.crossing=true;state.doorMotion=null;
       this.nav.setDoors(state.opened);
       this.routeClock=0;
-      this.events.push("mine-door");
+      this.events.push("mine-door-open");
     }
     updateMine(dt){
       const state=this.dungeon,nav=this.nav,p=this.player,mob=mapOf(this.area).mob;
@@ -286,11 +294,19 @@
         if(state.elapsed>=7)state.npcs=[];
         else for(const npc of npcs)nav.move(npc,0,dt*1.6);
       }
+      state.followups=state.followups.filter(impact=>{
+        if(this.time<impact.at)return true;
+        const {id,shape,damage,sweep}=impact;
+        if(this.shapeHits(shape,p))this.damagePlayer(damage);
+        this.mineImpact(id,shape,sweep);
+        return false;
+      });
       state.hazards=state.hazards.filter(hazard=>{
         if(this.time>=hazard.until)return false;
         if(hazard.kind==="tornado"){
           const length=separation(hazard,p);
-          if(length>.1)nav.move(hazard,(p.x-hazard.x)/length*dt*2,(p.y-hazard.y)/length*dt*2,.1);
+          if(hazard.sweep)nav.move(hazard,hazard.dx*dt*2.9,hazard.dy*dt*2.9,.1);
+          else if(length>.1)nav.move(hazard,(p.x-hazard.x)/length*dt*2.25,(p.y-hazard.y)/length*dt*2.25,.1);
           if(separation(hazard,p)<1.05&&this.time>=hazard.next){
             hazard.next=this.time+.8;
             this.damagePlayer(mob.stormcitra.base_dmg*.58);
@@ -298,14 +314,25 @@
         }
         return true;
       });
+      if(state.doorMotion){
+        if(this.time<state.doorMotion.end)return;
+        this.finishMineDoor();
+      }
       if(state.crossing){
         if(!nav.insideRoom(nav.rooms[state.room+1],p))return;
         state.room++;state.stage++;state.elapsed=0;state.crossing=false;this.bossSent=false;
         this.wave=state.stage+1;this.spawnClock=0;
-        this.events.push("mine-stage");
+        state.awaitingArena=state.stage===2&&Boolean(nav.rooms[state.room].encounterRadius);
+        this.events.push(state.awaitingArena?"mine-ramp":"mine-stage");
       }
       if(!nav.insideRoom(nav.rooms[state.room],p))return;
       const {stage}=state;
+      const room=nav.rooms[state.room];
+      if(state.awaitingArena){
+        const [x,y]=room.target;
+        if(Math.hypot(p.x-x,p.y-y)>room.encounterRadius-5)return;
+        state.awaitingArena=false;this.events.push("mine-stage");
+      }
       const end=mob.wave_scaling[stage].duration;
       state.elapsed=Math.min(end,state.elapsed+dt);
       if(stage===1||stage===4){
@@ -340,8 +367,8 @@
       }else if(!this.enemies.some(e=>e.hp>0)){
         if(state.room===0)this.openMineDoor();
         else{
-          const [x,y]=nav.rooms[state.room].exit;
-          const center=nav.point(nav.nearest(x+5,y+7,nav.roomCells[state.room]));
+          const [x,y]=room.target;
+          const center=nav.point(nav.nearest(x,y,nav.roomCells[state.room]));
           state.npcs=[{...center,type:"foraschief",angle:0,h:2.2,z:0,seed:0,stationary:true}];
           for(let index=0;index<4;index++){
             const angle=index*Math.PI/2;
@@ -355,11 +382,29 @@
     mineReinforcements(storm){
       const state=this.dungeon,boss=this.boss,late=boss.hp<boss.maxHP*.35;
       const count=this.enemies.filter(e=>e!==boss&&e.hp>0).length;
-      const cap=storm?12:9;
+      const cap=storm?(late?15:12):9;
       const groups=storm?["stormmurumuru","stormmurumuru","stormmurumuru","devilwarrior","devilwarrior"]:
         ["icemurumuru","icemurumuru","icemurumuru"];
       for(const type of groups.slice(0,Math.max(0,cap-count)))this.spawn(type,5,11);
-      state.nextAdd=this.time+(storm?(late?7:10):(late?9:13));
+      state.nextAdd=this.time+(storm?(late?6:9):(late?9:13));
+    }
+    mineImpact(id,shape,sweep=false){
+      const ice=id==="iceMeteor",state=this.dungeon;
+      this.spellEffect(id,"impact",shape,{radius:shape.radius,ground:true});
+      const kind=ice?"ice":"tornado",limit=ice?4:3;
+      if(state.hazards.filter(hazard=>hazard.kind===kind).length>=limit)return;
+      state.hazards.push({...shape,kind,sweep,until:this.time+(ice?5:7),next:this.time+.8});
+    }
+    queueMineFollowup(cast,stats,ice){
+      const {x,y}=this.player;
+      const shape={...cast.shape,x,y,radius:ice?2.7:2.6};
+      if(!ice){
+        const {dx,dy}=cast.shape;
+        // The second tornado sweeps across the arena rather than pursuing the player.
+        shape.dx=-dy;shape.dy=dx;
+      }
+      this.dungeon.followups.push({id:cast.skill.id,shape,sweep:!ice,
+        start:this.time,at:this.time+(ice?1.15:1.05),damage:stats.base_dmg*(ice?.9:1)});
     }
     updateDungeon(dt){
       const state=this.dungeon,nav=this.nav,rooms=nav.rooms,p=this.player;
@@ -425,7 +470,13 @@
     spawn(type,near=9,far=17,position=null){
       const nav=this.nav,p=this.player,stats=mobOf(this.area,type);
       let choice=position?nav.nearest(...position):-1,best=-1;
-      const cells=this.dungeon?nav.roomCells[this.dungeon.room]:nav.walkable;
+      let cells=this.dungeon?nav.roomCells[this.dungeon.room]:nav.walkable;
+      if(this.area==="mine"&&this.dungeon){
+        const room=nav.rooms[this.dungeon.room],radius=room.encounterRadius;
+        if(radius)cells=(room.encounterCells??=cells.filter(i=>{
+          const p=nav.point(i);return Math.hypot(p.x-room.target[0],p.y-room.target[1])<=radius;
+        }));
+      }
       for(let j=0;!position&&j<130;j++){
         const i=cells[Math.floor(this.random()*cells.length)],dist=nav.distance[i]*nav.step;
         if(dist<near||dist>far*2)continue;
@@ -492,6 +543,10 @@
         const fallback=this.classId==="hunter"?"hunter_power":"fire";
         skill={...skill,...mirrorAttacks[this.classId][this.lastEcho?.id||fallback]};
       }
+      if(skill.id==="iceMeteor"&&boss.hp<=boss.maxHP*.6)
+        skill={...skill,name:"Doppelter Eismeteor",hint:"Nach dem Einschlag weiterlaufen"};
+      if(skill.id==="stormCast"&&boss.hp<=boss.maxHP*.7)
+        skill={...skill,name:"Doppelter Tornado",hint:"Einer folgt, einer zieht vorbei"};
       const target=boss.type==="mirror"&&this.lastEcho?this.lastEcho:this.player;
       const vx=target.x-boss.x,vy=target.y-boss.y,dist=Math.hypot(vx,vy);
       const dx=dist?vx/dist:Math.sin(boss.angle),dy=dist?vy/dist:-Math.cos(boss.angle);
@@ -695,13 +750,12 @@
           this.spellEffect(skill.id,"impact",boss,{angle:boss.angle});
           break;
         case "iceMeteor":
-          this.spellEffect(skill.id,"impact",shape,{radius:shape.radius,ground:true});
-          this.dungeon.hazards.push({...shape,kind:"ice",until:this.time+5});
+        case "stormCast": {
+          const ice=skill.id==="iceMeteor";
+          this.mineImpact(skill.id,shape);
+          if(boss.hp<=boss.maxHP*(ice?.6:.7))this.queueMineFollowup(cast,stats,ice);
           break;
-        case "stormCast":
-          this.spellEffect(skill.id,"impact",shape,{radius:shape.radius,ground:true});
-          this.dungeon.hazards.push({...shape,kind:"tornado",until:this.time+7,next:this.time+.8});
-          break;
+        }
         case "torturerChain":
           this.spellEffect(skill.id,"impact",boss,{angle:boss.angle,ground:true});
           if(this.shapeHits(shape,p)&&!this.gateBetween(boss,p))boss.pullUntil=this.time+.35;
@@ -820,7 +874,8 @@
         boss.cast=null;
         boss.skillIndex=boss.retryPuzzle?1:(boss.skillIndex+1)%boss.skills.length;
         boss.retryPuzzle=false;
-        boss.nextCast=cast.end+boss.skills[boss.skillIndex].wait;
+        const pace=boss.type==="stormcitra"&&boss.hp<boss.maxHP*.35?.72:1;
+        boss.nextCast=cast.end+boss.skills[boss.skillIndex].wait*pace;
       }
       if(this.time>=boss.nextCast){
         this.announceBossSkill(boss,boss.skills[boss.skillIndex]);
@@ -875,7 +930,7 @@
         this.dropLoot(e,boss);
         if(e.lootEncounter)this.onEncounterReward?.(this,e.lootEncounter);
       }
-      if(this.area==="mine"&&boss)this.dungeon.hazards=[];
+      if(this.area==="mine"&&boss){this.dungeon.hazards=[];this.dungeon.followups=[];}
       if(e.type==="icecitra"&&this.area==="mine")this.boss=null;
       if(final){
         if(this.area==="mine"){
