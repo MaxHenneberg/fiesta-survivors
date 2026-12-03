@@ -13,7 +13,7 @@ window.mountForge = function mountForge(data, profile, storeGear, sound, getClas
   const selectedItem=()=>selected.type==='weapon'?(getClass()==='hunter'?api.bows:api.staffs)[selected.id]:selected.type==='armor'?api.armorCatalog.items[selected.id]:api.jewelryItems()[selected.id];
   const rank=()=>selected.type==='weapon'?(selected.id===(getClass()==='hunter'?gear().bow:profile.staff)?gear().weapon:(getClass()==='hunter'?gear().upgrades:profile.staffUpgrades)[selected.id]||0):selected.type==='armor'?(gear().armorUpgrades[selected.id]||0):(profile.jewelryUpgrades[selected.id]||0);
   const tier=()=>api.itemTier(selectedItem());
-  const weaponName=()=>selectedItem().name;
+  const weaponName=()=>selectedItem().name+(selected.type==='armor'&&selectedItem().sourceName.startsWith('Tuto')?' (Tutorial)':'');
   board.style.backgroundImage = 'url("' + data.art.panel + '")';
   const [weaponX,weaponY]=data.slots[8],weaponSlot=$("forgeWeaponSlot");
   weaponSlot.style.left=(100*(weaponX-17)/253)+"%";

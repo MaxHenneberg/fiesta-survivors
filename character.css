@@ -13,7 +13,7 @@
 .gear-bag:focus-visible,.gear-bag:hover{outline:2px solid #ffec8f;outline-offset:1px;border-radius:50%}
 .gear-bag[aria-pressed=true]{border-radius:50%;box-shadow:0 0 0 1px #f4d36a}
 .gear-bag[data-cached][aria-pressed=false]{filter:saturate(.45) brightness(.78)}
-.inventory-item .variant-count{position:absolute;right:0;bottom:0;line-height:1.2;padding:0 2px;background:#151a35;color:#ffed9c;border:1px solid #a89463;font:bold 2.9cqw Arial,sans-serif}
+#gearPages{position:absolute;right:4%;top:59.5%;display:flex;align-items:center;gap:3px;color:#fff;font:3.3cqw Arial,sans-serif}#gearPages[hidden]{display:none}#gearPages button{width:24px;height:24px;padding:0;color:#fff;background:#222b45;border:1px solid #a89463;cursor:pointer}#gearPages button:disabled{opacity:.45}#gearPages button:focus-visible{outline:2px solid #fff18a}
 #gearVariants{position:absolute;left:5%;right:5%;bottom:28%;z-index:3;padding:9px;background:#191d38;border:1px solid #dfc681;box-shadow:0 3px 12px #000;color:#fff;font:3.5cqw/1.3 Arial,sans-serif}
 #gearVariants[hidden]{display:none}#gearVariantsTitle{display:block;color:#ffed9c;margin-bottom:5px}
 #gearVariantOptions{max-height:min(29dvh,205px);overflow:auto}
