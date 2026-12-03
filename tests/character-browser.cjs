@@ -17,6 +17,7 @@ try{fs.mkdirSync(screens,{recursive:true});for(const viewport of [{width:1100,he
   await page.evaluate(()=>window.selected='hunter');await page.locator('#characterOpen').click();
   await page.getByRole('button',{name:'Alte Rüstung Stufe 10',exact:true}).click();await page.getByRole('button',{name:'Stahlarmbrust',exact:true}).click();
   assert.equal(await page.evaluate(()=>testProfile.hunter.equippedArmor),10);assert.equal(await page.evaluate(()=>testProfile.hunter.bow),'crossbow');
-  await page.getByRole('button',{name:'Stahlarmbrust +0'}).hover();const damage=await page.evaluate(()=>16+FiestaForge.weaponBonus(testProfile,'hunter'));assert.match(await page.locator('#characterTooltip').innerText(),new RegExp('Schuss-Schaden: '+damage));
+  await page.getByRole('button',{name:'Stahlarmbrust +0'}).hover();const damage=await page.evaluate(()=>FiestaForge.bows.crossbow.power);assert.match(await page.locator('#characterTooltip').innerText(),new RegExp('Waffenschaden: '+damage));
+  assert.equal(await page.locator('#characterTooltip .tip-name').evaluate(el=>getComputedStyle(el).color),'rgb(255, 255, 255)');
   await page.screenshot({path:path.join(screens,`hunter-gear-${viewport.width}.png`)});assert.deepEqual(errors,[]);await page.close();
 }}finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
