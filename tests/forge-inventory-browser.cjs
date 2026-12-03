@@ -25,6 +25,15 @@ const root=path.resolve(__dirname,'..');global.window={};require('../assets/roum
  await page.locator('#forgeCharacter .character-panel').click({button:'right',position:emptyPoint});assert.equal(await page.locator('#forgeWeapon').innerText(),'Magierhose (Tutorial) +4');
  await page.getByRole('button',{name:'Tier 2 Gear'}).click();await page.locator('#characterInventory [data-jewelry="life_ring"]').click({button:'right'});
  await page.locator('#enhance').click();await page.waitForFunction(()=>document.querySelector('#forgeBoard').dataset.phase==='complete');assert.equal(await page.evaluate(()=>FiestaForge.restore(JSON.parse(saved)).jewelryUpgrades.life_ring),1);
+ // Exercise the new maximum through the same visible right-click selection flow.
+ await page.keyboard.press('Escape');
+ await page.evaluate(()=>{profile.weapon=11;profile.staffUpgrades.shortstaff=11;profile.armorUpgrades['1506']=11;profile.jewelryUpgrades.life_ring=11;FiestaForge.materialBag(profile,1).Karis=5;FiestaForge.materialBag(profile,2).Karis=5;Math.random=()=>0;});
+ await page.locator('#forgeOpen').click();assert.equal(await page.locator('#forgeWeapon').innerText(),'Kurzstab +11');
+ await page.locator('#enhance').click();await page.waitForFunction(()=>document.querySelector('#forgeBoard').dataset.phase==='complete');assert.equal(await page.locator('#forgeWeapon').innerText(),'Kurzstab +12');assert(await page.locator('#enhance').isDisabled());assert.equal(await page.locator('#forgeCost').innerText(),'Höchste Stufe erreicht');
+ await page.getByRole('button',{name:'Magierhose',exact:true}).click({button:'right'});assert.equal(await page.locator('#forgeWeapon').innerText(),'Magierhose +11');await page.locator('#enhance').click();await page.waitForFunction(()=>document.querySelector('#forgeBoard').dataset.phase==='complete');assert.equal(await page.locator('#forgeWeapon').innerText(),'Magierhose +12');
+ await page.getByRole('button',{name:'Tier 2 Gear'}).click();await page.locator('#characterInventory [data-jewelry="life_ring"]').click({button:'right'});await page.locator('#enhance').click();await page.waitForFunction(()=>document.querySelector('#forgeBoard').dataset.phase==='complete');assert.match(await page.locator('#forgeWeapon').innerText(),/\+12$/);assert(await page.locator('#enhance').isDisabled());
+ assert.deepEqual(await page.evaluate(()=>{const q=FiestaForge.restore(JSON.parse(saved));return [q.weapon,q.armorUpgrades['1506'],q.jewelryUpgrades.life_ring]}),[12,12,12]);
+ await page.screenshot({path:path.join(root,'.build-tools','forge-check',`forge-plus12-${viewport.width}.png`)});
  await page.keyboard.press('Escape');assert(await page.locator('#forge').isHidden());await page.locator('#characterOpen').click();assert(await page.locator('#character .character-panel').isVisible());await page.keyboard.press('Escape');assert(await page.locator('#character').isHidden());assert.deepEqual(errors,[]);await page.close();
  }}finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});
 

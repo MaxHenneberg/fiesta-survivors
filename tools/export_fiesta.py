@@ -614,19 +614,19 @@ def pet_models():
 
 def weapon_textures():
     art = {}
-    for index in (1, 2, 6):
+    for index in (1, 2, 5, 6):
         data = read(CLIENT / f"resitem/UpgradeTexEff{index:02d}.nif")
         source_texture = next(b for b in data.blocks if isinstance(b, N.NiSourceTexture))
         art[index] = texture(source_texture)
     # UpEffect row 70: UpTexture begins with two empty slots, then 1 and 2.
-    return {"3": art[1], "4": art[2], "9": art[1], "10": art[6]}
+    return {"3": art[1], "4": art[2], "9": art[1], "10": art[6], "11": art[5], "12": art[5]}
 
 
 def weapon_effects():
     from export_spells import native_effect
     # The 12 slots correspond to +1..+12. Row 70 has no particle effect
     # for +1..+4, then ItemEffect020..027 for +5..+12.
-    return {str(level): native_effect(f"ItemEffect{level+15:03d}") for level in range(5, 11)}
+    return {str(level): native_effect(f"ItemEffect{level+15:03d}") for level in range(5, 13)}
 
 
 def convert_part(group):
@@ -679,7 +679,7 @@ def game_art():
     # ItemViewInfo maps bows and crossbows to UpEffect rows 50 and 60.
     # Both rows start particles at +5 and select texture 02 for +9.
     hunterWeaponEffects = {str(level):native_effect(f"ItemEffect{level+35:03d}", scoped=True)
-                          for level in range(5,11)}
+                          for level in range(5,13)}
     hunterWeaponTextures = {**weaponTextures, "9":weaponTextures["4"]}
     character=character_art()
     armorIcons=armor_art()

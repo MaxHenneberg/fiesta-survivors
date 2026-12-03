@@ -5,6 +5,10 @@
     if(!balance.character||!balance.player||!balance.maps)throw Error('Balancing-Dateien sind unvollständig.');
     const enhancement=balance.player.enhancement;
     if(!Number.isInteger(enhancement?.maximum)||enhancement.maximum<0||!Array.isArray(enhancement.weapon_bonus_per_level)||enhancement.weapon_bonus_per_level.length<enhancement.maximum||enhancement.weapon_bonus_per_level.some(value=>!Number.isFinite(value)||value<0))throw Error('Ungültige Waffenverstärkung pro Stufe.');
+    for(const tier of Object.values(enhancement.tiers||{}))for(const type of ['weapon','armor'])for(const rate of ['success_rate','downgrade_rate']){
+      const values=tier[type]?.[rate];
+      if(!Array.isArray(values)||values.length<enhancement.maximum||values.some(value=>!Number.isFinite(value)||value<0||value>1))throw Error('Ungültige Verstärkungschancen.');
+    }
     for(const [level,value] of Object.entries(balance.character))if(!Number.isFinite(value?.xp_needed)||value.xp_needed<=0||!Number.isFinite(value?.hp)||value.hp<=0)throw Error('Ungültiger Charakterwert auf Stufe '+level+'.');
     for(const area of ['roumen','bay','specialization','moon','goblin','scaffold','mine']){
       const map=balance.maps[area];

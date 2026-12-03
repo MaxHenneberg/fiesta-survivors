@@ -16,7 +16,7 @@ module.exports = async function verifyHunterEffects(page) {
     const run = new FiestaGame.Run(new FiestaGame.Harbor(renderer.assets.nav));
     run.hunterClips = renderer.assets.hunterAttack.skills;
     try {
-      for (const [type, weapon, level] of [["bow","shortbow",5],["crossbow","crossbow",10]]) {
+      for (const [type, weapon, level] of [["bow","shortbow",5],["crossbow","crossbow",10],["bow","shortbow",11],["crossbow","crossbow",12]]) {
         for (const {id} of FiestaGame.hunterUpgrades) {
           run.start(0,level,0,"hunter",type);
           run.weaponId = weapon;
@@ -51,7 +51,7 @@ module.exports = async function verifyHunterEffects(page) {
     }
     return result;
   });
-  assert.equal(observations.length,14);
+  assert.equal(observations.length,28);
   for (const row of observations) {
     assert.equal(row.cast,row.id);
     assert(row.pose,JSON.stringify(row));
@@ -62,5 +62,17 @@ module.exports = async function verifyHunterEffects(page) {
     assert(row.sockets.every(([x,y,z])=>Math.hypot(x,y)<2.5 && z>-1 && z<4));
     assert.equal(row.error,0);
   }
+  const mage=await page.evaluate(async()=>{
+    const prototype=FiestaRenderer.prototype,frame=prototype.frame;
+    const renderer=await new Promise(resolve=>{prototype.frame=function(...args){prototype.frame=frame;frame.apply(this,args);resolve(this);};});
+    const draw=renderer.spellEffects.clip,result=[];
+    try {for(const level of [11,12]){
+      const run=new FiestaGame.Run(new FiestaGame.Harbor(renderer.assets.nav));run.start(0,level,0,'mage');
+      const hits=[];renderer.spellEffects.clip=function(kind,stage,...args){if(kind==='weapon'+level&&this.clips[kind]?.[stage])hits.push(kind);return draw.call(this,kind,stage,...args);};
+      renderer.frame(run,false,0);result.push({level,hits:hits.length,texture:renderer.assets.weaponTextures[level],error:renderer.gl.getError()});
+    }}finally{renderer.spellEffects.clip=draw;}
+    return result;
+  });
+  for(const row of mage){assert(row.hits>0,JSON.stringify(row));assert(row.texture,JSON.stringify(row));assert.equal(row.error,0);}
   console.log("Seven active Hunter abilities rendered with bow and crossbow, both enhancement sockets verified.");
 };

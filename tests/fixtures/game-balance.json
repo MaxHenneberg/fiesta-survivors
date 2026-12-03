@@ -126,7 +126,7 @@
     "enhancement": {
       "bonus_per_level": 0.08,
       "double_chance": 0.08,
-      "maximum": 10,
+      "maximum": 12,
       "material_by_tier": [
         "Elrue",
         "Lix",
@@ -147,9 +147,13 @@
               0.3,
               0.2,
               0.15,
+              0.1,
+              0.1,
               0.1
             ],
             "downgrade_rate": [
+              0,
+              0,
               0,
               0,
               0,
@@ -173,9 +177,13 @@
               0.3,
               0.2,
               0.15,
+              0.1,
+              0.1,
               0.1
             ],
             "downgrade_rate": [
+              0,
+              0,
               0,
               0,
               0,
@@ -191,6 +199,8 @@
         }
       },
       "weapon_bonus_per_level": [
+        0.08,
+        0.08,
         0.08,
         0.08,
         0.08,
