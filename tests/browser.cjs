@@ -573,6 +573,8 @@ async function verifyBossOnly(page,dir){
       assert.equal(unlocked.materials[name],99);assert.equal(unlocked.materialsByTier['2'][name],99);
     }
     await require('./forge-real-browser.cjs')(page);
+    if(!await page.locator('#devTools').evaluate(node=>node.open))await page.locator('#devTools summary').click();
+    await page.locator('#unlockAll').click();
     await require('./mine-browser.cjs')(page,dir);
     assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.deepEqual(gameRequests,[]);
     console.log("Folder selection, local conversion, gameplay, desktop and cache passed on a separate static host");
