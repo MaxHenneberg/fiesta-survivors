@@ -15,11 +15,12 @@ module.exports=async function verifyRealForgeInventory(page){
  await page.locator('#gearPagePrev').click();
  await page.getByRole('button',{name:'Langstab',exact:true}).click({button:'right'});await page.locator('#enhance').click();await page.waitForFunction(()=>document.querySelector('#forgeBoard').dataset.phase==='complete');
  assert.equal(await page.evaluate(()=>window.__testProfile.staffUpgrades.longstaff),1);
- await page.getByRole('button',{name:'Tier 2 Gear'}).click();await page.locator('#characterInventory [data-jewelry="life_ring"]').click({button:'right'});await page.locator('#enhance').click();await page.waitForFunction(()=>document.querySelector('#forgeBoard').dataset.phase==='complete');
+ await page.getByRole('button',{name:'Tier 2 Gear'}).click();await page.locator('#characterInventory [data-armor-id="1517"]').click({button:'right'});assert.equal(await page.locator('#forgeWeapon').innerText(),'Seelenkappe +0');await page.locator('#enhance').click();await page.waitForFunction(()=>document.querySelector('#forgeBoard').dataset.phase==='complete');assert.equal(await page.evaluate(()=>window.__testProfile.armorUpgrades['1517']),1);
+ await page.locator('#characterInventory [data-jewelry="life_ring"]').click({button:'right'});await page.locator('#enhance').click();await page.waitForFunction(()=>document.querySelector('#forgeBoard').dataset.phase==='complete');
  assert.equal(await page.evaluate(()=>window.__testProfile.jewelryUpgrades.life_ring),1);
  await page.evaluate(()=>{Math.random=window.__oldRandom});await page.keyboard.press('Escape');await page.reload();await page.locator('#selectMage:visible').waitFor();
- const result=await page.evaluate(id=>{const p=JSON.parse(localStorage.getItem('fiesta-survivors.gear.v2'));return [p.armorUpgrades['1506'],p.armorUpgrades[id],p.staffUpgrades.longstaff,p.jewelryUpgrades.life_ring,p.materials.Elrue,p.materialsByTier['2'].Elrue]},selected);
- assert.deepEqual(result,[1,1,1,1,96,98]);
+ const result=await page.evaluate(id=>{const p=JSON.parse(localStorage.getItem('fiesta-survivors.gear.v2'));return [p.armorUpgrades['1506'],p.armorUpgrades[id],p.armorUpgrades['1517'],p.staffUpgrades.longstaff,p.jewelryUpgrades.life_ring,p.materials.Elrue,p.materialsByTier['2'].Elrue,p.equippedArmorSlots.legs]},selected);
+ assert.deepEqual(result,[1,1,1,1,1,96,97,selected]);
  await page.click('#selectMage');await page.click('#forgeOpen');assert(await page.locator('#forgeCharacter .character-panel').isVisible());await page.keyboard.press('Escape');await page.click('#characterOpen');assert(await page.locator('#character .character-panel').isVisible());await page.keyboard.press('Escape');
  console.log('Real imported game: armor, weapon and jewelry right-click enhancement and reload passed');
 };
