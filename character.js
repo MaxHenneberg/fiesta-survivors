@@ -123,7 +123,7 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
     const weaponId=hunter?gear.bow:gear.staff;
     const weaponName=hunter?bow.name:FiestaForge.staffs[gear.staff].name;
     const weaponLines=(w,key,rank)=>{const bonus=FiestaForge.bonus(rank,w.power),kind=hunter?(key==='crossbow'?'Armbrust':'Bogen'):'Stab';return [[w.name+(rank?' +'+rank:''),'tip-name'],['', 'tip-gap'],['Klasse: '+(hunter?'Jäger':'Magier')],['Itemlevel: '+(w.tier||1)],['Waffentyp: '+kind],['', 'tip-gap'],['Waffenschaden: '+(w.power+bonus)+(rank?' (+'+bonus+')':''),rank?'tip-enhanced':''],['Krit-Bonus: +'+Math.round(FiestaForge.weaponCritBonus(key)*100)+' %']];};
-    item(equipment,equip['4']||[128,200],weaponName+(gear.weapon?' +'+gear.weapon:''),hunter?itemIcon(gear.bow):itemIcon(gear.staff)||itemIcon('staff'),weaponLines(catalogForWeapon(),weaponId,gear.weapon));
+    item(equipment,equip['4']||[128,200],weaponName+' +'+gear.weapon,hunter?itemIcon(gear.bow):itemIcon(gear.staff)||itemIcon('staff'),weaponLines(catalogForWeapon(),weaponId,gear.weapon));
     function catalogForWeapon(){return hunter?bow:FiestaForge.staffs[gear.staff];}
     for(const [slot,armorId] of Object.entries(gear.equippedArmorSlots||{})){
       const a=armorItem(armorId),xy=equip[armorSlots[slot]];
