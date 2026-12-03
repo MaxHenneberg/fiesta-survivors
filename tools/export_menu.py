@@ -26,9 +26,9 @@ def boss_art(sprites, base):
         (x, y), image = target[name]
         health.alpha_composite(image, (x - 4, y - 27))
     result = {'bossFrame': png(frame), 'bossHealth': png(health)}
-    for actor, _, _ in game.ACTORS.values():
-        if actor == 'Mage-m':
-            continue
+    portraits = {actor for actor, _, _ in game.ACTORS.values()} - {'Mage-m'}
+    portraits.update(('DT_Devildom','SW_ICitrie','SW_SCitrie','SW_S_IMurumuru','SW_S_SMurumuru'))
+    for actor in sorted(portraits):
         path = base / 'MobPortrait' / (actor + '.png')
         game.sources.add(path.relative_to(game.CLIENT).as_posix())
         with Image.open(path) as image:
@@ -79,7 +79,7 @@ def menu_art():
         (x, y), image = minimap[name]
         minimap_frame.alpha_composite(image, (x - 26, y))
     maps = {}
-    for area, filename in (('Roumen', 'Rou.DDS'), ('Bay', 'RouCos03.DDS'), ('Moon', 'EldCem01.DDS'), ('Goblin', 'EldGbl01.DDS'), ('Scaffold', 'EldPri02.DDS')):
+    for area, filename in (('Roumen', 'Rou.DDS'), ('Bay', 'RouCos03.DDS'), ('Moon', 'EldCem01.DDS'), ('Goblin', 'EldGbl01.DDS'), ('Scaffold', 'EldPri02.DDS'), ('Mine', 'WarBL.dds')):
         path = game.CLIENT / 'resmenu/minimap' / filename
         game.sources.add(path.relative_to(game.CLIENT).as_posix())
         with Image.open(path) as image:

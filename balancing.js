@@ -1,10 +1,10 @@
 (function(root){
-  const paths=['character','player','roumen/mob','roumen/loot','bay/mob','bay/loot','specialization/mob','specialization/loot','moon/mob','moon/loot','goblin/mob','goblin/loot','scaffold/mob','scaffold/loot'];
-  const assemble=items=>({character:items[0],player:items[1],maps:{roumen:{mob:items[2],loot:items[3]},bay:{mob:items[4],loot:items[5]},specialization:{mob:items[6],loot:items[7]},moon:{mob:items[8],loot:items[9]},goblin:{mob:items[10],loot:items[11]},scaffold:{mob:items[12],loot:items[13]}}});
+  const paths=['character','player','roumen/mob','roumen/loot','bay/mob','bay/loot','specialization/mob','specialization/loot','moon/mob','moon/loot','goblin/mob','goblin/loot','scaffold/mob','scaffold/loot','mine-jewelry','mine/mob','mine/loot'];
+  const assemble=items=>({character:items[0],player:items[1],jewelry:items[14],maps:{roumen:{mob:items[2],loot:items[3]},bay:{mob:items[4],loot:items[5]},specialization:{mob:items[6],loot:items[7]},moon:{mob:items[8],loot:items[9]},goblin:{mob:items[10],loot:items[11]},scaffold:{mob:items[12],loot:items[13]},mine:{mob:items[15],loot:items[16]}}});
   function validate(balance){
     if(!balance.character||!balance.player||!balance.maps)throw Error('Balancing-Dateien sind unvollständig.');
     for(const [level,value] of Object.entries(balance.character))if(!Number.isFinite(value?.xp_needed)||value.xp_needed<=0||!Number.isFinite(value?.hp)||value.hp<=0)throw Error('Ungültiger Charakterwert auf Stufe '+level+'.');
-    for(const area of ['roumen','bay','specialization','moon','goblin','scaffold']){
+    for(const area of ['roumen','bay','specialization','moon','goblin','scaffold','mine']){
       const map=balance.maps[area];
       if(!map?.mob||!Array.isArray(map.mob.wave_scaling)||!map.loot)throw Error('Ungültige Balance-Dateien für '+area+'.');
       if(!map.mob.wave_scaling.length||map.mob.wave_scaling.some(w=>!Number.isFinite(w?.duration)||w.duration<=0))throw Error('Ungültige Wellendauer für '+area+'.');
@@ -17,6 +17,20 @@
       for(const [id,item] of Object.entries(map.loot))if(!id.startsWith('_')&&((item.base_chance!==undefined&&(!Number.isFinite(item.base_chance)||item.base_chance<0||(!item.group&&item.base_chance>1)))||(!item.group&&item.base_chance===undefined)||typeof item.boss_only!=='boolean'||(item.group&&!map.loot._groups?.[item.group])))throw Error('Ungültiger Loot-Eintrag: '+area+'/'+id+'.');
       for(const [id,group] of Object.entries(map.loot._groups||{}))if(!Number.isFinite(group.base_chance)||group.base_chance<0||group.base_chance>1)throw Error('Ungültige Loot-Gruppe: '+area+'/'+id+'.');
     }
+    const jewelry=balance.jewelry, items=jewelry?.items;
+    if(!items||Object.keys(items).length!==3||
+      Object.values(items).some(item=>!item||typeof item.name!=="string"||!item.name.trim()||
+        !["ring1","ring2","amulet"].includes(item.slot)||item.tier!==2||!["hp","damage"].includes(item.stat)||
+        !Number.isInteger(item.base)||item.base<=0||!Number.isInteger(item.per_level)||item.per_level<=0)||
+      new Set(Object.values(items).map(item=>item.slot)).size!==3||
+      !Number.isFinite(jewelry.mage_cooldown_multiplier)||
+      !(jewelry.mage_cooldown_multiplier>0&&jewelry.mage_cooldown_multiplier<=1)||
+      ["mine_first","mine_final"].some(id=>{
+        const encounter=jewelry.encounters?.[id];
+        return !Number.isFinite(encounter?.chance)||encounter.chance<=0||encounter.chance>1||
+          !Array.isArray(encounter.items)||new Set(encounter.items).size!==3||
+          encounter.items.length!==3||encounter.items.some(key=>!Object.hasOwn(items,key));
+      }))throw Error('Ungültige Schmuckwerte oder Dropregeln.');
     return balance;
   }
   function load(){return Promise.all(paths.map(p=>fetch('balancing/'+p+'.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('Balancing-Datei fehlt: '+p+'.json');return r.json();}))).then(items=>validate(assemble(items)));}

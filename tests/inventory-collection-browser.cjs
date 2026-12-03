@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const root=path.resolve(__dirname,'..'),screens=path.join(__dirname,'.screens');
-global.window={};require('../assets/roumen');
+global.window={};require(process.env.FIESTA_TEST_PACKAGE||'../assets/roumen');
 const {character,armorIcons,dropIcons}=window.FIESTA_ASSETS;
 
 (async()=>{
@@ -19,7 +19,7 @@ const {character,armorIcons,dropIcons}=window.FIESTA_ASSETS;
       await page.evaluate(({art,armorIcons,dropIcons})=>{
         document.querySelector('#welcome').hidden=true;
         document.querySelector('#title').hidden=false;
-        window.profile=FiestaForge.fresh();window.cls='mage';
+        window.profile=FiestaForge.fresh();window.cls='mage';Math.random=()=>.5;
         mountCharacter(profile,()=>{},()=>{},art,null,()=>({level:1,hp:80,maxHP:80,damage:16}),()=>cls,{armorIcons,dropIcons});
       },{art:character,armorIcons,dropIcons});
       const inv=page.locator('#characterInventory'),equipped=page.locator('#characterEquipment');
@@ -37,8 +37,8 @@ const {character,armorIcons,dropIcons}=window.FIESTA_ASSETS;
       await page.keyboard.press('ArrowRight');assert.equal(await second.getAttribute('aria-pressed'),'true');
       await second.hover();assert.equal(await page.locator('#characterTooltip').innerText(),'Tier 2 Gear');
       const moon=await names();
-      assert.deepEqual(moon.map(([n])=>n),['Entzückender Hut','Entzückendes Hemd','Entzückende Hose','Entzückende Schuhe','Reizender Stab','Zepter der Macht des Zombiekönigs','Seidener Hut','Seidenes Hemd','Seidene Hose','Seidene Schuhe','Stab der Macht','Zepter des Geistes des Goblinkönigs','Seelenkappe','Seelenumhang','Seelenhose','Seelenschuhe','Stab des Geistes','Feenzepter']);
-      assert.equal(await inv.locator('[aria-disabled=true]').count(),18);
+      assert.deepEqual(moon.map(([n])=>n),['Entzückender Hut','Entzückendes Hemd','Entzückende Hose','Entzückende Schuhe','Reizender Stab','Zepter der Macht des Zombiekönigs','Seidener Hut','Seidenes Hemd','Seidene Hose','Seidene Schuhe','Stab der Macht','Zepter des Geistes des Goblinkönigs','Seelenkappe','Seelenumhang','Seelenhose','Seelenschuhe','Stab des Geistes','Feenzepter','Gabriels Silberring','Gabriels Goldring','Gabriels Halskette']);
+      assert.equal(await inv.locator('[aria-disabled=true]').count(),21);
       await page.click('#characterClose');
 
       // A single item found before Unlock-All activates its original family slot.
@@ -53,7 +53,7 @@ const {character,armorIcons,dropIcons}=window.FIESTA_ASSETS;
       assert.equal(await pants.getAttribute('aria-pressed'),'true');
       assert.equal(await pants.getAttribute('aria-disabled'),null);
       assert.equal(await equipped.getByRole('button',{name:'Angelegt: Magische Hose der Mondfinsternis'}).count(),1);
-      await second.click();assert.equal(await inv.locator('[aria-disabled=true]').count(),17);
+      await second.click();assert.equal(await inv.locator('[aria-disabled=true]').count(),20);
       await button(inv,'Reizender Stab').click();
       assert.equal(await equipped.getByRole('button',{name:'Reizender Stab +0'}).count(),1);
       await page.click('#characterClose');
@@ -82,6 +82,31 @@ const {character,armorIcons,dropIcons}=window.FIESTA_ASSETS;
       await page.screenshot({path:path.join(screens,'inventory-tier-1-'+viewport.width+'.png')});
       await second.click();assert.deepEqual(await names(),moon);
       await page.mouse.move(5,5);await page.screenshot({path:path.join(screens,'inventory-tier-2-'+viewport.width+'.png')});
+      for(const name of ["Gabriels Silberring","Gabriels Goldring","Gabriels Halskette"]){
+        await button(inv,name).click();
+        await button(variants,"Anlegen").click();
+        await variants.getByRole("button",{name:/^Verbessern/}).click();
+        assert.match(await variants.getByRole("status").innerText(),/Verbessert auf \+\d/);
+        await page.keyboard.press("Escape");
+        assert(await button(inv,name).evaluate(el=>el===document.activeElement));
+        assert.equal(await button(inv,name).getAttribute("aria-pressed"),"true");
+      }
+      for(const [name,slot] of [["Gabriels Silberring","7"],["Gabriels Goldring","9"],["Gabriels Halskette","1"]]){
+        const position=await button(equipped,"Angelegt: "+name).evaluate(el=>[parseFloat(el.style.left),parseFloat(el.style.top)]);
+        const [x,y]=character.equipmentSlots[slot];
+        assert(Math.abs(position[0]-x/340*100)<.001&&Math.abs(position[1]-y/704*100)<.001,
+          "equipped jewelry sits inside its native equipment slot");
+      }
+      await page.mouse.move(5,5);
+      await page.screenshot({path:path.join(screens,'inventory-jewelry-equipped-'+viewport.width+'.png')});
+      assert.equal(await page.evaluate(()=>FiestaForge.jewelryStats(profile,"mage").mageCooldown),.8);
+      assert.equal(await page.evaluate(()=>FiestaForge.materialBag(profile,2).Elrue),96);
+      assert.equal(await page.evaluate(()=>FiestaForge.materialBag(profile,1).Elrue),99);
+      await page.evaluate(()=>{FiestaForge.materialBag(profile,2).Elrue=0;});
+      await button(inv,"Gabriels Silberring").click();
+      assert(await variants.getByRole("button",{name:/^Verbessern/}).isDisabled());
+      assert(await button(variants,"Ablegen").evaluate(el=>el===document.activeElement));
+      await page.keyboard.press("Escape");
       await button(inv,'Zepter der Macht des Zombiekönigs').click();
       assert.equal(await page.evaluate(()=>profile.staff),'powerwand');
       await first.click();await button(inv,'Kurzstab').click();
@@ -94,8 +119,8 @@ const {character,armorIcons,dropIcons}=window.FIESTA_ASSETS;
       await button(inv,'Kampfbogen').click();
       assert.equal(await page.evaluate(()=>profile.hunter.bow),'battlebow');
       assert.equal(await page.evaluate(()=>profile.hunter.equippedArmorSlots.legs),'18301');
-      await second.click();assert.equal(await inv.getByRole('button').count(),0);
-      assert.match(await page.locator('#characterEmpty').innerText(),/keine Tier-2-Ausrüstung/);
+      await second.click();assert.equal(await inv.getByRole('button').count(),3);
+      assert.equal(await button(inv,'Gabriels Silberring').getAttribute('aria-pressed'),'false');
       assert.deepEqual(errors,[]);await page.close();
     }
     console.log('Two native bags, stable collection slots, alias and eclipse variants, profiles and keyboard passed.');

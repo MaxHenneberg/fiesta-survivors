@@ -1,7 +1,7 @@
 const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path");
 const {spawn}=require("node:child_process"),{chromium}=require(process.env.PLAYWRIGHT_MODULE||"playwright");
 const app=path.resolve(__dirname,".."),client=process.env.FIESTA_CLIENT_DIR||"C:/Program Files (x86)/Glyph/Games/FiestaOnline/DE",port=Number(process.env.TEST_FIESTA_PORT||43775);
-const media=["ressound/Field_BRIGHT02.mp3","ressound/PK_Horror01.mp3","ressound/Field_DARK04.mp3",...["SFX_Click.wav","SFX_LearnSkill.wav","KDSUCCESS.wav","KDFAIL.wav"].map(n=>"ressound/Interface/"+n)];
+const media=["ressound/Field_BRIGHT02.mp3","ressound/PK_Horror01.mp3","ressound/Field_DARK04.mp3","ressound/WarBL.mp3","ressound/WarBL_Door_Open.wav",...["SFX_Click.wav","SFX_LearnSkill.wav","KDSUCCESS.wav","KDFAIL.wav"].map(n=>"ressound/Interface/"+n)];
 async function verifyBossCasts(page,dir,type,cls,layout=false){
   const timer=page.locator('#bossTimer');
   await timer.waitFor({state:'visible'});
@@ -34,7 +34,7 @@ async function verifyBossCasts(page,dir,type,cls,layout=false){
     await page.evaluate(getTime=>{
       const r=window.__testRun,cast=r.boss.cast;
       const times={next:r.boss.nextCast+.001,start:cast?.start+.01,middle:cast?.start+(cast?.impact-cast?.start)*.75,
-        impact:cast?.impact+.01,end:cast?.end+.01};
+        impact:cast?.impact+.01,end:Math.max(cast?.end??0,r.boss.stunnedUntil??0)+.01};
       const next=times[getTime];
       Object.getPrototypeOf(r).tick.call(r,Math.max(0,next-r.time));
     },getTime);
@@ -553,7 +553,12 @@ async function verifyBossOnly(page,dir){
       await page.locator('#gearVariantOptions').getByRole('button',{name:variant,exact:true}).click();
       assert(await page.locator('#characterEquipment').getByRole('button',{name:'Angelegt: '+variant}).isVisible());
       await page.getByRole('button',{name:'Tier 2 Gear'}).click();
-      assert.equal(await page.locator('#characterInventory button').count(),cls==='Mage'?18:0);
+      assert.equal(await page.locator('#characterInventory button').count(),cls==='Mage'?21:3);
+      const jewelry=page.locator('#characterInventory [data-jewelry]');
+      assert.deepEqual(await jewelry.evaluateAll(items=>items.map(item=>item.dataset.jewelry)),
+        ['life_ring','power_ring','life_amulet']);
+      assert.deepEqual(await jewelry.evaluateAll(items=>items.map(item=>item.getAttribute('aria-disabled'))),
+        [null,null,null]);
       if(cls==='Mage'){
         await page.locator('#characterInventory').getByRole('button',{name:'Reizender Stab',exact:true}).click();
         assert(await page.locator('#characterEquipment').getByRole('button',{name:'Reizender Stab +0'}).isVisible());
@@ -569,6 +574,7 @@ async function verifyBossOnly(page,dir){
       assert.equal(unlocked.materials[name],99);assert.equal(unlocked.materialsByTier['2'][name],99);
     }
     await page.click('#forgeOpen');assert(await page.locator('#forgeBoard').isVisible());await page.keyboard.press('Escape');
+    await require('./mine-browser.cjs')(page,dir);
     assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.deepEqual(gameRequests,[]);
     console.log("Folder selection, local conversion, gameplay, desktop and cache passed on a separate static host");
   }finally{if(browser)await browser.close();if(server)server.kill();fs.rmSync(temp,{recursive:true,force:true});}

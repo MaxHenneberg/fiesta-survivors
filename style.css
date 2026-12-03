@@ -21,6 +21,9 @@ body:not([data-mode=title]) .brand{display:none}body:not([data-mode=title]) head
 #hud,#bottom{pointer-events:none}.status,.kill-count,.mini{background:linear-gradient(125deg,#172b2aef,#102123ce);border:1px solid #e4d8a650;box-shadow:0 3px 14px #0c171c38}
 .status{position:absolute;top:16px;left:18px;width:185px;padding:10px 12px}.stats-label{display:flex;align-items:center;justify-content:space-between;letter-spacing:.12em;font-size:10px}.stats-label strong,.xp-label span:last-child{font-size:9px;letter-spacing:.04em;color:#dfebdc}.track{height:5px;background:#d9ddd433;margin:5px 0 0;overflow:hidden}.track i{display:block;height:100%;transition:width .12s}.hp i{background:linear-gradient(90deg,#dd7667,#ffc6a5)}.xp i{background:linear-gradient(90deg,#53a993,#a7f4cc)}.xp{height:3px}.xp-label{margin-top:7px;color:var(--mint)}
 .quest-timer{position:absolute;right:8px;top:54%;width:202px;height:34px;display:flex;align-items:center;gap:10px;padding:0 30px 0 39px;background:var(--fiesta-quest-timer,linear-gradient(#203341,#182a39)) center/contain no-repeat;color:white;text-shadow:0 1px 2px #000;font:700 12px/1 Verdana,Arial,sans-serif;font-variant-numeric:tabular-nums}
+#mineObjective{position:absolute;inset:auto 50% 4.1rem auto;transform:translateX(50%);margin:0;padding:.48rem .85rem;
+  font:700 13px/1.25 Verdana,Arial,sans-serif;white-space:nowrap;color:#ffe8b1;background:#101b22ed;
+  border:1px solid #aa8550;border-radius:4px;text-shadow:0 1px 2px #000;pointer-events:none}
 .quest-wave{white-space:nowrap}.quest-timer #time{font-size:17px;margin-left:auto}
 .kill-count{position:absolute;right:126px;top:19px;padding:8px 12px}.kill-count span{color:var(--gold)}.kill-count small{font-size:8px;letter-spacing:.1em}/* Original TargetWin coordinates, scaled together with the client artwork. */
 :root{--boss-top:78px;--boss-width:min(405px,83vw)}

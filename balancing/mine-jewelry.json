@@ -1,0 +1,47 @@
+{
+  "items": {
+    "life_ring": {
+      "name": "Gabriels Silberring",
+      "slot": "ring1",
+      "tier": 2,
+      "stat": "hp",
+      "base": 25,
+      "per_level": 5
+    },
+    "power_ring": {
+      "name": "Gabriels Goldring",
+      "slot": "ring2",
+      "tier": 2,
+      "stat": "damage",
+      "base": 5,
+      "per_level": 1
+    },
+    "life_amulet": {
+      "name": "Gabriels Halskette",
+      "slot": "amulet",
+      "tier": 2,
+      "stat": "hp",
+      "base": 35,
+      "per_level": 5
+    }
+  },
+  "mage_cooldown_multiplier": 0.8,
+  "encounters": {
+    "mine_first": {
+      "chance": 0.05,
+      "items": [
+        "life_ring",
+        "power_ring",
+        "life_amulet"
+      ]
+    },
+    "mine_final": {
+      "chance": 0.05,
+      "items": [
+        "life_ring",
+        "power_ring",
+        "life_amulet"
+      ]
+    }
+  }
+}

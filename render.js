@@ -27,7 +27,8 @@
   const fragment = `
     precision highp float;
     uniform sampler2D uTex,uTown,uShip,uWater,uFoliage,uWeaponTex;
-    uniform float uWeaponGlow,uDungeon,uMirror,uDarkness;
+    uniform float uWeaponGlow,uDungeon,uMirror,uDarkness,uMineShell;
+    uniform vec3 uMineFocus;
     uniform vec3 uEchoTint;
     uniform vec4 uFogRoom[3],uThreshold[6];
     uniform vec3 uFogDepth;
@@ -104,6 +105,15 @@
         vec3 c=mix(vec3(.105,.32,.37),vec3(.18,.49,.52),.5+.5*sin(p.x*.19+p.y*.1));
         gl_FragColor=vec4(c+thin+glint*vec3(.22,.22,.16),1.);return;
       }
+      float opacity=1.;
+      if(uMineShell>.5){
+        // The rock shell is composited over the opaque scene. Reveal only
+        // surfaces in front of the player at the camera's projected depth.
+        float distance=length((gl_FragCoord.xy-uMineFocus.xy)/uViewport);
+        float foreground=smoothstep(.001,.009,uMineFocus.z-gl_FragCoord.z);
+        opacity=1.-(1.-smoothstep(.40,.69,distance))*foreground;
+        if(opacity<.004)discard;
+      }
       vec4 tex=texture2D(uTex,vUV);
       if(tex.a<.36)discard;
       if(uSurface.w>.5 && vWorld.z>uPlayer.z+.45 && length((gl_FragCoord.xy-uViewport*.5)/min(uViewport.x,uViewport.y))<.11
@@ -139,7 +149,7 @@
       }
       c=mix(c,c*vec3(.32,.22,.52),uMirror*.8);
       c=mix(c,uEchoTint*.7+c*.3,step(.01,length(uEchoTint))*.7);
-      gl_FragColor=vec4(c,1.);
+      gl_FragColor=vec4(c,opacity);
     }`;
   function binary(base64,Type){const str=atob(base64), bytes=new Uint8Array(str.length);
     for(let i=0;i<str.length;i++)bytes[i]=str.charCodeAt(i);return new Type(bytes.buffer);}
@@ -157,7 +167,7 @@
       gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
       gl.useProgram(program);
       this.locations={};
-      for(const n of ["uObject","uCamera","uView","uAnim","uTex","uTown","uShip","uWater","uFoliage","uWeaponTex","uWeaponGlow","uWaterFrame","uDungeon","uDarkness","uFogRoom[0]","uThreshold[0]","uFogDepth","uMirror","uEchoTint","uSurface","uPlayer","uViewport"])
+      for(const n of ["uObject","uCamera","uView","uAnim","uTex","uTown","uShip","uWater","uFoliage","uWeaponTex","uWeaponGlow","uWaterFrame","uDungeon","uDarkness","uMineShell","uMineFocus","uFogRoom[0]","uThreshold[0]","uFogDepth","uMirror","uEchoTint","uSurface","uPlayer","uViewport"])
         this.locations[n]=gl.getUniformLocation(program,n);
       for(const n of ["aPos","aNext","aNormal","aUV"]){this.locations[n]=gl.getAttribLocation(program,n);gl.enableVertexAttribArray(this.locations[n]);}
       this.locations.aOpacity=gl.getAttribLocation(program,"aOpacity");
@@ -209,6 +219,7 @@
       this.spellEffects=new FiestaSpellEffects(this,{...assets.spellEffects,...fogClip,...weaponClips,...(assets.dropEffect?{drop:{flight:assets.dropEffect}}:{})},binary);
       this.scene=assets.scene.map(m=>this.mesh(m));
       this.scenes={roumen:this.scene,...Object.fromEntries(Object.entries(assets.maps||{}).map(([id,map])=>[id,map.scene.map(m=>this.mesh(m))]))};
+      this.mineDoors=(assets.maps?.mine?.doors||[]).map(model=>model.map(mesh=>this.mesh(mesh)));
       this.terrains={};
       for(const [id,map] of Object.entries(assets.maps||{})){
         const terrain=map.nav.terrain;
@@ -235,7 +246,7 @@
     mesh(m){
       const gl=this.gl,indices=binary(m.i,Uint16Array);
       const mesh={p:this.buffer(binary(m.p,Float32Array)),n:this.buffer(binary(m.n,Int8Array)),
-        uv:this.buffer(binary(m.uv,Float32Array)),i:this.buffer(indices,gl.ELEMENT_ARRAY_BUFFER),count:indices.length,t:m.t,bounds:m.bounds,water:m.water,opacity:m.opacity?this.buffer(binary(m.opacity,Uint8Array)):null,terrain:m.t?.includes("/terrain-"),effectAnchors:m.effectAnchors,effectAxes:m.effectAxes,weaponId:m.weaponId,weaponSockets:m.weaponSockets,armorSlot:m.armorSlot,armorSet:m.armorSet};
+        uv:this.buffer(binary(m.uv,Float32Array)),i:this.buffer(indices,gl.ELEMENT_ARRAY_BUFFER),count:indices.length,t:m.t,bounds:m.bounds,mineShell:m.mineShell,mineRoof:m.mineRoof,water:m.water,opacity:m.opacity?this.buffer(binary(m.opacity,Uint8Array)):null,terrain:m.t?.includes("/terrain-"),effectAnchors:m.effectAnchors,effectAxes:m.effectAxes,weaponId:m.weaponId,weaponSockets:m.weaponSockets,armorSlot:m.armorSlot,armorSet:m.armorSet};
       if(m.frames)mesh.frames=m.frames.map(f=>this.buffer(Float32Array.from(binary(f,Int16Array),n=>n/4096)));
       return mesh;
     }
@@ -348,12 +359,23 @@
       canvas.getContext('2d').putImageData(image,0,0);
       gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,this.canvas.width,this.canvas.height);
     }
+    followCamera(player,mine,dt){
+      const camera=this.cam;
+      const relocated=mine&&Math.hypot(player.x-camera.x,player.y-camera.y)>28;
+      const snap=this.forceCamera||relocated, smoothing=snap?1:1-Math.exp(-dt*10);
+      camera.x+=(player.x-camera.x)*smoothing;camera.y+=(player.y-camera.y)*smoothing;
+      const elevation=1+this.groundHeight(camera.x,camera.y);
+      camera.z=mine&&!snap?camera.z+(elevation-camera.z)*(1-Math.exp(-dt*7)):elevation;
+      camera.angle=0;
+    }
     frame(run,title,dt){
       this.resize();if(!this.w||!this.h)return;
       const gl=this.gl,l=this.locations,p=run.player,c=this.cam;
       this.activeTerrain=title?null:this.terrains[run.area];
       this.drawOnTerrain=false;
-      const dungeon=!title&&run.area==='specialization';gl.clearColor(dungeon?.025:.14,dungeon?.02:.37,dungeon?.055:.40,1);gl.uniform1f(l.uDungeon,dungeon?1:0);gl.uniform1f(l.uMirror,0);
+      const dungeon=!title&&run.area==='specialization', mine=!title&&run.area==='mine';
+      if(mine)gl.clearColor(.027,.036,.055,1);
+      else gl.clearColor(dungeon?.025:.14,dungeon?.02:.37,dungeon?.055:.40,1);gl.uniform1f(l.uDungeon,dungeon?1:0);gl.uniform1f(l.uMirror,0);
       const state=dungeon&&run.dungeon;
       gl.uniform1f(l.uDarkness,state?.darkness||0);
       if(state){
@@ -370,8 +392,7 @@
         c.x=-3.2;c.y=portrait?-.4:-2.5;
         c.z=portrait?1.2:2.4;
       }else{
-        const smoothing=this.forceCamera?1:1-Math.exp(-dt*10);
-        c.x+=(p.x-c.x)*smoothing;c.y+=(p.y-c.y)*smoothing;c.z=1+this.groundHeight(c.x,c.y);c.angle=0;
+        this.followCamera(p,mine,dt);
       }
       this.forceCamera=title;
       const elevation=title?.23:.94;this.sin=Math.sin(elevation);this.cos=Math.cos(elevation);
@@ -411,10 +432,18 @@
         this.ctx.clearRect(0,0,this.w,this.h);
         return;
       }
-      if(!dungeon&&!['moon','goblin','scaffold'].includes(run.area))this.drawMesh(this.water,0,0,-8.0,1,0,1);
+      if(!dungeon&&!['moon','goblin','scaffold','mine'].includes(run.area))this.drawMesh(this.water,0,0,-8.0,1,0,1);
+      if(mine){
+        const [sx,sy]=this.screen(p.x,p.y,.85);
+        const relativeY=-(p.x-c.x)*Math.sin(c.angle)+(p.y-c.y)*Math.cos(c.angle);
+        const depth=.5+(relativeY*this.cos-(this.groundHeight(p.x,p.y)+.85-c.z)*this.sin)/320;
+        gl.uniform3f(l.uMineFocus,sx*this.dpr,(this.h-sy)*this.dpr,depth);
+      }
+      const mineShells=[];
       for(const m of this.scene){
         const [x0,y0,x1,y1]=m.bounds;
         if(x1<c.x-radius||y1<c.y-radius||x0>c.x+radius||y0>c.y+radius)continue;
+        if(mine&&m.mineShell){if(!m.mineRoof)mineShells.push(m);continue;}
         if(m.water){
           gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
           const {frames,duration}=m.water;
@@ -427,9 +456,10 @@
           this.drawMesh(m,0,0,0,1,0,4);
           if(m.opacity)gl.disableVertexAttribArray(l.aOpacity);
           gl.depthMask(true);gl.disable(gl.BLEND);
-        }else this.drawMesh(m,0,0,0,1,0,0,0,null,!m.terrain);
+        }else this.drawMesh(m,0,0,0,1,0,0,0,null,!mine&&!m.terrain);
       }
       if(state)this.dungeonPassages(run,radius);
+      if(!title&&run.area==="mine")this.drawMineDoors(run);
       this.drawOnTerrain=!!this.activeTerrain;
       for(const g of run.gems){
         if(g.pet){for(const mesh of this.petMeshes[g.pet]||[])this.drawMesh(mesh,g.x,g.y,.3+.08*Math.sin(g.age*4),.7,g.age);continue;}
@@ -451,6 +481,9 @@
       if(!title&&run.boss?.maraPuzzle)for(const copy of run.boss.maraPuzzle.copies){
         actors.push({...copy,type:"mara",z:0,h:2.55,seed:0,stationary:true});
       }
+      if(!title&&run.area==="mine"){
+        actors.push(...(run.dungeon?.npcs||[]));
+      }
       if(!title)actors.push({type:run.classId==='hunter'?'hunter':'mage',x:p.x,y:p.y,z:0,h:2.18,angle:p.angle,hit:0,seed:0});
       // The original corridor vaults can sit between the overhead camera and
       // a fighter. Preserve character depth against other actors in the dark.
@@ -471,7 +504,7 @@
         }
         if(!stunned&&!player&&a.cast)attackFrame=this.bossAttackFrame(a,run.time);
         const idle=player?!p.move:Boolean(stunned||a.stationary||a.skills&&!a.moving);
-        const tint=a.stationary?a.color.match(/[a-f0-9]{2}/gi).map(hex=>parseInt(hex,16)/255):[0,0,0];
+        const tint=a.stationary&&a.color?a.color.match(/[a-f0-9]{2}/gi).map(hex=>parseInt(hex,16)/255):[0,0,0];
         gl.uniform3f(l.uEchoTint,...tint);
         gl.uniform1f(l.uMirror,a.type==="mirror"?1:0);
         this.actor(a.type==='mirror'?(a.classId==='hunter'?'hunter':'mage'):(FiestaGame.creatures[a.type]?.model||a.type),a.x,a.y,a.z+.09,a.h,a.angle,this.step*(player?(p.move?1.75:.5):1.5)+a.seed,idle,a.hit>0?.75:0,false,cast,attackFrame);
@@ -480,6 +513,14 @@
       gl.uniform3f(l.uEchoTint,0,0,0);
       if(run.pet)for(const mesh of this.petMeshes[run.pet.id]||[])this.drawMesh(mesh,run.pet.x,run.pet.y,.35+.12*Math.sin(this.step*5),.9,run.pet.angle);
       this.drawOnTerrain=false;
+      if(mineShells.length){
+        // Depth-test structural surfaces against the terrain and actors
+        // already drawn. Blended surfaces do not mask one another in depth.
+        gl.uniform1f(l.uMineShell,1);
+        gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+        for(const mesh of mineShells)this.drawMesh(mesh,0,0,0);
+        gl.depthMask(true);gl.disable(gl.BLEND);gl.uniform1f(l.uMineShell,0);
+      }
       if((this.portraitClock=(this.portraitClock||0)-dt)<=0){this.portraitClock=.25;this.portrait(run.classId,document.getElementById('hudPortrait'));}
       this.ctx.clearRect(0,0,this.w,this.h);
       if(run.boss?.hp>0 && FiestaBalance.maps[run.area || 'roumen'].mob[run.boss.type].portrait==='player' && this.lastMirrorPortrait!==run.boss){
@@ -510,6 +551,24 @@
         left+=w+gap;
       }
       c.restore();
+    }
+    drawMineDoors(run){
+      for(const [index,room] of run.nav.rooms.entries()){
+        if(!room.exit||index<(run.dungeon?.opened??0))continue;
+        const gate=room.gate, [x,y]=gate?.center||room.exit;
+        const meshes=this.mineDoors[index]||[];
+        const motion=run.dungeon?.doorMotion;
+        let lift=0;
+        if(gate&&motion?.index===index){
+          const sample=Math.min(1,(run.time-motion.start)/gate.duration)*(gate.lift.length-1);
+          const frame=Math.floor(sample);
+          lift=gate.lift[frame]+(gate.lift[Math.min(frame+1,gate.lift.length-1)]-gate.lift[frame])*(sample-frame);
+        }
+        // The middle gate is edge-on in the overhead camera. A slight
+        // display yaw keeps its original leaf legible inside the SBI patch.
+        const yaw=(gate?.angle||0)-(index===1?Math.PI/9:0);
+        for(const mesh of meshes)this.drawMesh(mesh,x,y,this.groundHeight(x,y)+lift,1,yaw);
+      }
     }
     dungeonPassages(run,radius){
       const gl=this.gl,state=run.dungeon;
@@ -567,7 +626,7 @@
       const sample=Math.max(0,Math.min(1,elapsed/phase.duration))*(phase.count-1),index=Math.floor(sample);
       return [phase.start+index,phase.start+Math.min(index+1,phase.count-1),sample-index];
     }
-    drawBossWarning(shape,intensity){
+    drawBossWarning(shape,intensity,mine=null){
       const c=this.ctx,brush=this.bossWarningBrush;
       const point=(x,y)=>[x,y];
       const arc=(radius,heading,length,steps)=>Array.from({length:steps+1},(_,i)=>{
@@ -588,14 +647,45 @@
         if(shape.inner)paths.push(arc(shape.inner,0,Math.PI*2,36));
       }
       c.save();
-      c.globalAlpha=.48+Math.max(0,Math.min(1,intensity))*.30;
+      const progress=Math.max(0,Math.min(1,intensity));
+      if(mine){
+        c.beginPath();
+        for(const path of paths){
+          c.moveTo(...this.screen(...path[0],.10));
+          for(let index=0;index<path.length;index++){
+            const [ax,ay]=path[index],[bx,by]=path[(index+1)%path.length];
+            const steps=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/.8));
+            for(let step=1;step<=steps;step++)
+              c.lineTo(...this.screen(ax+(bx-ax)*step/steps,ay+(by-ay)*step/steps,.10));
+          }
+          c.closePath();
+        }
+        if(mine==="tornado"){
+          // Center both strokes on the hit radius. The outline renders above
+          // the native NIF so the exact footprint stays readable in flight.
+          c.lineJoin="round";
+          c.lineWidth=6;c.strokeStyle="#171122";c.stroke();
+          c.lineWidth=2.5;c.strokeStyle="#fff3ff";c.stroke();
+          c.restore();return;
+        }
+        c.globalAlpha=mine==="ice"?.21:.12+progress*.18;
+        c.fillStyle=mine==="storm"?"#da9cff":"#67d9ff";
+        c.fill("evenodd");
+        c.globalAlpha=mine==="ice"?.65:.65+progress*.35;
+        c.lineWidth=mine==="ice"?2:2.4;
+        if(mine==="ice"||intensity<.24)c.setLineDash([6,5]);
+        c.strokeStyle=mine==="storm"?"#f4acd3":"#8ce9ff";
+        c.stroke();c.restore();
+        return;
+      }
+      c.globalAlpha=.48+progress*.30;
       for(const path of paths){
         for(let i=0;i<path.length;i++){
           const [ax,ay]=path[i],[bx,by]=path[(i+1)%path.length];
-          const [sx,sy]=this.screen(ax,ay,.10),[tx,ty]=this.screen(bx,by,.10);
+          const [sx,sy]=this.screen(ax,ay,.10+this.groundHeight(ax,ay)),[tx,ty]=this.screen(bx,by,.10+this.groundHeight(bx,by));
           const span=Math.hypot(tx-sx,ty-sy),worldSpan=Math.hypot(bx-ax,by-ay);
           if(span<.1||worldSpan<.001)continue;
-          const [ox,oy]=this.screen(ax-(by-ay)/worldSpan*.19,ay+(bx-ax)/worldSpan*.19,.10);
+          const [ox,oy]=this.screen(ax-(by-ay)/worldSpan*.19,ay+(bx-ax)/worldSpan*.19,.10+this.groundHeight(ax,ay));
           const thickness=Math.max(2,Math.abs((tx-sx)*(oy-sy)-(ty-sy)*(ox-sx))/span*2);
           c.save();
           c.translate(sx,sy);
@@ -615,12 +705,49 @@
       c.strokeStyle="#211815";c.lineWidth=5;c.strokeText(symbol,x,y);
       c.fillStyle=color;c.fillText(symbol,x,y);
     }
+    drawMineObjective(run){
+      const objective=run.mineObjective();
+      if(!objective?.target)return;
+      const c=this.ctx,nav=run.nav,{target,chief,guards,enemies}=objective;
+      if(chief)this.bossMarker(chief,"!", "#ffe3a2",2.4);
+      for(const enemy of guards||enemies||[])this.bossMarker(enemy,"◆","#ff9c6f",2.3);
+      const cell=nav.cell(target.x,target.y);
+      if(this.mineGuide?.nav!==nav||this.mineGuide.cell!==cell||this.mineGuide.origin!==nav.target)
+        this.mineGuide={nav,cell,origin:nav.target,path:nav.pathFrom(cell)};
+      const points=this.mineGuide.path;
+      const stride=Math.max(2,Math.round(1.6/nav.step));
+      const first=2+Math.floor(run.time*4)%stride;
+      c.save();
+      for(let i=first;i<Math.min(points.length,first+stride*12);i+=stride){
+        const p=points[i],next=points[Math.min(points.length-1,i+1)];
+        const [x,y]=this.screen(p.x,p.y,.12),[nx,ny]=this.screen(next.x,next.y,.12);
+        if((x===nx&&y===ny)||x<-12||x>this.w+12||y<-12||y>this.h+12)continue;
+        c.save();c.translate(x,y);c.rotate(Math.atan2(ny-y,nx-x));
+        c.beginPath();c.moveTo(-5,-6);c.lineTo(3,0);c.lineTo(-5,6);
+        c.strokeStyle="#18140f";c.lineWidth=5;c.stroke();
+        c.strokeStyle="#fff0af";c.lineWidth=2.3;c.stroke();c.restore();
+      }
+      c.restore();
+    }
     drawBossMechanics(run,ring){
       const boss=run.boss;
       if(!boss||boss.hp<=0||run.phase==="lost"||run.phase==="won")return;
       const c=this.ctx,cast=boss.cast;
-      if(cast?.shape&&!cast.resolved){
-        this.drawBossWarning(cast.shape,(run.time-cast.start)/(cast.impact-cast.start));
+      const mine=run.area==="mine",theme=mine?(boss.type==="icecitra"?"frost":"storm"):null;
+      for(const hazard of run.dungeon?.hazards||[]){
+        if(hazard.kind==="ice")this.drawBossWarning(hazard,.2,"ice");
+        else if(hazard.kind==="tornado"){
+          this.drawBossWarning(hazard,.08,hazard.sweep?"storm":"tornado");
+          if(!hazard.sweep)continue;
+          const {x,y,dx,dy}=hazard;
+          this.drawBossWarning({type:"line",x,y,dx,dy,length:run.clearDistance(hazard,dx,dy,3.8),width:.65},.08,"storm");
+        }
+      }
+      if(cast?.shape&&!cast.resolved)
+        this.drawBossWarning(cast.shape,(run.time-cast.start)/(cast.impact-cast.start),theme);
+      for(const impact of run.dungeon?.followups||[]){
+        const remaining=impact.at-run.time;
+        if(remaining<=1.55)this.drawBossWarning(impact.shape,1-remaining/Math.min(1.55,impact.at-impact.start),theme);
       }
       for(const echo of boss.echoImpacts||[]){
         const warning=1-(echo.at-run.time)/1.25;
@@ -687,6 +814,7 @@
       const ring=(x,y,z,r,color,width=1.5)=>{const a=this.screen(x,y,z);
         c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.ellipse(a[0],a[1],r*scale,r*scale*this.sin,0,0,Math.PI*2);c.stroke();};
       this.drawBossMechanics(run,ring);
+      if(run.area==="mine")this.drawMineObjective(run);
       ring(p.x,p.y,.08,.54,p.inv>0?"#fff2a5":"rgba(137,255,224,.82)");
       for(const g of run.gems){
         if(g.weapon||g.armor){const [x,y]=this.screen(g.x,g.y,.4+.09*Math.sin(g.age*5)),s=Math.max(20,scale*.7),icon=this.itemDropIcons[g.weapon||g.armor];

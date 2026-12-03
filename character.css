@@ -18,6 +18,11 @@
 #gearVariants[hidden]{display:none}#gearVariantsTitle{display:block;color:#ffed9c;margin-bottom:5px}
 #gearVariantOptions{max-height:min(29dvh,205px);overflow:auto}
 #gearVariants button{display:block;width:100%;text-align:left;padding:4px 6px;color:#fff;background:#222b45;border:1px solid #657187;cursor:pointer}
+#gearVariantOptions p{margin:0 0 6px}
+#gearVariantOptions button:disabled{opacity:.55;cursor:default}
+.inventory-item[data-jewelry]>span:first-child{color:#f4d36a;font-size:7cqw;line-height:1}
+.inventory-item[data-jewelry="power_ring"]>span:first-child{color:#d5a5f5}
+.inventory-item[data-jewelry].is-undiscovered>span:first-child{color:#b4bdce;opacity:.65}
 #gearVariantOptions button+button{margin-top:3px}#gearVariantOptions button[aria-pressed=true]{border-color:#ffdb71}
 #gearVariants button:focus-visible{outline:2px solid #ffee99;outline-offset:-2px}
 #gearVariants #gearVariantsClose{width:auto;margin:6px 0 0 auto}

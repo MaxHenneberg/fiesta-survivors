@@ -19,6 +19,14 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
   run.canDropGrouped=(id,item)=>item.category!=='armor'||(!forge.classGear(profile,run.classId).armorItems.includes(id)&&!run.gems.some(g=>g.armor===id));
   run.onWeaponDrop=(current,enemy,modifier)=>{for(const [id,item] of Object.entries(FiestaBalance.maps[current.area||'roumen'].loot))if(item.category==='weapon'&&!item.group&&item.class===current.classId&&!item.boss_only&&current.time>=(item.available_after||0)&&current.random()<item.base_chance*modifier)current.gems.push({x:enemy.x+.35,y:enemy.y-.2,weapon:id,age:0});};
   run.onArmor=id=>{if(forge.acquireArmor(profile,run.classId,id))storeGear();};
+  run.onEncounterReward=(current,encounter)=>{
+    const id=forge.awardBossJewelry(profile,encounter,current.random);
+    if(!id)return;
+    const name=forge.jewelryItems()[id].name;
+    current.bossRewards.push("Schmuck: "+name+" erhalten.");
+    current.events.push("jewelry:"+name);
+    storeGear();
+  };
   run.onBossReward=current=>{
     const hunter=current.classId==='hunter',catalog=hunter?forge.bows:forge.staffs;
     const owned=hunter?profile.hunter.bows:profile.staffs;
@@ -32,7 +40,17 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
   run.onWeaponPickup=id=>{const hunter=run.classId==='hunter',catalog=hunter?forge.bows:forge.staffs,list=hunter?profile.hunter.bows:profile.staffs;if(Object.hasOwn(catalog,id)&&!list.includes(id)){list.push(id);storeGear();run.events.push('weapon:'+catalog[id].name);}};
   run.petSystem=new FiestaPets.System(profile,storeGear);
   run.armorLevel=profile.equippedArmor;run.armorEquipment=profile.equippedArmorSlots;
-  const character=mountCharacter(profile,storeGear,()=>{const gear=forge.classGear(profile,selectedClass),bonus=forge.weaponBonus(profile,selectedClass);run.armorLevel=gear.equippedArmor;run.armorEquipment=gear.equippedArmorSlots;run.player.defense=forge.armorDefense(profile,selectedClass);run.weaponId=selectedClass==='hunter'?gear.bow:profile.staff;run.weaponType=gear.bow==='crossbow'?'crossbow':'bow';if(run.phase!=="ready"){run.player.power+=bonus-(run.weaponBonus||0);run.weaponBonus=bonus;run.weaponLevel=gear.weapon;run.petSystem.start(run,profile.pet);}else if(selectedClass==='hunter')document.querySelector('.kit').textContent='Stufe 1 · '+forge.bows[gear.bow].name+' +'+gear.weapon;},FIESTA_ASSETS.character,FIESTA_ASSETS.forge.art.weapon,()=>({level:run.phase==='ready'?1:run.level,hp:run.phase==='ready'?FiestaBalance.character[1].hp*FiestaBalance.player.classes[selectedClass].hp_modifier:run.player.hp,maxHP:run.phase==='ready'?FiestaBalance.character[1].hp*FiestaBalance.player.classes[selectedClass].hp_modifier:run.player.maxHP,damage:run.phase==='ready'?FiestaBalance.player.classes[selectedClass].power-FiestaBalance.player.weapon_power[selectedClass==='hunter'?'shortbow':'shortstaff']+(FiestaBalance.player.weapon_power[selectedClass==='hunter'?'shortbow':'shortstaff']+forge.weaponBonus(profile,selectedClass))*(selectedClass==='hunter'?FiestaBalance.player.skills.hunter.basic_weapon_modifier:FiestaBalance.player.skills.mage.power_weapon_modifier):run.basicDamage()}),()=>selectedClass,FIESTA_ASSETS);
+  function characterStats(){
+    if(run.phase!=="ready")return {level:run.level,hp:run.player.hp,maxHP:run.player.maxHP,damage:run.basicDamage()*(1+run.jewelry.damage/100)};
+    const {damage,hp}=forge.jewelryStats(profile,selectedClass);
+    const settings=FiestaBalance.player,hunter=selectedClass==="hunter";
+    const maxHP=FiestaBalance.character[1].hp*settings.classes[selectedClass].hp_modifier+hp;
+    const baseWeapon=settings.weapon_power[hunter?"shortbow":"shortstaff"];
+    const weapon=baseWeapon+forge.weaponBonus(profile,selectedClass);
+    const modifier=hunter?settings.skills.hunter.basic_weapon_modifier:settings.skills.mage.power_weapon_modifier;
+    return {level:1,hp:maxHP,maxHP,damage:(settings.classes[selectedClass].power-baseWeapon+weapon*modifier)*(1+damage/100)};
+  }
+  const character=mountCharacter(profile,storeGear,()=>{const gear=forge.classGear(profile,selectedClass),bonus=forge.weaponBonus(profile,selectedClass);run.armorLevel=gear.equippedArmor;run.armorEquipment=gear.equippedArmorSlots;run.player.defense=forge.armorDefense(profile,selectedClass);run.weaponId=selectedClass==='hunter'?gear.bow:profile.staff;run.weaponType=gear.bow==='crossbow'?'crossbow':'bow';if(run.phase!=="ready"){run.player.power+=bonus-(run.weaponBonus||0);run.weaponBonus=bonus;run.weaponLevel=gear.weapon;run.setJewelry(forge.jewelryStats(profile,selectedClass));run.petSystem.start(run,profile.pet);}else if(selectedClass==='hunter')document.querySelector('.kit').textContent='Stufe 1 · '+forge.bows[gear.bow].name+' +'+gear.weapon;},FIESTA_ASSETS.character,FIESTA_ASSETS.forge.art.weapon,characterStats,()=>selectedClass,FIESTA_ASSETS);
   function bank(){if(run.bossOnly||settled||run.time<=0)return;settled=true;forge.collect(profile,run.materials);storeGear();}
   const bossOnlyToggle=$("bossOnly"),bossOnlyKey="fiesta-survivors.dev.bossOnly";
   try{bossOnlyToggle.checked=localStorage.getItem(bossOnlyKey)==="1";}catch{}
@@ -71,7 +89,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
   const pressed=new Set();let last=0,lastPhase="",toastTime=0,muted=false,best=0,renderer;
   const clock=n=>Math.floor(n/60)+":"+String(Math.floor(n%60)).padStart(2,"0");
   try{best=Number(localStorage.getItem("fiesta-survivors.best.v2"))||0;muted=localStorage.getItem("fiesta-survivors.muted")==="1";}catch{}
-  const areaNames={roumen:"Roumen",bay:"Bucht der Gier",specialization:"Schattenverlies",moon:"Mondscheingrab",goblin:"Goblinlager",scaffold:"Schafottplatz"};
+  const areaNames={roumen:"Roumen",bay:"Bucht der Gier",specialization:"Schattenverlies",moon:"Mondscheingrab",goblin:"Goblinlager",scaffold:"Schafottplatz",mine:"Teufelsmine"};
   const music=new Audio(media.music);music.loop=true;music.volume=.19;
   function sound(name){if(!muted&&media[name]){const a=new Audio(media[name]);a.volume=.26;a.play().catch(()=>{});}}
   function syncAudio(){const text=muted?"Ton einschalten":"Ton ausschalten";$("audio").title=text;$("audio").setAttribute("aria-label",text);$("audio").setAttribute("aria-pressed",String(!muted));$("audio").style.opacity=muted?".65":"1";
@@ -80,8 +98,8 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
   function toast(text,seconds=2){$("toast").textContent=text;$("toast").style.opacity=1;toastTime=seconds;}
   function clearInput(){pressed.clear();}
   function launch(){
-    const gear=forge.classGear(profile,selectedClass);clearInput();settled=false;run.start(forge.weaponBonus(profile,selectedClass),gear.weapon,forge.armorDefense(profile,selectedClass),selectedClass,gear.bow==='crossbow'?'crossbow':'bow',{bossOnly:bossOnlyToggle.checked});run.armorLevel=gear.equippedArmor;run.armorEquipment=gear.equippedArmorSlots;run.weaponId=selectedClass==='hunter'?gear.bow:profile.staff;run.petSystem.start(run,profile.pet);sound("start");
-    const track=area==='moon'?media.moonMusic:area==='goblin'?media.goblinMusic:media.music;
+    const gear=forge.classGear(profile,selectedClass);clearInput();settled=false;run.start(forge.weaponBonus(profile,selectedClass),gear.weapon,forge.armorDefense(profile,selectedClass),selectedClass,gear.bow==='crossbow'?'crossbow':'bow',{bossOnly:bossOnlyToggle.checked,jewelry:forge.jewelryStats(profile,selectedClass)});run.armorLevel=gear.equippedArmor;run.armorEquipment=gear.equippedArmorSlots;run.weaponId=selectedClass==='hunter'?gear.bow:profile.staff;run.petSystem.start(run,profile.pet);sound("start");
+    const track=area==='mine'?media.mineMusic:area==='moon'?media.moonMusic:area==='goblin'?media.goblinMusic:media.music;
     if(track){if(music.getAttribute('src')!==track)music.src=track;}else music.removeAttribute('src');
     music.currentTime=0;renderer.forceCamera=true;
     document.querySelector('.stats-label span').textContent=selectedClass==='hunter'?'JÄGER':'MAGIER';
@@ -90,8 +108,10 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
   function home(){bank();clearInput();run.reset();sync();}
   function pause(){clearInput();run.pause();sync();}
   const worldmap=FiestaWorldMap.create({assets:FIESTA_ASSETS.worldmap,
+    mineAccess:()=>forge.mineAccess(profile,selectedClass),
     moonAccess:()=>selectedClass==='hunter'?'hunter':profile.shadowCleared?null:'locked',
     onSelect:id=>{
+    if(id==='mine'&&forge.mineAccess(profile,selectedClass))return;
     if(['moon','goblin','scaffold'].includes(id)&&(selectedClass!=='mage'||!profile.shadowCleared))return;
     area=id;nav=new Harbor(id==='roumen'?FIESTA_ASSETS.nav:FIESTA_ASSETS.maps[id].nav);run.nav=nav;run.area=id;renderer.setMap(id);
     const name=areaNames[id];
@@ -111,7 +131,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
       upgrade:["STUFE "+run.level,"Wähle eine Fähigkeit","Eine dieser Fähigkeiten begleitet dich durch den restlichen Kampf."],
       paused:[location,"Pause",run.bossOnly?runLoot:"Gesammelte Beute: "+loot()],
       lost:[location,"Gefallen","Du hast "+clock(run.time)+" überlebt und "+run.kills+" Gegner besiegt. "+runLoot],
-      won:[location,area==='specialization'?"Schatten bezwungen":area==='bay'?"Bucht verteidigt":area==='moon'?"Zombiekönig bezwungen":area==='goblin'?"Goblinkönig bezwungen":area==='scaffold'?"Folterkönig bezwungen":"Roumen ist gerettet",(bossDefinition().name+" ist gefallen. ")+run.kills+(run.kills===1?" besiegter Gegner in ":" besiegte Gegner in ")+clock(run.time)+". "+runLoot+run.bossRewards.map(text=>" "+text).join("")]
+      won:[location,area==='specialization'?"Schatten bezwungen":area==='bay'?"Bucht verteidigt":area==='moon'?"Zombiekönig bezwungen":area==='goblin'?"Goblinkönig bezwungen":area==='scaffold'?"Folterkönig bezwungen":area==='mine'?"Die Foras sind frei":"Roumen ist gerettet",(bossDefinition().name+" ist gefallen. ")+run.kills+(run.kills===1?" besiegter Gegner in ":" besiegte Gegner in ")+clock(run.time)+". "+runLoot+run.bossRewards.map(text=>" "+text).join("")]
     }[phase];if(!info)return;
     [$("dialogEyebrow").textContent,$("dialogTitle").textContent,$("dialogBody").textContent]=info;
     if(phase==="upgrade"){
@@ -174,11 +194,12 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
   $("overlay").addEventListener("keydown",e=>{if(e.key!=="Tab")return;const b=[...$("options").querySelectorAll("button")];
     if(e.shiftKey&&document.activeElement===b[0]){e.preventDefault();b.at(-1).focus();}else if(!e.shiftKey&&document.activeElement===b.at(-1)){e.preventDefault();b[0].focus();}});
   const map=$("map").getContext("2d"),mapBase=document.createElement("canvas");
-  const mapImages={roumen:new Image(),bay:new Image(),moon:new Image(),goblin:new Image(),scaffold:new Image()}, mapMarker=new Image();
+  const mapImages={roumen:new Image(),bay:new Image(),moon:new Image(),goblin:new Image(),scaffold:new Image(),mine:new Image()}, mapMarker=new Image();
   mapImages.roumen.src=FIESTA_ASSETS.menu.minimapRoumen;
   mapImages.moon.src=FIESTA_ASSETS.menu.minimapMoon;
   mapImages.goblin.src=FIESTA_ASSETS.menu.minimapGoblin;
   mapImages.scaffold.src=FIESTA_ASSETS.menu.minimapScaffold;
+  if(FIESTA_ASSETS.menu.minimapMine)mapImages.mine.src=FIESTA_ASSETS.menu.minimapMine;
   mapImages.bay.src=FIESTA_ASSETS.menu.minimapBay;
   mapMarker.src=FIESTA_ASSETS.menu.minimapMarker;
   function drawMap(){mapBase.width=nav.w;mapBase.height=nav.h;const mc=mapBase.getContext("2d");mc.fillStyle="#153333";mc.fillRect(0,0,nav.w,nav.h);mc.fillStyle="#748b7b";
@@ -251,15 +272,19 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
   const bossSeconds = new Intl.NumberFormat('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1,useGrouping:false});
   function updateBossTimer(timer,blocked){
     const bar=$("bossTimer");
+    const wasHidden=bar.hidden;
     bar.hidden=!timer;
     if(!timer){$("bossAbilityAnnouncement").textContent="";return;}
     const {skill,phase,remaining,total}=timer;
     const hint=phase==="next"?"Nächste Fähigkeit":phase==="prepare"?"Nimm den Grabstein als Deckung":skill.hint;
     const situationalHint=blocked?"Gitter blockiert deine Angriffe":hint;
     if($("bossAbilityHint").textContent!==situationalHint)$("bossAbilityHint").textContent=situationalHint;
-    if(bar.dataset.phase!==phase||bar.dataset.ability!==skill.id||bar.dataset.blocked!==String(blocked)){
+    const pattern=skill.pattern||"";
+    if(wasHidden||bar.dataset.phase!==phase||bar.dataset.ability!==skill.id||
+       bar.dataset.pattern!==pattern||bar.dataset.blocked!==String(blocked)){
       bar.dataset.phase=phase;
       bar.dataset.ability=skill.id;
+      bar.dataset.pattern=pattern;
       $("bossAbilityName").textContent=skill.name;
       bar.dataset.blocked=String(blocked);
       if(phase==="warning"||phase==="prepare")$("bossAbilityAnnouncement").textContent=skill.name+". "+situationalHint+".";
@@ -298,16 +323,20 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
     $("xpBar").setAttribute('aria-valuetext',run.level>=20?'Maximalstufe':`${run.xp} von ${run.need} Erfahrung`);
     [...$("hudExpOrbs").children].forEach((orb,i)=>orb.hidden=i>=completed);
     const wave=run.waveProgress();
-    $("time").textContent=clock(Math.ceil(wave.secondsLeft));
+    $("time").textContent=area==="mine"&&(run.boss?.hp>0||run.dungeon?.crossing||run.dungeon?.doorMotion||run.dungeon?.awaitingArena||run.dungeon?.rescue)?
+      "—":clock(Math.ceil(wave.secondsLeft));
     $("wave").textContent=wave.index+"/"+wave.total;
+    const objective=run.mineObjective(),guide=$("mineObjective");
+    guide.hidden=!objective;
+    if(guide.textContent!==(objective?.text||""))guide.textContent=objective?.text||"";
     $("kills").textContent=run.kills;
     $("dashLabel").textContent=p.dash>0?p.dash.toFixed(1).replace(".",",")+" s":"Spurt";$("dash").disabled=p.dash>0;
     updateBossTarget(run.boss);
     updateBossTimer(run.bossTimer(),Boolean(run.boss&&run.gateBetween(p,run.boss)));
     const nativeMap=mapImages[area],size=138;
     if(nativeMap?.complete && nativeMap.naturalWidth){
-      const origin=area==='bay'?{x:170,y:296}:area==='moon'?{x:147,y:144}:area==='goblin'?{x:205,y:193}:area==='scaffold'?{x:129,y:153}:{x:184,y:56};
-      const scale=area==='bay'?1:2;
+      const origin=area==='mine'?{x:0,y:0}:area==='bay'?{x:170,y:296}:area==='moon'?{x:147,y:144}:area==='goblin'?{x:205,y:193}:area==='scaffold'?{x:129,y:153}:{x:184,y:56};
+      const scale=area==='mine'?1024/331:area==='bay'?1:2;
       const x=(origin.x+p.x)*scale,y=512-(origin.y+p.y)*scale;
       map.clearRect(0,0,size,size);
       map.drawImage(nativeMap,Math.round(x-size/2),Math.round(y-size/2),size,size,0,0,size,size);
@@ -327,7 +356,15 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
       const n=Math.ceil(dt/(1/50));for(let i=0;i<n;i++)run.tick(dt/n,controls());
       for(const event of run.events.splice(0)){
         if(event==="door")toast("Das Gitter öffnet sich! Entkomme dem Giftnebel.");
+        if(event==="mine-door"){sound("mineDoor");toast("Das Tor hebt sich.");}
+        if(event==="mine-door-open")toast("Das Tor ist offen.");
+        if(event==="mine-ramp")toast("Folge der Rampe in die große Kammer.",3);
+        if(event==="mine-stage"&&[2,3].includes(run.dungeon.stage))toast("Teufelskrieger · Welle "+(run.dungeon.stage-1)+"/2");
+        if(event==="mine-rescue-start")toast("Besiege die vier Bewacher des Foras-Häuptlings.",4);
+        if(event==="mine-rescue")toast("Der Foras-Häuptling ist befreit.");
+        if(event==="mine-finish")toast("Der Foras-Häuptling dankt dir.",3);
         if(event==="wave")toast("Welle "+run.wave);if(event==="boss")toast(bossDefinition().name+" erscheint!");
+        if(event.startsWith("jewelry:"))toast(event.slice(8)+" erhalten");
         if(event.startsWith("stone:"))toast("+1 "+event.slice(6),1.1);
         if(event.startsWith("armor:"))toast((forge.armorCatalog.items[event.slice(6)]?.name||"Rüstung")+" gefunden",1.5);
       }

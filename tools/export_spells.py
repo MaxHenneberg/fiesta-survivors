@@ -52,7 +52,7 @@ def channel(interp, t, default, stepped=False):
     return game.sample_key(keys, t, default)
 
 
-def native_effect(name, directory="reseffect", scoped=False):
+def native_effect(name, directory="reseffect", scoped=False, sequence_name=None):
     data = game.read(game.CLIENT / directory / (name + ".nif"))
     root = data.roots[0]
     parents = {c:n for n in data.blocks if isinstance(n,N.NiNode) for c in n.children if c}
@@ -63,14 +63,29 @@ def native_effect(name, directory="reseffect", scoped=False):
             n = parents[n]
         return n == root
     nodes = list(dict.fromkeys(n for n in nodes if in_scene(n)))
-    duration = max((b.stop_time for b in data.blocks if isinstance(b,N.NiTimeController) and 0<b.stop_time<10),default=1.)
+    sequence = game.read(game.CLIENT / directory / (sequence_name + ".kf")).roots[0] if sequence_name else None
+    tracks = {(c.get_node_name(),c.get_controller_type(),type(c.interpolator)):c.interpolator
+              for c in sequence.controlled_blocks} if sequence else {}
+    uv_tracks = {}
+    if sequence:
+        for link in sequence.controlled_blocks:
+            if link.get_controller_type()!=b"NiTextureTransformController":
+                continue
+            operation=link.string_palette.palette.get_string(link.variable_1_offset)
+            if operation.startswith(b"0-0-"):
+                uv_tracks[link.get_node_name(),operation[4:]]=link.interpolator
+    duration = (sequence.stop_time-sequence.start_time) if sequence else max(
+        (b.stop_time for b in data.blocks if isinstance(b,N.NiTimeController) and 0<b.stop_time<10),default=1.)
     times = np.linspace(0,duration,math.ceil(duration*FPS)+1)
+    poses = list(game.poses(data,sequence,len(times),loop=False)) if sequence else None
     base = {n:game.matrix(n) for n in nodes}
     transforms = {n:controller(n,N.NiTransformController) for n in nodes}
     visible = {n:controller(n,N.NiVisController) for n in nodes}
 
     @lru_cache(None)
     def world(n,frame):
+        if poses is not None:
+            return poses[frame][n].copy()
         t = times[frame]
         m = base[n].copy()
         ctl = transforms[n]
@@ -123,7 +138,9 @@ def native_effect(name, directory="reseffect", scoped=False):
             mods={type(m).__name__:m for m in node.modifiers}
             emitter=next((m for k,m in mods.items() if k.endswith("Emitter")),None)
             ctl=controller(node,N.NiPSysEmitterCtlr)
-            if not emitter or not ctl:
+            rate = tracks.get((node.name,b"NiPSysEmitterCtlr",N.NiFloatInterpolator),ctl.interpolator if ctl else None)
+            active = tracks.get((node.name,b"NiPSysEmitterCtlr",N.NiBoolInterpolator),ctl.visibility_interpolator if ctl else None)
+            if not emitter or not rate:
                 continue
             is_mesh=isinstance(emitter,N.NiPSysMeshEmitter)
             origin=emitter.emitter_meshes[0] if is_mesh else emitter.emitter_object
@@ -142,8 +159,8 @@ def native_effect(name, directory="reseffect", scoped=False):
             alive=[];carry=0.;frames=[];step=duration/(len(times)-1)
             for f,t in enumerate(times):
                 alive=[p for p in alive if t-p[0]<p[1]]
-                if channel(ctl.visibility_interpolator,t,True,True) and shown(node,f):
-                    carry+=max(0,channel(ctl.interpolator,t,0))*step
+                if channel(active,t,True,True) and shown(node,f):
+                    carry+=max(0,channel(rate,t,0))*step
                     count=int(carry);carry-=count
                     transform=world(origin,f)
                     for j in range(min(count,max(0,node.data.num_vertices-len(alive)))):
@@ -173,7 +190,8 @@ def native_effect(name, directory="reseffect", scoped=False):
         if not game.valid_geom(node):
             continue
         material=next((p for p in node.properties if isinstance(p,N.NiMaterialProperty)),None)
-        alpha=controller(material,N.NiAlphaController)
+        ctl=controller(material,N.NiAlphaController)
+        alpha=tracks.get((node.name,b"NiAlphaController",N.NiFloatInterpolator),ctl.interpolator if ctl else None)
         tp=next((p for p in node.properties if isinstance(p,N.NiTexturingProperty)),None)
         flip=controller(tp,N.NiFlipController)
         art=[game.texture(s, name if scoped else None) for s in flip.sources] if flip else [tex]
@@ -182,7 +200,7 @@ def native_effect(name, directory="reseffect", scoped=False):
         frames=[];matrices=[]
         for f,t in enumerate(times):
             a=material.alpha if material else 1.
-            if alpha:a=channel(alpha.interpolator,t,a)
+            if alpha:a=channel(alpha,t,a)
             frames.append([round(float(a),3) if shown(node,f) else 0,int(np.clip(round(channel(flip.interpolator,t,0)),0,len(art)-1)) if flip else 0])
             matrices.append(world(node,f))
         if not any(k[0]>.002 for k in frames):continue
@@ -199,8 +217,13 @@ def native_effect(name, directory="reseffect", scoped=False):
         matrices=np.array(matrices,dtype="<f4")
         matrices[:,3,:3] -= ground_origin
         if np.all(matrices==matrices[0]):matrices=matrices[:1]
-        layers.append(dict(p=game.pack(verts[:,:3],"<f4"),uv=game.pack(uv,"<f4"),i=game.pack(idx,"<u2"),
-                           textures=art,blend=blend(node),tint=tint,billboard=billboard,frames=frames,m=game.pack(matrices,"<f4")))
+        layer=dict(p=game.pack(verts[:,:3],"<f4"),uv=game.pack(uv,"<f4"),i=game.pack(idx,"<u2"),
+                   textures=art,blend=blend(node),tint=tint,billboard=billboard,frames=frames,m=game.pack(matrices,"<f4"))
+        operations=[uv_tracks.get((node.name,name)) for name in (b"TT_SCALE_U",b"TT_SCALE_V",b"TT_TRANSLATE_U",b"TT_TRANSLATE_V")]
+        if any(operations):
+            layer["uvMotion"]=[[round(float(channel(track,t,default)),5)
+                                for track,default in zip(operations,(1,1,0,0))] for t in times]
+        layers.append(layer)
     world.cache_clear();shown.cache_clear()
     clip = dict(source=name,duration=duration,count=len(times),layers=layers,particles=particles)
     if name == "SD_KingSlimeSkill04_W_g":
@@ -212,6 +235,15 @@ def native_effect(name, directory="reseffect", scoped=False):
     return clip
 
 
+FILES.update({
+    "iceTail": (None,None,"SW_FCitrie_Attack"),
+    "iceMeteor": ("SW_ICitrie_Skill04_W",None,"SW_ICitrie_Skill04_W_Dmg"),
+    "stormTail": (None,None,"SW_FCitrie_Attack"),
+    "stormCast": (None,None,"SW_SCitrie_Skill05_W"),
+})
 def spell_effects():
-    return {kind:{stage:native_effect(name, scoped=kind.startswith(("hunter_", "enemy_", "boss"))) for stage,name in zip(("cast","flight","impact"),names) if name}
-            for kind,names in FILES.items()}
+    effects = {kind:{stage:native_effect(name, scoped=kind.startswith(("hunter_", "enemy_", "boss")) or kind in ("iceTail","iceMeteor","stormTail","stormCast")) for stage,name in zip(("cast","flight","impact"),names) if name}
+               for kind,names in FILES.items()}
+    effects["mineTornado"] = {"flight":native_effect("SW_Tornado","reschar/SW_Tornado",True,
+                                                    "SW_Tornado_Main_Skill01_W")}
+    return effects

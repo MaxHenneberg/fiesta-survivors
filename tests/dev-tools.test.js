@@ -18,9 +18,10 @@ test('developer actions are outside the game HUD and expose reset and balance re
 test('balance reload fetches every JSON file and keeps the prior values if validation fails',async()=>{
   const files={
     'balancing/character.json':JSON.parse(read('balancing/character.json')),
-    'balancing/player.json':JSON.parse(read('balancing/player.json'))
+    'balancing/player.json':JSON.parse(read('balancing/player.json')),
+    'balancing/mine-jewelry.json':JSON.parse(read('balancing/mine-jewelry.json'))
   };
-  for(const area of ['roumen','bay','specialization','moon','goblin','scaffold'])for(const name of ['mob','loot'])files[`balancing/${area}/${name}.json`]=JSON.parse(read(`balancing/${area}/${name}.json`));
+  for(const area of ['roumen','bay','specialization','moon','goblin','scaffold','mine'])for(const name of ['mob','loot'])files[`balancing/${area}/${name}.json`]=JSON.parse(read(`balancing/${area}/${name}.json`));
   const requests=[];
   const context={window:{},fetch:async(url,options)=>{requests.push({url,options});return{ok:true,json:async()=>JSON.parse(JSON.stringify(files[url]))};}};
   vm.runInNewContext(read('balancing.js'),context);
@@ -32,6 +33,10 @@ test('balance reload fetches every JSON file and keeps the prior values if valid
   assert.ok(requests.every(request=>request.options.cache==='no-cache'));
   assert.equal(next.character['1'].hp,previous.character['1'].hp+5);
   assert.notEqual(next,previous);
+  files['balancing/mine-jewelry.json'].encounters.mine_final.items[0]='unknown';
+  await assert.rejects(context.window.FiestaBalanceReload(),/Schmuckwerte oder Dropregeln/);
+  assert.equal(context.window.FiestaBalance,next);
+  files['balancing/mine-jewelry.json'].encounters.mine_final.items[0]='life_ring';
   files['balancing/roumen/loot.json'].experience.boss_only='invalid';
   await assert.rejects(context.window.FiestaBalanceReload(),/Ungültiger Loot-Eintrag/);
   assert.equal(context.window.FiestaBalance,next);
