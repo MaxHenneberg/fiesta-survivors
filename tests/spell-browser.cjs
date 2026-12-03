@@ -60,7 +60,7 @@ module.exports=async function verifySpells(page,dir){
       }
       // Exercise a real set pulse through the simulation and render its native impact clip.
       const previousTestRun=window.__testRun,pulseRun=new FiestaGame.Run(new FiestaGame.Harbor(renderer.assets.nav),()=>.99);window.__testRun=previousTestRun;
-      pulseRun.start(0,0,0,'mage','bow',{jewelry:{hp:0,damage:0,lightningSet:true}});
+      pulseRun.start(0,0,0,'mage','bow',{jewelry:{hp:0,damage:0,lightningJumps:true,lightningPulse:true}});
       pulseRun.spawnClock=999;pulseRun.attackClock=999;pulseRun.pulseClock=999;
       const target={id:9001,x:pulseRun.player.x+1,y:pulseRun.player.y,type:'slime',hp:1000,maxHP:1000,hit:0,seed:1,angle:0,stunnedUntil:100};
       pulseRun.enemies=[target];pulseRun.player.lightning=1;pulseRun.castSpells(0,[{e:target,dist:1}]);pulseRun.spellClocks.lightning=999;

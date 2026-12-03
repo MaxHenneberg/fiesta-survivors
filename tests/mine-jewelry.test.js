@@ -34,10 +34,10 @@ test("jewelry uses only T2 stones and persists ranks and equipment for each clas
   assert.equal(forge.materialBag(profile,2).Elrue,0);
   assert.equal(profile.materials.Elrue,99);
   const loaded=forge.restore(JSON.parse(JSON.stringify(profile)));
-  assert.deepEqual(forge.jewelryStats(loaded,"mage"),{hp:70,damage:6,pieces:3,lightningSet:true});
-  assert.deepEqual(forge.jewelryStats(loaded,"hunter"),{hp:70,damage:6,pieces:3,lightningSet:false});
+  assert.deepEqual(forge.jewelryStats(loaded,"mage"),{hp:70,damage:6,pieces:3,lightningJumps:true,lightningPulse:true});
+  assert.deepEqual(forge.jewelryStats(loaded,"hunter"),{hp:70,damage:6,pieces:3,lightningJumps:false,lightningPulse:false});
   forge.toggleJewelry(loaded,"mage",ids[0]);
-  assert.equal(forge.jewelryStats(loaded,"mage").lightningSet,false);
+  assert.equal(forge.jewelryStats(loaded,"mage").lightningPulse,false);
   assert.equal(forge.jewelryStats(loaded,"mage").hp,40);
   assert.equal(forge.jewelryStats(loaded,"hunter").hp,70);
 });
@@ -51,7 +51,7 @@ function startRun(jewelry){
 }
 
 test("equipped jewelry increases run health and damage without changing spell cooldowns",()=>{
-  const run=startRun({hp:60,damage:5,lightningSet:true});
+  const run=startRun({hp:60,damage:5,lightningJumps:true,lightningPulse:true});
   assert.equal(run.player.maxHP,balance.character[1].hp+60);
   assert.equal(run.player.hp,run.player.maxHP);
   const enemy={x:run.player.x,y:run.player.y,type:"slime",hp:200};
