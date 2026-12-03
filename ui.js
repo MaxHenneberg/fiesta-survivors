@@ -273,15 +273,19 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
   const bossSeconds = new Intl.NumberFormat('de-DE',{minimumFractionDigits:1,maximumFractionDigits:1,useGrouping:false});
   function updateBossTimer(timer,blocked){
     const bar=$("bossTimer");
+    const wasHidden=bar.hidden;
     bar.hidden=!timer;
     if(!timer){$("bossAbilityAnnouncement").textContent="";return;}
     const {skill,phase,remaining,total}=timer;
     const hint=phase==="next"?"Nächste Fähigkeit":phase==="prepare"?"Nimm den Grabstein als Deckung":skill.hint;
     const situationalHint=blocked?"Gitter blockiert deine Angriffe":hint;
     if($("bossAbilityHint").textContent!==situationalHint)$("bossAbilityHint").textContent=situationalHint;
-    if(bar.dataset.phase!==phase||bar.dataset.ability!==skill.id||bar.dataset.blocked!==String(blocked)){
+    const pattern=skill.pattern||"";
+    if(wasHidden||bar.dataset.phase!==phase||bar.dataset.ability!==skill.id||
+       bar.dataset.pattern!==pattern||bar.dataset.blocked!==String(blocked)){
       bar.dataset.phase=phase;
       bar.dataset.ability=skill.id;
+      bar.dataset.pattern=pattern;
       $("bossAbilityName").textContent=skill.name;
       bar.dataset.blocked=String(blocked);
       if(phase==="warning"||phase==="prepare")$("bossAbilityAnnouncement").textContent=skill.name+". "+situationalHint+".";

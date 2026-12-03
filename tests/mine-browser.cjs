@@ -151,6 +151,21 @@ module.exports=async function verifyMine(page,dir){
   assert.deepEqual(first,{open:true,type:"icecitra",skill:"iceMeteor",round:1});
   await page.waitForFunction(()=>document.querySelector("#bossTimer").dataset.phase==="warning");
   await page.screenshot({path:path.join(dir,"mine-ice-warning.png")});
+  const timer=page.locator("#bossTimer");
+  assert.equal(await page.locator("#bossAbilityName").textContent(),"Eismeteore");
+  await page.evaluate(()=>{
+    const r=window.__testRun;
+    r.announceBossSkill(r.boss,r.boss.skills.find(skill=>skill.pattern==="frost"));
+  });
+  await page.waitForFunction(()=>document.querySelector("#bossAbilityName").textContent==="Frostring");
+  assert.equal(await timer.getAttribute("data-ability"),"iceMeteor");
+  assert.match(await page.locator("#bossAbilityAnnouncement").textContent(),/Frostring\. In die Mitte/);
+  await page.evaluate(()=>{
+    const r=window.__testRun;
+    r.dungeon.followups.length=0;
+    r.announceBossSkill(r.boss,r.boss.skills.find(skill=>skill.pattern==="meteors"));
+  });
+  await page.waitForFunction(()=>document.querySelector("#bossAbilityName").textContent==="Eismeteore");
   const second=await page.evaluate(()=>{
     const r=window.__testRun,{advance,clear,end,enter,open}=window.__mineTest;
     r.time=r.boss.cast.impact;advance();
