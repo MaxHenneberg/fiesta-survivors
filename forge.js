@@ -149,6 +149,26 @@
     if(classId==="mage"&&stats.pieces===Object.keys(jewelryItems()).length)stats.mageCooldown=balance().jewelry.mage_cooldown_multiplier;
     return stats;
   }
+  // Shared item data for inventory and forge tooltips; only values used by the game are shown.
+  function equipmentTooltip(profile,classId,type,id){
+    const gear=classGear(profile,classId),hunter=classId==='hunter';
+    const definition=type==='weapon'?(hunter?bows:staffs)[id]:type==='armor'?item(id):jewelryItems()[id];
+    const rank=type==='weapon'?(id===(hunter?gear.bow:profile.staff)?gear.weapon:((hunter?gear.upgrades:profile.staffUpgrades)[id]||0)):type==='armor'?(gear.armorUpgrades[id]||0):(profile.jewelryUpgrades[id]||0);
+    const suffix=type==='armor'&&definition.sourceName.startsWith('Tuto')?' (Tutorial)':'';
+    const lines=[[definition.name+suffix+(rank?' +'+rank:''),type==='jewelry'?'tip-jewelry':'tip-name','tooltipWeapon'],['','tip-gap']];
+    if(type==='weapon'){
+      const base=definition.power,increase=bonus(rank,base),kind=hunter?(id==='crossbow'?'Armbrust':'Bogen'):'Stab';
+      lines.push(['Klasse: '+(hunter?'Jäger':'Magier')],['Itemlevel: '+itemTier(definition)],['Waffentyp: '+kind],['','tip-gap'],['Waffenschaden: '+(base+increase)+(rank?' (+'+increase+')':''),rank?'tip-enhanced':'','tooltipDamage']);
+      const critical=weaponCritBonus(id);if(critical)lines.push(['Krit-Bonus: +'+Math.round(critical*100)+' %']);
+    }else if(type==='armor'){
+      lines.push(['Klasse: '+(hunter?'Jäger':'Magier')],['Itemlevel: '+itemTier(definition)],['','tip-gap'],['Verteidigung: '+Math.round(definition.defense*(1+rank*balance().player.enhancement.bonus_per_level)),'','tooltipDamage']);
+    }else{
+      const value=jewelryValue(profile,id),stat=definition.stat==='hp'?`+${value} maximale Lebenspunkte`:`+${value} % Schaden`;
+      lines.push(['Itemlevel: '+itemTier(definition)],['','tip-gap'],[stat,'','tooltipDamage']);
+      if(classId==='mage'){const pieces=jewelryStats(profile,classId).pieces,discount=Math.round((1-balance().jewelry.mage_cooldown_multiplier)*100);lines.push(['','tip-gap'],[`Set ${pieces}/3: Bei 3 Teilen −${discount} % Abklingzeit für Feuerblitz und Magieexplosion`]);}
+    }
+    return lines;
+  }
   function enhanceJewelry(profile,id,random=Math.random){
     if(!profile.jewelry.includes(id))return null;
     const result=attempt(profile,profile.jewelryUpgrades[id]||0,"armor",itemTier(jewelryItems()[id]),random);
@@ -174,6 +194,6 @@
       return "Rüste eine Schafottplatz-Waffe und alle vier Seelenteile mindestens auf +6 auf und lege sie an.";
     return "";
   }
-  const api={mineAccess,jewelryItems,toggleJewelry,jewelryValue,jewelryStats,enhanceJewelry,awardBossJewelry,names,bows,staffs,selectStaff,weaponDrop,bossWeaponDrops,fresh,restore,unlockAll,stone,collect,bonus,weaponBonus,weaponCritBonus,classGear,selectBow,defense,enhance,enhanceWeapon,itemTier,materialBag,rates,enhanceArmor,get success(){return rates("weapon",1).success_rate},get maxUpgrade(){return balance().player.enhancement.maximum},armorCatalog,acquireArmor,equipArmor,unequipArmor,armorDefense,armorDrop};
+  const api={mineAccess,jewelryItems,toggleJewelry,jewelryValue,jewelryStats,equipmentTooltip,enhanceJewelry,awardBossJewelry,names,bows,staffs,selectStaff,weaponDrop,bossWeaponDrops,fresh,restore,unlockAll,stone,collect,bonus,weaponBonus,weaponCritBonus,classGear,selectBow,defense,enhance,enhanceWeapon,itemTier,materialBag,rates,enhanceArmor,get success(){return rates("weapon",1).success_rate},get maxUpgrade(){return balance().player.enhancement.maximum},armorCatalog,acquireArmor,equipArmor,unequipArmor,armorDefense,armorDrop};
   if(typeof module!=="undefined")module.exports=api;else window.FiestaForge=api;
 })();

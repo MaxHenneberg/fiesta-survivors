@@ -11,7 +11,7 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
   const itemIcon=id=>assets.dropIcons?.[id]||null;
   const armorSlots={head:'2',body:'5',legs:'8',feet:'11'};
   function showTip(lines,element){tip.replaceChildren();for(const [text,cls] of lines){const row=document.createElement("span");row.textContent=text;if(cls)row.className=cls;tip.append(row);}tip.hidden=false;
-    const b=element.getBoundingClientRect(),p=board.getBoundingClientRect();let left=b.right-p.left+7,top=b.top-p.top;if(left+208>p.width)left=Math.max(0,b.left-p.left-210);tip.style.left=left+"px";tip.style.top=Math.min(top,p.height-tip.offsetHeight-2)+"px";}
+    const b=element.getBoundingClientRect(),p=board.getBoundingClientRect(),width=tip.offsetWidth;let left=b.right-p.left+7,top=b.top-p.top;if(left+width>p.width)left=Math.max(0,b.left-p.left-width-7);tip.style.left=left+"px";tip.style.top=Math.max(0,Math.min(top,p.height-tip.offsetHeight-2))+"px";}
   function hideTip(){tip.hidden=true;}
   function item(container,xy,label,icon,lines,action,selected=false,locked=false,upgrade=null){
     const b=document.createElement("button");b.type="button";b.className="inventory-item";b.style.left=(xy[0]/340*100)+"%";b.style.top=(xy[1]/704*100)+"%";
@@ -29,23 +29,13 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
     container.append(b);return b;
   }
   function armorLines(a){
-    const level=FiestaForge.classGear(profile,getClass()).armorUpgrades[a.id]||0;
-    return [[a.name+(a.sourceName.startsWith('Tuto')?' (Tutorial)':'')+(level?` +${level}`:""),"tip-name"],["","tip-gap"],[`Klasse: ${a.classId==='hunter'?'Jäger':'Magier'}`],[`Itemlevel: ${a.tier||1}`],["","tip-gap"],[`Verteidigung: ${Math.round(a.defense*(1+level*FiestaBalance.player.enhancement.bonus_per_level))}`]];
+    return FiestaForge.equipmentTooltip(profile,getClass(),'armor',a.id);
   }
   const legacyLines=n=>[[`Alte Rüstung · Stufe ${n}`,"tip-name"],["Vorherige Spielversion"],[`Verteidigung: ${FiestaForge.defense(n)}`],["Klicken zum Anlegen oder Ablegen"]];
   const petLines=id=>[[names[id],"tip-name"],["Begleiter"],["Bringt Beute zum Charakter"],["Klicken zum Anlegen oder Ablegen"]];
   const jewelrySlots={ring1:[7,128,237],ring2:[9,202,237],amulet:[1,128,163]};
   function jewelryLines(id,classId){
-    const forge=FiestaForge, definition=forge.jewelryItems()[id], rank=profile.jewelryUpgrades[id]||0;
-    const value=forge.jewelryValue(profile,id);
-    const stat=definition.stat==="hp"?`+${value} maximale Lebenspunkte`:`+${value} % Schaden`;
-    const lines=[[`${definition.name}${rank?" +"+rank:""}`,"tip-jewelry"],["Schmuck · Tier 2"],[stat]];
-    if(classId==="mage"){
-      const pieces=forge.jewelryStats(profile,classId).pieces;
-      const bonus=Math.round((1-FiestaBalance.jewelry.mage_cooldown_multiplier)*100);
-      lines.push([`Set ${pieces}/3 · −${bonus} % Abklingzeit für Feuerblitz und Magieexplosion`]);
-    }
-    return lines;
+    return FiestaForge.equipmentTooltip(profile,classId,'jewelry',id);
   }
   function showGearActions(origin,id,classId,jewelry,result=""){
     const forge=FiestaForge,gear=forge.classGear(profile,classId);
@@ -62,7 +52,7 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
     list.replaceChildren();
     const detail=document.createElement("p");
     const defense=Math.round((definition.defense||0)*(1+rank*FiestaBalance.player.enhancement.bonus_per_level));
-    detail.textContent=jewelry?jewelryLines(id,classId).slice(1).map(([line])=>line).join(" · "):
+    detail.textContent=jewelry?jewelryLines(id,classId).slice(1).map(([line])=>line).filter(Boolean).join(" · "):
       "Rüstung · Tier 2 · "+defense+" Verteidigung";
     list.append(detail);
     const equipButton=document.createElement("button");
@@ -125,7 +115,7 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
   function draw(){hideTip();equipment.replaceChildren();inventory.replaceChildren();const equip=art?.equipmentSlots||{},id=getClass(),gear=FiestaForge.classGear(profile,id),hunter=id==='hunter',armorName=hunter?'Jäger':'Magier',bow=hunter?FiestaForge.bows[gear.bow]:null;
     const weaponId=hunter?gear.bow:gear.staff;
     const weaponName=hunter?bow.name:FiestaForge.staffs[gear.staff].name;
-    const weaponLines=(w,key,rank)=>{const bonus=FiestaForge.bonus(rank,w.power),kind=hunter?(key==='crossbow'?'Armbrust':'Bogen'):'Stab';return [[w.name+(rank?' +'+rank:''),'tip-name'],['', 'tip-gap'],['Klasse: '+(hunter?'Jäger':'Magier')],['Itemlevel: '+(w.tier||1)],['Waffentyp: '+kind],['', 'tip-gap'],['Waffenschaden: '+(w.power+bonus)+(rank?' (+'+bonus+')':''),rank?'tip-enhanced':''],['Krit-Bonus: +'+Math.round(FiestaForge.weaponCritBonus(key)*100)+' %']];};
+    const weaponLines=(w,key,rank)=>FiestaForge.equipmentTooltip(profile,id,'weapon',key);
     item(equipment,equip['4']||[128,200],weaponName+' +'+gear.weapon,hunter?itemIcon(gear.bow):itemIcon(gear.staff)||itemIcon('staff'),weaponLines(catalogForWeapon(),weaponId,gear.weapon),selection?()=>selectGear('weapon',weaponId):null);
     function catalogForWeapon(){return hunter?bow:FiestaForge.staffs[gear.staff];}
     for(const [slot,armorId] of Object.entries(gear.equippedArmorSlots||{})){

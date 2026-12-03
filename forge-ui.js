@@ -50,12 +50,10 @@ window.mountForge = function mountForge(data, profile, storeGear, sound, getClas
     weaponSlot.setAttribute('aria-label',weaponName()+': Gegenstandsdetails anzeigen');
     const value=selected.type==='jewelry'?api.jewelryValue(profile,selected.id):selected.type==='armor'?Math.round(base*(1+n*FiestaBalance.player.enhancement.bonus_per_level)):base+bonus;
     $("forgeStats").textContent=value+(selected.type==='weapon'?" Grundschaden":" "+stat)+(n<api.maxUpgrade?" · "+Math.round((rules?.success_rate[n]||0)*100)+" % Erfolg · "+Math.round((rules?.downgrade_rate[n]||0)*100)+" % Rückstufung bei Fehlschlag":"");
-    $("tooltipWeapon").textContent=weaponName()+(n?" +"+n:"");
-    $("tooltipWeapon").classList.toggle("jewelry",selected.type==='jewelry');
-    $("tooltipDamage").previousElementSibling.textContent=selected.type==='weapon'?(hunter?(selected.id==='crossbow'?"Waffe · Armbrust":"Waffe · Bogen"):"Waffe · Stab"):selected.type==='armor'?"Rüstung":"Schmuck";
-    $("tooltipDamage").textContent=stat+": "+value+(selected.type==='jewelry'&&item.stat==='damage'?' %':'');
-    $("tooltipDamage").classList.toggle("enhanced",selected.type==='weapon'&&n>0);
-    $("tooltipBonus").textContent=n&&selected.type==='weapon'?"Verstärkung: +"+bonus:"";
+    const tip=$("weaponTooltip");tip.replaceChildren();
+    for(const [text,cls,key] of api.equipmentTooltip(profile,getClass(),selected.type,selected.id)){
+      const row=document.createElement('span');row.textContent=text;if(cls)row.className=cls;if(key)row.id=key;tip.append(row);
+    }
     $("forgeCost").textContent=n>=api.maxUpgrade?"Höchste Stufe erreicht":material+" T"+tier()+" × 1 · Vorrat "+quantity;
     $("enhance").disabled=busy || n>=api.maxUpgrade || !quantity || !rules;
     stoneSlots.forEach((b,i)=>{

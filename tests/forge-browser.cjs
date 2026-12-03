@@ -17,8 +17,8 @@ module.exports = async function verifyForge(page, screenshots) {
     assert(await page.locator("#weaponTooltip").isVisible());
     const damage=await page.evaluate(rank=>FiestaBalance.player.weapon_power.shortstaff+
       FiestaForge.bonus(rank,FiestaBalance.player.weapon_power.shortstaff),weapon);
-    assert.equal(await page.locator("#tooltipDamage").innerText(),"Waffenschaden: "+damage);
-    assert.equal(await page.locator("#tooltipBonus").innerText(),weapon?`Verstärkung: +${await page.evaluate(rank=>FiestaForge.bonus(rank,FiestaBalance.player.weapon_power.shortstaff),weapon)}`:"");
+    const bonus=await page.evaluate(rank=>FiestaForge.bonus(rank,FiestaBalance.player.weapon_power.shortstaff),weapon);
+    assert.equal(await page.locator("#tooltipDamage").innerText(),"Waffenschaden: "+damage+(weapon?` (+${bonus})`:""));
     await page.locator(".forgeSlot").nth(2).click();
     assert.equal(await page.locator(".forgeSlot").nth(2).getAttribute("aria-pressed"),"true");
     await page.evaluate(values=>{
