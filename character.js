@@ -153,7 +153,7 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
       if(multi)lines.push([available.length+' Varianten · Zum Auswählen anklicken']);
       const button=item(inventory,slots[position],base.name,armorIcon(baseId),lines,
         available.length?origin=>{
-          if(selection){if(!multi)return selectGear('armor',available[0]);return showVariants(origin,base.name,available.map(key=>({name:armorItem(key).name,detail:'+'+(gear.armorUpgrades[key]||0),selected:false,apply:()=>selectGear('armor',key)})));}
+          if(selection){if(!multi)return selectGear('armor',available[0]);return showVariants(origin,base.name,available.map(key=>({name:armorItem(key).name+(armorItem(key).sourceName.startsWith('Tuto')?' (Tutorial)':''),detail:'+'+(gear.armorUpgrades[key]||0),selected:false,apply:()=>selectGear('armor',key)})));}
           if(mineArmor.has(baseId))return showGearActions(origin,available[0],id,false);
           if(!multi){change(available[0]);return;}
           const choices=available.map(key=>{
