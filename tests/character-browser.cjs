@@ -1,12 +1,13 @@
-const {chromium}=require(process.env.PLAYWRIGHT_MODULE||"playwright"),fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict"),{execFileSync}=require("node:child_process");
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||"playwright"),fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict");
 const root=path.join(__dirname,".."),screens=path.join(__dirname,".screens");
+global.window={};require('../assets/roumen');
 (async()=>{const browser=await chromium.launch({channel:"chrome",headless:true,args:["--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
 try{fs.mkdirSync(screens,{recursive:true});for(const viewport of [{width:1100,height:720},{width:1440,height:900}]){
   const page=await browser.newPage({viewport}),errors=[];page.on("pageerror",e=>errors.push(e.message));
   await page.setContent(fs.readFileSync(path.join(root,"index.html"),"utf8"));await page.evaluate(config=>{window.FiestaBalance=config},require('../balancing'));
   for(const name of ["style.css","character.css"])await page.addStyleTag({path:path.join(root,name)});
   for(const name of ["armor-data.js","forge.js","character.js"])await page.addScriptTag({path:path.join(root,name)});
-  const art=JSON.parse(execFileSync(process.env.PYTHON||'python',['-c',"import sys,json;sys.path.insert(0,'tools');import export_character;print(json.dumps(export_character.character_art()))"],{cwd:root,encoding:'utf8',maxBuffer:4*1024*1024}));
+  const art=window.FIESTA_ASSETS.character;
   await page.evaluate(art=>{document.querySelector('#welcome').hidden=true;document.querySelector('#title').hidden=false;window.testProfile=FiestaForge.fresh();testProfile.armor=[1,5,20];testProfile.hunter.armor=[10];testProfile.hunter.bows.push('battlebow','crossbow');testProfile.pets=['honeying','puppet'];window.saved=null;window.selected='mage';mountCharacter(testProfile,()=>window.saved=JSON.stringify(testProfile),()=>{},art,null,()=>({level:1,hp:80,maxHP:80,damage:16+FiestaForge.weaponBonus(testProfile,selected)}),()=>selected);},art);
   await page.locator('#characterOpen').click();await page.getByRole('button',{name:'Alte Rüstung',exact:true}).click();await page.locator('#gearVariantOptions').getByRole('button',{name:'Alte Rüstung Stufe 20',exact:true}).click();
   assert.equal(await page.evaluate(()=>testProfile.equippedArmor),20);await page.getByRole('button',{name:'Bienchen',exact:true}).click();
