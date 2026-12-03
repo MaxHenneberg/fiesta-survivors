@@ -12,7 +12,7 @@ test('full mage set adds exactly two jumps, including above the normal target ca
 test('pulses use finite intervals, area, configured damage and original lightning impact without recursion',()=>{
  const r=make();r.enemies=add(r,5);cast(r);const p=config.jewelry.lightning_set,hit=r.skillDamage(config.player.skills.mage.lightning,1),direct=Math.round(hit),pulse=Math.round(hit*p.pulse_damage_modifier);
  assert.equal(r.enemies.filter(e=>e.lightningPulse).length,4);const prior=r.effects.filter(e=>e.type==='spell'&&e.kind==='lightning'&&e.stage==='impact').length;
- r.tick(p.pulse_interval+.01);assert.equal(r.enemies[4].lightningPulse,undefined);for(let i=0;i<5;i++)assert.equal(r.enemies[i].hp,1000-(i<4?direct:0)-4*pulse);assert.equal(r.effects.filter(e=>e.type==='spell'&&e.kind==='lightning'&&e.stage==='impact').length,prior+20);
+ r.tick(p.pulse_interval+.01);assert.equal(r.enemies[4].lightningPulse,undefined);for(let i=0;i<5;i++)assert.equal(r.enemies[i].hp,1000-(i<4?direct:0)-4*pulse);assert.equal(r.effects.filter(e=>e.type==='spell'&&e.kind==='lightning'&&e.stage==='impact').length,prior+20);assert.equal(r.damageMeter.totals.lightning,4*direct+20*pulse);
  r.tick(p.pulse_interval);r.tick(p.pulse_interval);const hp=r.enemies.map(e=>e.hp);r.tick(p.pulse_interval);assert.deepEqual(r.enemies.map(e=>e.hp),hp);assert(r.enemies.every(e=>!e.lightningPulse));
 });
 test('pulse radius and walls limit hits, and removing the set cancels remaining pulses',()=>{
