@@ -1,7 +1,7 @@
 window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=>({level:1,hp:80,maxHP:80,damage:16+FiestaForge.bonus(profile.weapon)}),getClass=()=>"mage",assets={}){
   const $=id=>document.getElementById(id),panel=$("character"),board=panel.querySelector(".character-panel"),equipment=$("characterEquipment"),inventory=$("characterInventory"),tip=$("characterTooltip");
   const names={honeying:"Bienchen",puppet:"Püppchen"};let opener,tier=1,variantOrigin,selection=null;
-  function selectGear(type,id){const callback=selection;close();callback({type,id});return false;}
+  function selectGear(type,id){if(!selection?.allowed())return false;selection.callback({type,id});draw();return false;}
   const variantPanel=$('gearVariants'),bagButtons=[...$('gearBags').querySelectorAll('button')];
   const status=panel.querySelector('.status-panel'),statusOpen=$('characterStatsOpen'),statusClose=$('statusClose');
   if(art){board.style.backgroundImage=`url("${art.panel}")`;$("characterClose").style.backgroundImage=`url("${art.close}")`;if(art.status){status.style.backgroundImage=`url("${art.status.panel}")`;statusClose.style.backgroundImage=`url("${art.status.close}")`;}}
@@ -17,13 +17,15 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
     const b=document.createElement("button");b.type="button";b.className="inventory-item";b.style.left=(xy[0]/340*100)+"%";b.style.top=(xy[1]/704*100)+"%";
     b.setAttribute("aria-label",label);b.setAttribute("aria-pressed",String(selected));b.setAttribute("aria-describedby","characterTooltip");if(locked){b.classList.add("is-undiscovered");b.setAttribute("aria-disabled","true");}if(icon){const image=document.createElement("img");image.src=icon;image.alt="";b.append(image);}else{const mark=document.createElement("span");mark.textContent=label[0];b.append(mark);}
     if(upgrade!==null){const badge=document.createElement("span");badge.className="inventory-upgrade";badge.textContent="+"+upgrade;b.append(badge);}b.addEventListener("pointerenter",()=>showTip(lines,b));b.addEventListener("pointerleave",hideTip);b.addEventListener("focus",()=>showTip(lines,b));b.addEventListener("blur",hideTip);
-    b.onclick=()=>{
+    function activate(){
       if(!action){showTip(lines,b);return;}
       if(action(b)===false)return;
       const index=[...container.children].indexOf(b);
       save();onChange();draw();
       (container.children[index]||$("characterClose")).focus();
-    };
+    }
+    b.onclick=e=>{if(selection&&e.detail!==0)return;activate();};
+    b.oncontextmenu=e=>{if(selection){e.preventDefault();if(selection.allowed())activate();}};
     container.append(b);return b;
   }
   function armorLines(a){
@@ -183,7 +185,7 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
       if(sprite)bag.style.backgroundImage='url("'+sprite[selected?'on':'off']+'")';
     }
     $("characterEmpty").hidden=true;
-    $("characterHelp").textContent=selection?"Gegenstand zum Verstärken auswählen":tier===2?"Grau: noch nicht gefunden · Schmuck und Seelenteile für Optionen anklicken":"Grau: noch nicht gefunden · Anklicken: anlegen";
+    $("characterHelp").textContent=selection?"Rechtsklick: Gegenstand verstärken":tier===2?"Grau: noch nicht gefunden · Schmuck und Seelenteile für Optionen anklicken":"Grau: noch nicht gefunden · Anklicken: anlegen";
     if(tier===2){
       const drawAccessories=()=>Object.keys(FiestaForge.jewelryItems()).forEach((key,i)=>drawJewelry(inventory,slots[18+i],key,id));
       if(hunter){drawAccessories();return;}
@@ -278,6 +280,7 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
   function close(){panel.hidden=true;selection=null;hideTip();opener?.focus();}
   $("characterOpen").onclick=()=>{selection=null;open();};$("characterClose").onclick=close;
   panel.addEventListener("click",e=>{if(e.target===panel)close();});
+  board.addEventListener('contextmenu',e=>{if(selection)e.preventDefault();});
   panel.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();if(!status.hidden)hideStatus();else if(!variantPanel.hidden)closeVariants();else close();}else if(e.key==="Tab"){const controls=[...(!status.hidden?status:!variantPanel.hidden?variantPanel:board).querySelectorAll("button")].filter(b=>!b.disabled&&b.getClientRects().length),first=controls[0],last=controls.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
-  return {open,close,selectForForge(callback){selection=callback;open();}};
+  return {open,close,attachForForge(container,callback,allowed){selection={callback,allowed};tier=1;status.hidden=true;board.hidden=false;$("characterClose").hidden=true;statusOpen.hidden=true;board.removeAttribute('role');board.removeAttribute('aria-modal');container.append(board);draw();},refreshForForge(){if(selection)draw();},detachFromForge(){selection=null;hideTip();variantPanel.hidden=true;$("characterClose").hidden=false;statusOpen.hidden=false;board.setAttribute('role','dialog');board.setAttribute('aria-modal','true');panel.prepend(board);}};
 };

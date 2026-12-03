@@ -58,7 +58,6 @@ window.mountForge = function mountForge(data, profile, storeGear, sound, getClas
     $("tooltipBonus").textContent=n&&selected.type==='weapon'?"Verstärkung: +"+bonus:"";
     $("forgeCost").textContent=n>=api.maxUpgrade?"Höchste Stufe erreicht":material+" T"+tier()+" × 1 · Vorrat "+quantity;
     $("enhance").disabled=busy || n>=api.maxUpgrade || !quantity || !rules;
-    $("forgeInventory").disabled=busy||!character;
     stoneSlots.forEach((b,i)=>{
       b.disabled=busy || n>=api.maxUpgrade || !quantity || !rules;
       b.setAttribute("aria-pressed",String(i===slot));
@@ -77,18 +76,18 @@ window.mountForge = function mountForge(data, profile, storeGear, sound, getClas
   Object.values(images).forEach(image=>image.addEventListener("load",invalidation,{once:true}));
   function close() {
     cancelAnimationFrame(animation);busy=false;weaponSlot.classList.remove("show-tooltip");board.dataset.phase="idle";dialog.hidden=true;
+    character?.detachFromForge();
     $("forgeOpen").focus();
   }
   $("forgeOpen").onclick=()=>{
     selected={type:'weapon',id:getClass()==='hunter'?gear().bow:profile.staff};slot=0;board.dataset.phase="idle";$("forgeResult").textContent="";
-    dialog.hidden=false;refresh();($("enhance").disabled?$("forgeClose"):$("enhance")).focus();
+    dialog.hidden=false;character?.attachForForge($("forgeCharacter"),item=>{selected=item;$("forgeResult").textContent="";board.dataset.phase='idle';refresh();},()=>!busy);refresh();($("enhance").disabled?$("forgeClose"):$("enhance")).focus();
   };
-  $("forgeInventory").onclick=()=>{if(!busy&&character)character.selectForForge(item=>{selected=item;$("forgeResult").textContent="";board.dataset.phase='idle';refresh();$("forgeInventory").focus();});};
   $("forgeClose").onclick=close;$("forgeCross").onclick=close;
   dialog.onkeydown=e=>{
-    if(e.key==="Escape"){e.stopPropagation();close();return;}
+    if(e.key==="Escape"){e.stopPropagation();if(!$("gearVariants").hidden){$("gearVariantsClose").click();return;}close();return;}
     if(e.key!=="Tab")return;
-    const nodes=[...board.querySelectorAll("button:enabled")];
+    const nodes=[...dialog.querySelectorAll("button:enabled")].filter(b=>b.getClientRects().length);
     const edge=e.shiftKey?nodes[0]:nodes[nodes.length-1];
     if(document.activeElement===edge){e.preventDefault();(e.shiftKey?nodes[nodes.length-1]:nodes[0]).focus();}
   };
@@ -144,7 +143,7 @@ window.mountForge = function mountForge(data, profile, storeGear, sound, getClas
   $("enhance").onclick=()=>{
     if(busy)return;
     const result=selected.type==='weapon'?api.enhanceWeapon(profile,selected.id,Math.random,getClass()):selected.type==='armor'?api.enhanceArmor(profile,selected.id,Math.random,getClass()):api.enhanceJewelry(profile,selected.id,Math.random);if(!result)return;
-    storeGear();busy=true;board.dataset.material=result.material;board.dataset.tier=result.tier;board.dataset.phase="rolling";
+    storeGear();character?.refreshForForge();busy=true;board.dataset.material=result.material;board.dataset.tier=result.tier;board.dataset.phase="rolling";
     const effect=result.after>result.before+1?"double":result.after>result.before?"success":"failure";
     const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const list=reduced?[]:particles(data.effects[effect]);
