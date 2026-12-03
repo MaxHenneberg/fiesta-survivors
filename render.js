@@ -660,6 +660,14 @@
           }
           c.closePath();
         }
+        if(mine==="tornado"){
+          // Center both strokes on the hit radius. The outline renders above
+          // the native NIF so the exact footprint stays readable in flight.
+          c.lineJoin="round";
+          c.lineWidth=6;c.strokeStyle="#171122";c.stroke();
+          c.lineWidth=2.5;c.strokeStyle="#fff3ff";c.stroke();
+          c.restore();return;
+        }
         c.globalAlpha=mine==="ice"?.21:.12+progress*.18;
         c.fillStyle=mine==="storm"?"#da9cff":"#67d9ff";
         c.fill("evenodd");
@@ -703,7 +711,6 @@
       const c=this.ctx,nav=run.nav,{target,chief,guards,enemies}=objective;
       if(chief)this.bossMarker(chief,"!", "#ffe3a2",2.4);
       for(const enemy of guards||enemies||[])this.bossMarker(enemy,"◆","#ff9c6f",2.3);
-      if(objective.ready)return;
       const cell=nav.cell(target.x,target.y);
       if(this.mineGuide?.nav!==nav||this.mineGuide.cell!==cell||this.mineGuide.origin!==nav.target)
         this.mineGuide={nav,cell,origin:nav.target,path:nav.pathFrom(cell)};
@@ -730,7 +737,7 @@
       for(const hazard of run.dungeon?.hazards||[]){
         if(hazard.kind==="ice")this.drawBossWarning(hazard,.2,"ice");
         else if(hazard.kind==="tornado"){
-          this.drawBossWarning({type:"circle",x:hazard.x,y:hazard.y,radius:1.2},.08,"storm");
+          this.drawBossWarning(hazard,.08,hazard.sweep?"storm":"tornado");
           if(!hazard.sweep)continue;
           const {x,y,dx,dy}=hazard;
           this.drawBossWarning({type:"line",x,y,dx,dy,length:run.clearDistance(hazard,dx,dy,3.8),width:.65},.08,"storm");

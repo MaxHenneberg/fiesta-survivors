@@ -110,14 +110,19 @@ test("WarBL chambers contain a wave, two Citra battles, two intermissions, and a
   assert.equal(run.dungeon.npcs[0].type,"foraschief");
   assert.equal(run.enemies.filter(e=>e.hp>0&&e.type==="devilwarrior").length,4);
   assert.equal(run.mineObjective().guards.length,4);
-  assert.equal(run.rescueMineChief(),false);
+  assert.equal(run.dungeon.doorMotion,null);
+  Object.assign(run.player,{x:6.5,y:54.5});tick();
   clear();tick();
   assert.equal(run.dungeon.doorMotion,null);
-  assert.equal(run.mineObjective().guards.length,0);
-  Object.assign(run.player,{x:6.5,y:54.5});tick();
-  assert.equal(run.rescueMineChief(),false);
-  Object.assign(run.player,run.dungeon.npcs[0]);tick();
-  assert.equal(run.rescueMineChief(),true);
+  assert.match(run.mineObjective().text,/Geh zum Foras-Häuptling · 4\/4/);
+  const chief=run.dungeon.npcs[0],wall=nav.cell(chief.x+1,chief.y);
+  nav.blocked[wall>>3]|=1<<(wall&7);
+  Object.assign(run.player,{x:chief.x+1.75,y:chief.y});tick();
+  assert.equal(run.dungeon.doorMotion,null,"the chief must be reachable in sight");
+  nav.blocked[wall>>3]&=~(1<<(wall&7));
+  tick();
+  assert.equal(run.dungeon.doorMotion?.index,2);
+  assert.equal(run.events.filter(event=>event==="mine-rescue").length,1);
   open(2);
   assert.equal(run.dungeon.opened,3);
   cross(3);
@@ -146,6 +151,43 @@ test("WarBL chambers contain a wave, two Citra battles, two intermissions, and a
   assert.deepEqual(profile.jewelry,["life_ring","power_ring"]);
   assert.equal(run.phase,"won");
   assert.equal(run.dungeon.npcs[0].type,"foraschief");
+});
+
+test("The last Foras guard frees the chief immediately when the player is already nearby",()=>{
+  const nav=chamberNav(),run=new Run(nav,()=>0);
+  run.area="mine";run.start();
+  Object.assign(run.dungeon,{room:2,stage:3,elapsed:balance.maps.mine.mob.wave_scaling[3].duration});
+  nav.setDoors(2);run.enemies=[];
+  const [x,y]=nav.rooms[2].target;
+  Object.assign(run.player,{x,y});run.updateMine(0);
+  const guards=run.enemies.filter(e=>e.mineGuard);
+  assert.equal(guards.length,4);
+  for(const guard of guards.slice(0,3))run.hurt(guard,guard.hp);
+  assert.equal(run.dungeon.doorMotion,null);
+  run.hurt(guards[3],guards[3].hp);
+  assert.equal(run.dungeon.doorMotion?.index,2);
+  run.updateMine(0);
+  assert.equal(run.events.filter(event=>event==="mine-rescue").length,1);
+});
+
+test("The active tornado uses one hit radius rather than its larger landing radius",()=>{
+  const nav=chamberNav(),run=new Run(nav,()=>.5);
+  run.area="mine";run.start(0,6,222,"mage","staff",{bossOnly:true});
+  const [x,y]=nav.rooms[3].target;
+  run.mineImpact("stormCast",{type:"circle",x,y,radius:3.3});
+  const hazard=run.dungeon.hazards[0],p=run.player;
+  assert.equal(hazard.radius,1.2);
+  assert.equal(run.effects.at(-1).radius,3.3);
+  Object.assign(p,{x:x+hazard.radius-.01,y,inv:0});
+  const hp=p.hp;
+  run.time=hazard.next-.001;run.updateMine(0);
+  assert.equal(p.hp,hp);
+  Object.assign(p,{x:x+hazard.radius+.01});
+  run.time=hazard.next;run.updateMine(0);
+  assert.equal(p.hp,hp);
+  Object.assign(p,{x:x+hazard.radius-.01});
+  run.updateMine(0);
+  assert(p.hp<hp);
 });
 
 test("WarBL bosses leave readable escape lanes and punish remaining in a marked area",()=>{

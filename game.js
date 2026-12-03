@@ -330,7 +330,7 @@
           const vx=goal?(goal.x-hazard.x)/Math.max(.15,length):hazard.dx;
           const vy=goal?(goal.y-hazard.y)/Math.max(.15,length):hazard.dy;
           nav.move(hazard,vx*dt*3.65,vy*dt*3.65,.12);
-          if(separation(hazard,p)<1.2&&this.time>=hazard.next&&
+          if(separation(hazard,p)<hazard.radius&&this.time>=hazard.next&&
             this.damagePlayer(mob.stormcitra.base_dmg*.72,false,.11))hazard.next=this.time+.68;
         }
         return true;
@@ -368,7 +368,7 @@
         if(stage===1&&!this.boss&&this.bossSent&&!this.enemies.some(e=>e.hp>0))this.openMineDoor();
         return;
       }
-      if(state.rescue)return;
+      if(state.rescue){this.completeMineRescue();return;}
       if(state.elapsed<end){
         const {spawn}=mob,wave=mob.wave_scaling[stage];
         if(this.spawnClock<=0&&this.enemies.length<spawn.max_enemies){
@@ -411,9 +411,8 @@
         const chief=state.npcs[0];
         const guards=this.enemies.filter(e=>e.mineGuard&&e.hp>0);
         const guard=nearestEnemy(guards);
-        const ready=!guard&&separation(p,chief)<2.05&&this.lineOfSight(p,chief);
-        return {target:guard||chief,chief,guards,ready,text:guard?`Foras-Häuptling befreien · Bewacher ${4-guards.length}/4`:
-          ready?"E · Foras-Häuptling befreien":"Zum Foras-Häuptling · 4/4"};
+        return {target:guard||chief,chief,guards,text:guard?`Foras-Häuptling befreien · Bewacher ${4-guards.length}/4`:
+          "Geh zum Foras-Häuptling · 4/4"};
       }
       if(state.doorMotion)return {target:state.doorMotion.approach,text:"Tor öffnet sich"};
       const unfinishedFight=state.stage===1&&this.bossSent&&!this.boss;
@@ -431,12 +430,13 @@
       }
       return null;
     }
-    rescueMineChief(){
-      const objective=this.mineObjective();
-      if(this.phase!=="playing"||!objective?.ready)return false;
-      this.dungeon.npcs=[];this.dungeon.rescue=false;
+    completeMineRescue(){
+      const state=this.dungeon,p=this.player;
+      if(this.phase!=="playing"||!state?.rescue||this.enemies.some(e=>e.mineGuard&&e.hp>0))return;
+      const chief=state.npcs[0];
+      if(!this.nav.insideRoom(this.nav.rooms[state.room],p)||separation(p,chief)>=2.05||!this.lineOfSight(p,chief))return;
+      state.npcs=[];state.rescue=false;
       this.events.push("mine-rescue");this.openMineDoor();
-      return true;
     }
     mineReinforcements(storm){
       const state=this.dungeon,boss=this.boss,late=boss.hp<boss.maxHP*.35;
@@ -456,7 +456,7 @@
       if(visualOnly)return;
       const kind=ice?"ice":"tornado",limit=ice?5:4;
       if(state.hazards.filter(hazard=>hazard.kind===kind).length>=limit)return;
-      state.hazards.push({...shape,kind,sweep,start:this.time,until:this.time+(ice?5.4:6.2),next:this.time+.25});
+      state.hazards.push({...shape,radius:ice?shape.radius:1.2,kind,sweep,start:this.time,until:this.time+(ice?5.4:6.2),next:this.time+.25});
     }
     minePattern(boss,cast){
       const {skill,shape}=cast,state=this.dungeon,nav=this.nav,p=this.player;
@@ -1033,6 +1033,7 @@
       }
       if(this.area==="mine"&&boss){this.dungeon.hazards=[];this.dungeon.followups=[];}
       if(e.type==="icecitra"&&this.area==="mine")this.boss=null;
+      if(e.mineGuard)this.completeMineRescue();
       if(final){
         if(this.area==="mine"){
           const {x,y}=this.player;

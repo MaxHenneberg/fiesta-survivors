@@ -175,30 +175,50 @@ module.exports=async function verifyMine(page,dir){
     const firstItem=window.__testProfile.jewelry[0];
     enter(2);clear();end();clear();end();
     const rescue=r.dungeon.npcs[0]?.type;
-    if(r.mineObjective()?.guards?.length!==4||r.rescueMineChief())throw Error("guards must block the rescue");
-    clear();
-    Object.assign(r.player,r.nav.point(r.nav.nearest(109,120,r.nav.roomCells[2])));advance();
-    if(r.dungeon.doorMotion||r.rescueMineChief())throw Error("rescue requires approaching the chief");
-    Object.assign(r.player,r.dungeon.npcs[0]);advance();
-    if(!r.mineObjective().ready)throw Error("missing rescue prompt");
+    if(r.mineObjective()?.guards?.length!==4||r.dungeon.doorMotion)throw Error("guards must block the rescue");
+    Object.assign(r.player,r.nav.point(r.nav.nearest(109,120,r.nav.roomCells[2])));
+    clear();advance();
+    if(r.dungeon.doorMotion)throw Error("rescue requires approaching the chief");
     return {ice,firstItem,rescue};
   });
   assert.deepEqual(second,{ice:"ice",firstItem:"life_ring",rescue:"foraschief"});
-  await page.waitForFunction(()=>document.querySelector("#mineObjective").textContent.includes("E ·"));
-  await page.keyboard.press("e");
+  await page.getByText("Geh zum Foras-Häuptling · 4/4",{exact:true}).waitFor();
   assert.deepEqual(await page.evaluate(()=>{
-    const r=window.__testRun,{open,enter}=window.__mineTest;
+    const r=window.__testRun,{advance,open,enter}=window.__mineTest;
+    Object.assign(r.player,r.dungeon.npcs[0]);advance();
+    if(!r.dungeon.doorMotion||r.events.filter(event=>event==="mine-rescue").length!==1)
+      throw Error("approaching the chief must rescue him exactly once");
     open();enter(3);
     r.boss.hp=r.boss.maxHP*.5;r.announceBossSkill(r.boss,r.boss.skills[0]);
     return [r.boss.type,r.dungeon.stage];
   }),["stormcitra",4]);
   await page.waitForFunction(()=>document.querySelector("#bossTimer").dataset.phase==="warning");
   await page.screenshot({path:path.join(dir,"mine-storm-warning.png")});
-  const victory=await page.evaluate(()=>{
+  const tornado=await page.evaluate(()=>{
     const r=window.__testRun;
+    const renderer=window.__mineRenderer;
+    const drawWarning=renderer.drawBossWarning;
+    renderer.drawBossWarning=function(shape,progress,style){
+      if(style==="tornado")window.__mineTornadoOutline={x:shape.x,y:shape.y,radius:shape.radius};
+      drawWarning.call(this,shape,progress,style);
+    };
     r.time=r.boss.cast.impact;window.__mineTest.advance();
-    const tornado=r.dungeon.hazards[0]?.kind;
     if(!r.dungeon.followups.some(h=>h.sweep))throw Error("expected a lateral tornado");
+    const hazard=r.dungeon.hazards.find(h=>h.kind==="tornado"&&!h.sweep);
+    const startX=hazard.x,startY=hazard.y;
+    Object.assign(r.player,{x:hazard.x+3,y:hazard.y});
+    r.routeClock=0;window.__mineTest.advance();
+    if(hazard.x===startX&&hazard.y===startY)throw Error("expected the marked tornado to move");
+    return {x:hazard.x,y:hazard.y,radius:hazard.radius};
+  });
+  assert.equal(tornado.radius,1.2);
+  await page.waitForFunction(expected=>{
+    const outline=window.__mineTornadoOutline;
+    return outline?.x===expected.x&&outline.y===expected.y&&outline.radius===expected.radius;
+  },tornado);
+  await page.screenshot({path:path.join(dir,"mine-tornado-outline.png")});
+  const victory=await page.evaluate(()=>{
+    const r=window.__testRun,tornado=r.dungeon.hazards[0]?.kind;
     r.hurt(r.boss,r.boss.hp);
     return {tornado,result:r.phase,loot:window.__testProfile.jewelry};
   });

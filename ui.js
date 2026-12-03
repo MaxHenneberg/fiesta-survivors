@@ -183,7 +183,6 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
       if(run.phase==="playing"||run.phase==="paused"){e.preventDefault();if(!e.repeat)pause();}return;
     }
     if(run.phase!=="playing")return;
-    if(e.code==="KeyE"&&area==="mine"&&!e.repeat&&run.rescueMineChief()){e.preventDefault();return;}
     if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space","KeyW","KeyA","KeyS","KeyD"].includes(e.code)){
       e.preventDefault();pressed.add(e.code);if(e.code==="Space"&&!e.repeat)run.dash();
     }
