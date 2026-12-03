@@ -212,7 +212,7 @@
         player:{...point,angle:0,move:false,hp:balance().character[1].hp,maxHP:balance().character[1].hp,power:balance().player.classes.mage.power,interval:balance().player.attack_interval,bolts:1,fire:0,ice:0,lightning:0,
           aura:0,magnet:balance().player.magnet_radius,speed:balance().player.movement.speed,inv:0,dash:0,dashMax:balance().player.movement.dash_cooldown,dashTime:0,dx:0,dy:-1},
         enemies:[],shots:[],enemyShots:[],gems:[],materials:{Elrue:0,Lix:0,Xir:0,Karis:0},effects:[],events:[],ranks:{},choices:[],nextId:0,
-        damageMeter:{startedAt:0,totals:{}},spawnClock:0,hunterCastUntil:0,attackClock:balance().player.initial_attack_delay,pulseClock:balance().player.initial_aura_delay,spellClocks:{fire:0,ice:0,lightning:0},bossRewards:[],jewelry:{hp:0,damage:0,mageCooldown:1},bossOnly:false,bossSent:false,boss:null,lastEcho:null,routeClock:0});
+        damageMeter:{startedAt:0,totals:{}},spawnClock:0,hunterCastUntil:0,attackClock:balance().player.initial_attack_delay,pulseClock:balance().player.initial_aura_delay,spellClocks:{fire:0,ice:0,lightning:0},bossRewards:[],jewelry:{hp:0,damage:0,lightningSet:false},bossOnly:false,bossSent:false,boss:null,lastEcho:null,routeClock:0});
       this.dungeon=null;
       if(['specialization','mine'].includes(this.area)&&this.nav.rooms){
         this.dungeon={room:0,elapsed:0,cleared:[],crossing:false,darkness:0,poisonDamage:0};
@@ -221,7 +221,7 @@
       }
       this.nav.route(this.nav.origin);
     }
-    start(weaponBonus=0,weaponLevel=0,defense=0,classId="mage",weaponType="bow",{bossOnly=false,jewelry={hp:0,damage:0,mageCooldown:1}}={}){
+    start(weaponBonus=0,weaponLevel=0,defense=0,classId="mage",weaponType="bow",{bossOnly=false,jewelry={hp:0,damage:0,lightningSet:false}}={}){
       this.reset();
       this.classId=classId==="hunter"?"hunter":"mage";
       this.weaponId=this.classId==="hunter"?"shortbow":"shortstaff";
@@ -249,6 +249,7 @@
       player.maxHP+=stats.hp-this.jewelry.hp;
       player.hp=fill?player.maxHP:Math.min(player.hp,player.maxHP);
       this.jewelry=stats;
+      if(!stats.lightningSet)for(const e of this.enemies)delete e.lightningPulse;
     }
     prepareBossOnly(mob){
       this.level=20;
@@ -1110,15 +1111,18 @@
         this.spellClocks[kind]-=dt;
         if(!p[kind]||this.spellClocks[kind]>0)continue;
         const first=nearby.find(n=>n.e.hp>0);if(!first)continue;
-        this.spellClocks[kind]=this.skillCooldown(balance().player.skills.mage[kind],p[kind])*(kind==="fire"?this.jewelry.mageCooldown:1);const target=first.e;
+        this.spellClocks[kind]=this.skillCooldown(balance().player.skills.mage[kind],p[kind]);const target=first.e;
         this.animateCast(kind,target);
         if(kind==="lightning"){
           const struck=new Set();let e=target,from=p;
-          for(let i=0;i<Math.min(balance().player.skills.mage.lightning.max_targets,p.lightning+1)&&e;i++){
+          const set=this.jewelry.lightningSet?balance().jewelry.lightning_set:null;
+          for(let i=0;i<Math.min(balance().player.skills.mage.lightning.max_targets,p.lightning+1)+(set?.extra_jumps||0)&&e;i++){
             const delay=i*.09;
             this.spellEffect(kind,"flight",from,{toX:e.x,toY:e.y,delay});
             this.spellEffect(kind,"impact",e,{delay:delay+.17});
-            this.hit(e,this.skillDamage(balance().player.skills.mage.lightning,p.lightning),false,"lightning",from);struck.add(e);from=e;
+            const damage=this.skillDamage(balance().player.skills.mage.lightning,p.lightning),hit=this.hit(e,damage,false,"lightning",from);
+            if(hit&&set&&e.hp>0)e.lightningPulse={nextAt:this.time+set.pulse_interval,expiresAt:this.time+set.pulse_duration,damage:damage*set.pulse_damage_modifier};
+            struck.add(e);from=e;
             e=nearby.map(n=>n.e).filter(other=>!struck.has(other)&&other.hp>0&&!this.gateBetween(from,other)&&Math.hypot(other.x-from.x,other.y-from.y)<balance().player.skills.mage.lightning.range)
               .sort((a,b)=>Math.hypot(a.x-from.x,a.y-from.y)-Math.hypot(b.x-from.x,b.y-from.y))[0];
           }
@@ -1207,6 +1211,15 @@
       const nearby=[];
       for(const e of this.enemies){
         if(e.hp<=0)continue;
+        if(e.lightningPulse){
+          const pulse=e.lightningPulse,config=balance().jewelry.lightning_set;
+          while(e.hp>0&&pulse.nextAt<=this.time&&pulse.nextAt<=pulse.expiresAt){
+            pulse.nextAt+=config.pulse_interval;
+            for(const target of this.enemies)if(target.hp>0&&Math.hypot(target.x-e.x,target.y-e.y)<=config.pulse_radius&&this.hit(target,pulse.damage,false,'lightning',e))this.spellEffect('lightning','impact',target);
+          }
+          if(pulse.nextAt>pulse.expiresAt)delete e.lightningPulse;
+          if(e.hp<=0)continue;
+        }
         if(e.hunterDots){for(const dot of e.hunterDots){dot.left-=dt;dot.clock-=dt;while(dot.clock<=0&&dot.left>0&&e.hp>0){dot.clock+=1;this.hit(e,dot.damage,false,dot.kind);}}e.hunterDots=e.hunterDots.filter(dot=>dot.left>0);if(e.hp<=0)continue;}
         const stats=mobOf(this.area,e.type),dist=Math.hypot(e.x-p.x,e.y-p.y);
         if(!e.maraPuzzle&&dist<balance().player.enemy_detection_range&&!this.gateBetween(p,e))nearby.push({e,dist});
@@ -1287,7 +1300,7 @@
         this.animateCast("aura");
         const radius=balance().player.skills.mage.aura.radius+balance().player.skills.mage.aura.radius_rank*p.aura;this.spellEffect("aura","impact",p,{radius});
         for(const {e,dist} of nearby)if(dist<radius)this.hit(e,this.skillDamage(balance().player.skills.mage.aura,p.aura),false,"aura");
-        this.pulseClock=this.skillCooldown(balance().player.skills.mage.aura,p.aura)*this.jewelry.mageCooldown;
+        this.pulseClock=this.skillCooldown(balance().player.skills.mage.aura,p.aura);
       }
       for(const s of this.shots){
         if(s.start>this.time){s.x=p.x;s.y=p.y;continue;}

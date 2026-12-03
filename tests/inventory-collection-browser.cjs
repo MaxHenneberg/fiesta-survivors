@@ -98,7 +98,7 @@ const {character,armorIcons,dropIcons}=window.FIESTA_ASSETS;
       }
       await page.mouse.move(5,5);
       await page.screenshot({path:path.join(screens,'inventory-jewelry-equipped-'+viewport.width+'.png')});
-      assert.equal(await page.evaluate(()=>FiestaForge.jewelryStats(profile,"mage").mageCooldown),.8);
+      assert.equal(await page.evaluate(()=>FiestaForge.jewelryStats(profile,"mage").lightningSet),true);
       assert.equal(await page.evaluate(()=>FiestaForge.materialBag(profile,2).Elrue),96);
       assert.equal(await page.evaluate(()=>FiestaForge.materialBag(profile,1).Elrue),99);
       await page.evaluate(()=>{FiestaForge.materialBag(profile,2).Elrue=0;});

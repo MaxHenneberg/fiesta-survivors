@@ -52,7 +52,7 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
     list.replaceChildren();
     const detail=document.createElement("p");
     const defense=Math.round((definition.defense||0)*(1+rank*FiestaBalance.player.enhancement.bonus_per_level));
-    detail.textContent=jewelry?jewelryLines(id,classId).slice(1).map(([line])=>line).filter(Boolean).join(" · "):
+    detail.textContent=jewelry?(definition.stat==='hp'?`+${forge.jewelryValue(profile,id)} maximale Lebenspunkte`:`+${forge.jewelryValue(profile,id)} % Schaden`):
       "Rüstung · Tier 2 · "+defense+" Verteidigung";
     list.append(detail);
     const equipButton=document.createElement("button");

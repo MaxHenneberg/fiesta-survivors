@@ -18,6 +18,7 @@
 #forgeBoard #forgeWeaponSlot{background:transparent;width:13.44%;height:8.5%}
 #weaponTooltip{display:none;position:absolute;z-index:5;left:calc(100% + 8px);top:38%;width:230px;box-sizing:border-box;padding:4px;background:rgba(2,8,11,.88);border:1px solid #bca667;text-align:left;color:#fff;font:normal 13px/1.23 Arial,sans-serif;pointer-events:none;text-shadow:1px 1px #000}
 #weaponTooltip span{display:block}#weaponTooltip .tip-name{color:#fff}#weaponTooltip .tip-jewelry{color:#00d9ff}#weaponTooltip .tip-enhanced{color:#ffff00}#weaponTooltip .tip-gap{height:12px}
+#weaponTooltip .tip-set-title{color:#9999ff}#weaponTooltip .tip-set-worn{color:#fff}#weaponTooltip .tip-set-missing{color:#aaa}#weaponTooltip .tip-set-active{color:#b8e4a5}
 #forgeWeaponSlot:hover~#weaponTooltip,#forgeWeaponSlot:focus-visible~#weaponTooltip,#forgeWeaponSlot.show-tooltip~#weaponTooltip{display:block}
 #forgeCross{left:84.19%;top:3.5%;width:10.28%;height:6.5%}
 #enhance,#forgeClose{top:92%;width:37.94%;height:6.25%}

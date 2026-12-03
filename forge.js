@@ -144,9 +144,9 @@
   }
   function jewelryStats(profile,classId){
     const equipped=Object.values(profile.equippedJewelry[classId]);
-    const stats={hp:0,damage:0,pieces:equipped.length,mageCooldown:1};
+    const stats={hp:0,damage:0,pieces:equipped.length,lightningSet:false};
     for(const id of equipped)stats[jewelryItems()[id].stat]+=jewelryValue(profile,id);
-    if(classId==="mage"&&stats.pieces===Object.keys(jewelryItems()).length)stats.mageCooldown=balance().jewelry.mage_cooldown_multiplier;
+    if(classId==="mage"&&stats.pieces===Object.keys(jewelryItems()).length)stats.lightningSet=true;
     return stats;
   }
   // Shared item data for inventory and forge tooltips; only values used by the game are shown.
@@ -165,7 +165,14 @@
     }else{
       const value=jewelryValue(profile,id),stat=definition.stat==='hp'?`+${value} maximale Lebenspunkte`:`+${value} % Schaden`;
       lines.push(['Itemlevel: '+itemTier(definition)],['','tip-gap'],[stat,'','tooltipDamage']);
-      if(classId==='mage'){const pieces=jewelryStats(profile,classId).pieces,discount=Math.round((1-balance().jewelry.mage_cooldown_multiplier)*100);lines.push(['','tip-gap'],[`Set ${pieces}/3: Bei 3 Teilen −${discount} % Abklingzeit für Feuerblitz und Magieexplosion`]);}
+      const setItems=Object.entries(jewelryItems()),equipped=profile.equippedJewelry[classId];
+      lines.push(['','tip-gap'],['[Schmuckset]','tip-set-title'],['','tip-gap'],['Das Set beinhaltet:']);
+      for(const [key,part] of setItems){const worn=equipped[part.slot]===key;lines.push([part.name+(worn?' (angelegt)':''),worn?'tip-set-worn':'tip-set-missing']);}
+      lines.push(['','tip-gap']);
+      if(classId==='mage'){
+        const pieces=jewelryStats(profile,classId).pieces,active=pieces===setItems.length,config=balance().jewelry.lightning_set,style=active?'tip-set-active':'tip-set-missing';
+        lines.push([`${setItems.length} Teile (${pieces}/${setItems.length} · ${active?'aktiv':'nicht aktiv'})`,style],[`Blitz: +${config.extra_jumps} Übersprünge`,style],[`Getroffene Gegner pulsieren ${config.pulse_duration} s`,style],[`alle ${config.pulse_interval} s: ${Math.round(config.pulse_damage_modifier*100)} % Blitzschaden`,style],[`im Radius ${config.pulse_radius}`,style]);
+      }else lines.push(['Kein Setbonus für Jäger.','tip-set-missing']);
     }
     return lines;
   }

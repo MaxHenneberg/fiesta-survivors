@@ -1,0 +1,9 @@
+const {test}=require('node:test'),assert=require('node:assert/strict');
+const forge=require('../forge'),balance=require('../balancing');
+const lines=(p,cls,id='life_ring')=>forge.equipmentTooltip(p,cls,'jewelry',id);
+test('set tooltip lists the real items and class-specific equipped states',()=>{
+ const p=forge.fresh();forge.unlockAll(p);forge.toggleJewelry(p,'mage','life_ring');forge.toggleJewelry(p,'mage','power_ring');
+ let rows=lines(p,'mage'),text=rows.map(row=>row[0]);assert(text.includes('[Schmuckset]'));assert(text.includes('Gabriels Silberring (angelegt)'));assert(text.includes('Gabriels Goldring (angelegt)'));assert(text.includes('Gabriels Halskette'));assert(text.includes('3 Teile (2/3 · nicht aktiv)'));assert(text.includes('Blitz: +2 Übersprünge'));assert.equal(rows.filter(row=>row[1]==='tip-set-worn').length,2);
+ forge.toggleJewelry(p,'mage','life_amulet');const saved=forge.restore(JSON.parse(JSON.stringify(p)));rows=lines(saved,'mage');text=rows.map(row=>row[0]);assert(text.includes('3 Teile (3/3 · aktiv)'));assert.equal(rows.filter(row=>row[1]==='tip-set-worn').length,3);assert.equal(forge.jewelryStats(saved,'mage').lightningSet,true);
+ for(const id of Object.keys(forge.jewelryItems()))forge.toggleJewelry(saved,'hunter',id);rows=lines(saved,'hunter');text=rows.map(row=>row[0]);assert(text.includes('Kein Setbonus für Jäger.'));assert(!text.some(line=>line.includes('Blitz')));assert.equal(rows.filter(row=>row[1]==='tip-set-worn').length,3);assert.equal(forge.jewelryStats(saved,'hunter').lightningSet,false);
+});

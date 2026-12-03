@@ -58,6 +58,20 @@ module.exports=async function verifySpells(page,dir){
           ctx.fillStyle="#fff";ctx.font="12px sans-serif";ctx.fillText(clip.source,col*240+5,row*138+132);
         }
       }
+      // Exercise a real set pulse through the simulation and render its native impact clip.
+      const previousTestRun=window.__testRun,pulseRun=new FiestaGame.Run(new FiestaGame.Harbor(renderer.assets.nav),()=>.99);window.__testRun=previousTestRun;
+      pulseRun.start(0,0,0,'mage','bow',{jewelry:{hp:0,damage:0,lightningSet:true}});
+      pulseRun.spawnClock=999;pulseRun.attackClock=999;pulseRun.pulseClock=999;
+      const target={id:9001,x:pulseRun.player.x+1,y:pulseRun.player.y,type:'slime',hp:1000,maxHP:1000,hit:0,seed:1,angle:0,stunnedUntil:100};
+      pulseRun.enemies=[target];pulseRun.player.lightning=1;pulseRun.castSpells(0,[{e:target,dist:1}]);pulseRun.spellClocks.lightning=999;
+      pulseRun.effects=[];pulseRun.tick(FiestaBalance.jewelry.lightning_set.pulse_interval+.01);
+      const pulseEffects=pulseRun.effects.filter(effect=>effect.type==='spell'&&effect.kind==='lightning'&&effect.stage==='impact');
+      if(!pulseEffects.length)throw Error('Set pulse did not create an original lightning impact');
+      pulseRun.time+=.2;const allPulseEffects=pulseRun.effects;pulseRun.effects=allPulseEffects.filter(effect=>effect.type!=='spell');
+      sample.frame(pulseRun,false,0);const gl=sample.gl,withoutPulse=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4);gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,withoutPulse);
+      pulseRun.effects=allPulseEffects;sample.frame(pulseRun,false,0);const withPulse=new Uint8Array(withoutPulse.length);gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,withPulse);
+      let pulsePixels=0;for(let i=0;i<withPulse.length;i+=4)if(Math.abs(withPulse[i]-withoutPulse[i])+Math.abs(withPulse[i+1]-withoutPulse[i+1])+Math.abs(withPulse[i+2]-withoutPulse[i+2])>24)pulsePixels++;
+      const pulseImage=world.toDataURL('image/png');
       // Every cast is limited to its native ground glyph, when present.
       let castExtra=0;
       for(const kind of ["bolt","fire","ice","lightning","aura"]){
@@ -97,7 +111,7 @@ module.exports=async function verifySpells(page,dir){
         const [fx,fy]=sample.screen(run.player.x,run.player.y,.09);
         glyphs.push({n,overlap,overdraw,error:Math.hypot(cx/n/sample.dpr-fx,cy/n/sample.dpr-fy)});
       }
-      return {counts,glyphs,castExtra,image:sheet.toDataURL("image/jpeg",.9)};
+      return {counts,glyphs,castExtra,pulsePixels,pulseImage,image:sheet.toDataURL("image/jpeg",.9)};
     }finally{sample.gl.getExtension("WEBGL_lose_context")?.loseContext();stage.remove();}
   });
   for(const [kind,phase,changed] of result.counts){
@@ -105,6 +119,8 @@ module.exports=async function verifySpells(page,dir){
     else assert(changed>=20,kind+" "+phase+" pixels "+changed);
   }
   assert.equal(result.castExtra,0,"Casts must not render extra glow");
+  assert(result.pulsePixels>=20,'Set pulse must visibly render the original lightning impact');
+  fs.writeFileSync(path.join(dir,'lightning-set-pulse.png'),Buffer.from(result.pulseImage.split(',')[1],'base64'));
   for(const g of result.glyphs){
     assert(g.n>100&&g.error<5,"Glyph must encircle the feet: "+JSON.stringify(g));
     assert(g.overlap>10&&g.overdraw/g.overlap<.12,"Mage must occlude the ground glyph: "+JSON.stringify(g));

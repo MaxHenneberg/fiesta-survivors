@@ -29,8 +29,11 @@
         !["ring1","ring2","amulet"].includes(item.slot)||item.tier!==2||!["hp","damage"].includes(item.stat)||
         !Number.isInteger(item.base)||item.base<=0||!Number.isInteger(item.per_level)||item.per_level<=0)||
       new Set(Object.values(items).map(item=>item.slot)).size!==3||
-      !Number.isFinite(jewelry.mage_cooldown_multiplier)||
-      !(jewelry.mage_cooldown_multiplier>0&&jewelry.mage_cooldown_multiplier<=1)||
+      !Number.isInteger(jewelry.lightning_set?.extra_jumps)||jewelry.lightning_set.extra_jumps<0||
+      !Number.isFinite(jewelry.lightning_set?.pulse_interval)||jewelry.lightning_set.pulse_interval<0.05||
+      !Number.isFinite(jewelry.lightning_set?.pulse_duration)||jewelry.lightning_set.pulse_duration<=0||
+      !Number.isFinite(jewelry.lightning_set?.pulse_radius)||jewelry.lightning_set.pulse_radius<0||
+      !Number.isFinite(jewelry.lightning_set?.pulse_damage_modifier)||jewelry.lightning_set.pulse_damage_modifier<0||
       ["mine_first","mine_final"].some(id=>{
         const encounter=jewelry.encounters?.[id];
         return !Number.isFinite(encounter?.chance)||encounter.chance<=0||encounter.chance>1||
