@@ -119,6 +119,13 @@
     if(classId==="hunter")gear.upgrades[gear.bow]=gear.weapon;else profile.staffUpgrades[profile.staff]=gear.weapon;
     return result;
   }
+  function enhanceWeapon(profile,id,random=Math.random,classId="mage"){
+    const gear=classGear(profile,classId),hunter=classId==='hunter',catalog=hunter?bows:staffs,owned=hunter?gear.bows:profile.staffs;
+    if(!owned.includes(id)||!catalog[id])return null;
+    const equipped=id===(hunter?gear.bow:profile.staff),upgrades=hunter?gear.upgrades:profile.staffUpgrades;
+    const before=equipped?gear.weapon:(upgrades[id]||0),result=attempt(profile,before,'weapon',itemTier(catalog[id]),random);
+    if(result){upgrades[id]=result.after;if(equipped)gear.weapon=result.after;}return result;
+  }
   function enhanceArmor(profile,id,random=Math.random,classId="mage"){
     const gear=classGear(profile,classId),armor=item(id);if(!armor||armor.classId!==classId||!gear.armorItems.includes(id))return null;
     const result=attempt(profile,gear.armorUpgrades[id]||0,'armor',itemTier(armor),random);if(result)gear.armorUpgrades[id]=result.after;return result;
@@ -167,6 +174,6 @@
       return "Rüste eine Schafottplatz-Waffe und alle vier Seelenteile mindestens auf +6 auf und lege sie an.";
     return "";
   }
-  const api={mineAccess,jewelryItems,toggleJewelry,jewelryValue,jewelryStats,enhanceJewelry,awardBossJewelry,names,bows,staffs,selectStaff,weaponDrop,bossWeaponDrops,fresh,restore,unlockAll,stone,collect,bonus,weaponBonus,weaponCritBonus,classGear,selectBow,defense,enhance,itemTier,materialBag,rates,enhanceArmor,get success(){return rates("weapon",1).success_rate},get maxUpgrade(){return balance().player.enhancement.maximum},armorCatalog,acquireArmor,equipArmor,unequipArmor,armorDefense,armorDrop};
+  const api={mineAccess,jewelryItems,toggleJewelry,jewelryValue,jewelryStats,enhanceJewelry,awardBossJewelry,names,bows,staffs,selectStaff,weaponDrop,bossWeaponDrops,fresh,restore,unlockAll,stone,collect,bonus,weaponBonus,weaponCritBonus,classGear,selectBow,defense,enhance,enhanceWeapon,itemTier,materialBag,rates,enhanceArmor,get success(){return rates("weapon",1).success_rate},get maxUpgrade(){return balance().player.enhancement.maximum},armorCatalog,acquireArmor,equipArmor,unequipArmor,armorDefense,armorDrop};
   if(typeof module!=="undefined")module.exports=api;else window.FiestaForge=api;
 })();

@@ -1,6 +1,7 @@
 window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=>({level:1,hp:80,maxHP:80,damage:16+FiestaForge.bonus(profile.weapon)}),getClass=()=>"mage",assets={}){
   const $=id=>document.getElementById(id),panel=$("character"),board=panel.querySelector(".character-panel"),equipment=$("characterEquipment"),inventory=$("characterInventory"),tip=$("characterTooltip");
-  const names={honeying:"Bienchen",puppet:"Püppchen"};let opener,tier=1,variantOrigin;
+  const names={honeying:"Bienchen",puppet:"Püppchen"};let opener,tier=1,variantOrigin,selection=null;
+  function selectGear(type,id){const callback=selection;close();callback({type,id});return false;}
   const variantPanel=$('gearVariants'),bagButtons=[...$('gearBags').querySelectorAll('button')];
   const status=panel.querySelector('.status-panel'),statusOpen=$('characterStatsOpen'),statusClose=$('statusClose');
   if(art){board.style.backgroundImage=`url("${art.panel}")`;$("characterClose").style.backgroundImage=`url("${art.close}")`;if(art.status){status.style.backgroundImage=`url("${art.status.panel}")`;statusClose.style.backgroundImage=`url("${art.status.close}")`;}}
@@ -107,7 +108,7 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
     const lines=owned?jewelryLines(id,classId):[[definition.name,"tip-jewelry"],["Schmuck · Tier 2"],["Noch nicht gefunden"]];
     const label=container===equipment?"Angelegt: "+definition.name:definition.name;
     const icon=itemIcon(id);
-    const button=item(container,position,label,icon,lines,owned?origin=>showGearActions(origin,id,classId,true):null,equipped,!owned,owned?profile.jewelryUpgrades[id]||0:null);
+    const button=item(container,position,label,icon,lines,owned?(selection?()=>selectGear('jewelry',id):origin=>showGearActions(origin,id,classId,true)):null,equipped,!owned,owned?profile.jewelryUpgrades[id]||0:null);
     button.dataset.jewelry=id;
     if(!icon){
       button.firstElementChild.textContent=definition.slot==="amulet"?"◇":"○";
@@ -123,22 +124,22 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
     const weaponId=hunter?gear.bow:gear.staff;
     const weaponName=hunter?bow.name:FiestaForge.staffs[gear.staff].name;
     const weaponLines=(w,key,rank)=>{const bonus=FiestaForge.bonus(rank,w.power),kind=hunter?(key==='crossbow'?'Armbrust':'Bogen'):'Stab';return [[w.name+(rank?' +'+rank:''),'tip-name'],['', 'tip-gap'],['Klasse: '+(hunter?'Jäger':'Magier')],['Itemlevel: '+(w.tier||1)],['Waffentyp: '+kind],['', 'tip-gap'],['Waffenschaden: '+(w.power+bonus)+(rank?' (+'+bonus+')':''),rank?'tip-enhanced':''],['Krit-Bonus: +'+Math.round(FiestaForge.weaponCritBonus(key)*100)+' %']];};
-    item(equipment,equip['4']||[128,200],weaponName+' +'+gear.weapon,hunter?itemIcon(gear.bow):itemIcon(gear.staff)||itemIcon('staff'),weaponLines(catalogForWeapon(),weaponId,gear.weapon));
+    item(equipment,equip['4']||[128,200],weaponName+' +'+gear.weapon,hunter?itemIcon(gear.bow):itemIcon(gear.staff)||itemIcon('staff'),weaponLines(catalogForWeapon(),weaponId,gear.weapon),selection?()=>selectGear('weapon',weaponId):null);
     function catalogForWeapon(){return hunter?bow:FiestaForge.staffs[gear.staff];}
     for(const [slot,armorId] of Object.entries(gear.equippedArmorSlots||{})){
       const a=armorItem(armorId),xy=equip[armorSlots[slot]];
       if(!a||!xy)continue;
       const enhanceable=mineArmor.has(armorId);
-      const action=enhanceable?origin=>showGearActions(origin,armorId,id,false):()=>FiestaForge.unequipArmor(profile,id,slot);
+      const action=selection?()=>selectGear('armor',armorId):enhanceable?origin=>showGearActions(origin,armorId,id,false):()=>FiestaForge.unequipArmor(profile,id,slot);
       const button=item(equipment,xy,`Angelegt: ${a.name}`,armorIcon(armorId),armorLines(a),action,true);
       if(enhanceable)button.dataset.armorEnhance=armorId;
     }
-    if(gear.equippedArmor&&!Object.keys(gear.equippedArmorSlots||{}).length)item(equipment,equip['5']||[165,200],`Angelegt: Alte Rüstung Stufe ${gear.equippedArmor}`,art?.armorIcons?.[Math.min(3,Math.floor((gear.equippedArmor-1)/5))],legacyLines(gear.equippedArmor),()=>gear.equippedArmor=0,true);
+    if(gear.equippedArmor&&!Object.keys(gear.equippedArmorSlots||{}).length)item(equipment,equip['5']||[165,200],`Angelegt: Alte Rüstung Stufe ${gear.equippedArmor}`,art?.armorIcons?.[Math.min(3,Math.floor((gear.equippedArmor-1)/5))],legacyLines(gear.equippedArmor),selection?null:()=>gear.equippedArmor=0,true);
     for(const [slot,jewelryId] of Object.entries(profile.equippedJewelry[id])){
       const [artSlot,x,y]=jewelrySlots[slot];
       drawJewelry(equipment,equip[artSlot]||[x,y],jewelryId,id);
     }
-    if(profile.pet)item(equipment,equip['21']||[52,193],`${names[profile.pet]} (angelegt)`,itemIcon(profile.pet),petLines(profile.pet),()=>profile.pet=null,true);
+    if(profile.pet)item(equipment,equip['21']||[52,193],`${names[profile.pet]} (angelegt)`,itemIcon(profile.pet),petLines(profile.pet),selection?null:()=>profile.pet=null,true);
     const owned=new Set(gear.armorItems),equipped=new Set(Object.values(gear.equippedArmorSlots));
     const catalog=hunter?FiestaForge.bows:FiestaForge.staffs,weaponList=hunter?gear.bows:gear.staffs;
     const upgrades=hunter?gear.upgrades:gear.staffUpgrades;
@@ -152,6 +153,7 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
       if(multi)lines.push([available.length+' Varianten · Zum Auswählen anklicken']);
       const button=item(inventory,slots[position],base.name,armorIcon(baseId),lines,
         available.length?origin=>{
+          if(selection){if(!multi)return selectGear('armor',available[0]);return showVariants(origin,base.name,available.map(key=>({name:armorItem(key).name,detail:'+'+(gear.armorUpgrades[key]||0),selected:false,apply:()=>selectGear('armor',key)})));}
           if(mineArmor.has(baseId))return showGearActions(origin,available[0],id,false);
           if(!multi){change(available[0]);return;}
           const choices=available.map(key=>{
@@ -170,7 +172,7 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
     const drawWeapon=(key,position,where)=>{
       const w=catalog[key],found=weaponList.includes(key),rank=upgrades[key]||0,wearing=weaponId===key;
       const lines=found?weaponLines(w,key,rank):[[w.name,'tip-name'],['Noch nicht gefunden'],[where]];
-      item(inventory,slots[position],w.name,itemIcon(key),lines,found?()=>hunter?FiestaForge.selectBow(profile,key):FiestaForge.selectStaff(profile,key):null,wearing,!found,found?rank:null);
+      item(inventory,slots[position],w.name,itemIcon(key),lines,found?(selection?()=>selectGear('weapon',key):()=>hunter?FiestaForge.selectBow(profile,key):FiestaForge.selectStaff(profile,key)):null,wearing,!found,found?rank:null);
     };
     variantPanel.hidden=true;
     variantOrigin=null;
@@ -181,7 +183,7 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
       if(sprite)bag.style.backgroundImage='url("'+sprite[selected?'on':'off']+'")';
     }
     $("characterEmpty").hidden=true;
-    $("characterHelp").textContent=tier===2?"Grau: noch nicht gefunden · Schmuck und Seelenteile für Optionen anklicken":"Grau: noch nicht gefunden · Anklicken: anlegen";
+    $("characterHelp").textContent=selection?"Gegenstand zum Verstärken auswählen":tier===2?"Grau: noch nicht gefunden · Schmuck und Seelenteile für Optionen anklicken":"Grau: noch nicht gefunden · Anklicken: anlegen";
     if(tier===2){
       const drawAccessories=()=>Object.keys(FiestaForge.jewelryItems()).forEach((key,i)=>drawJewelry(inventory,slots[18+i],key,id));
       if(hunter){drawAccessories();return;}
@@ -208,7 +210,7 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
     Object.keys(names).forEach((key,i)=>{
       const found=profile.pets.includes(key);
       const lines=found?petLines(key):[[names[key],'tip-name'],['Noch nicht gefunden'],['Fundort: Monster auf allen Karten']];
-      item(inventory,slots[18+i],names[key],itemIcon(key),lines,found?()=>{profile.pet=profile.pet===key?null:key;}:null,profile.pet===key,!found);
+      item(inventory,slots[18+i],names[key],itemIcon(key),lines,found&&!selection?()=>{profile.pet=profile.pet===key?null:key;}:null,profile.pet===key,!found);
     });
     if(gear.armor?.length){
       const oldLevels=[...gear.armor].sort((a,b)=>a-b);
@@ -217,7 +219,7 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
       const lines=legacyLines(shown),multi=oldLevels.length>1;
       if(multi)lines.push(['Zum Auswählen der Stufe anklicken']);
       const label=multi?'Alte Rüstung':`Alte Rüstung Stufe ${shown}`;
-      const legacy=item(inventory,slots[20],label,art?.armorIcons?.[Math.min(3,Math.floor((shown-1)/5))],lines,origin=>{
+      const legacy=item(inventory,slots[20],label,art?.armorIcons?.[Math.min(3,Math.floor((shown-1)/5))],lines,selection?null:origin=>{
         if(!multi){change(shown);return;}
         return showVariants(origin,'Alte Rüstung',oldLevels.map(n=>({name:`Alte Rüstung Stufe ${n}`,detail:`${FiestaForge.defense(n)} Verteidigung`,selected:gear.equippedArmor===n,apply:()=>change(n)})));
       },!!gear.equippedArmor);
@@ -238,7 +240,7 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
       option.setAttribute('aria-pressed',String(entry.selected));
       option.onclick=()=>{
         const index=[...inventory.children].indexOf(origin);
-        entry.apply();save();onChange();draw();inventory.children[index]?.focus();
+        if(entry.apply()===false)return;save();onChange();draw();inventory.children[index]?.focus();
       };
       list.append(option);
     }
@@ -273,9 +275,9 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
   function hideStatus(){status.hidden=true;board.hidden=false;statusOpen.focus();}
   statusOpen.onclick=showStatus;statusClose.onclick=hideStatus;
   function open(){opener=document.activeElement;tier=1;draw();status.hidden=true;board.hidden=false;panel.hidden=false;$("characterClose").focus();}
-  function close(){panel.hidden=true;hideTip();opener?.focus();}
-  $("characterOpen").onclick=open;$("characterClose").onclick=close;
+  function close(){panel.hidden=true;selection=null;hideTip();opener?.focus();}
+  $("characterOpen").onclick=()=>{selection=null;open();};$("characterClose").onclick=close;
   panel.addEventListener("click",e=>{if(e.target===panel)close();});
   panel.addEventListener("keydown",e=>{if(e.key==="Escape"){e.preventDefault();e.stopPropagation();if(!status.hidden)hideStatus();else if(!variantPanel.hidden)closeVariants();else close();}else if(e.key==="Tab"){const controls=[...(!status.hidden?status:!variantPanel.hidden?variantPanel:board).querySelectorAll("button")].filter(b=>!b.disabled&&b.getClientRects().length),first=controls[0],last=controls.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}});
-  return {open,close};
+  return {open,close,selectForForge(callback){selection=callback;open();}};
 };
