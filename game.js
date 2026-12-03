@@ -1007,7 +1007,7 @@
     hit(e,baseDamage,arrow=false,source=null,from=this.player){
       if(e.hp<=0||baseDamage<=0||e.maraPuzzle||this.gateBetween(from,e))return false;
       const critical=this.random()<this.criticalChance(arrow);
-      const damage=Math.max(1,Math.round(baseDamage*(1+this.jewelry.damage/100)*(critical?balance().player.critical.multiplier:1)));
+      const damage=Math.max(0,Math.round(baseDamage*(1+this.jewelry.damage/100)*(critical?balance().player.critical.multiplier:1)));
       if(source)this.damageMeter.totals[source]=(this.damageMeter.totals[source]||0)+damage;
       const life=critical?.95:.8;
       const rows=e.damageRows??=[];

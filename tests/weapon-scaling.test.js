@@ -14,3 +14,4 @@ test('hunter skills and periodic damage use the weapon and rank',()=>{
 });
 test('per-level weapon percentages are additive and use each weapon base',()=>{const values=config.player.enhancement.weapon_bonus_per_level,old=values.slice();try{values.splice(0,values.length,.1,.25,.5);assert.equal(forge.bonus(2,40),14);assert.equal(forge.bonus(3,100),85);assert.equal(forge.bonus(0,100),0);}finally{values.splice(0,values.length,...old);}});
 test('configured cooldown reduction applies per additional skill level and stays positive',()=>{const r=make('mage',0);assert.equal(r.skillCooldown({cooldown:5,cooldown_rank_reduction:.5},3),4);assert.equal(r.skillCooldown({cooldown:1,cooldown_rank_reduction:2},3),.01);});
+test('zero weapon damage cannot deal flat damage',()=>{const r=make('mage',-config.player.weapon_power.shortstaff),e=enemy(r);r.hit(e,r.skillDamage(config.player.skills.mage.fire,3),false,'fire');assert.equal(e.hp,10000);});
