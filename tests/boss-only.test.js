@@ -45,7 +45,7 @@ for(const [area,cls,weapon] of [
     assert.deepEqual(run.ranks,Object.fromEntries((cls==='mage'?upgrades:hunterUpgrades).map(skill=>[skill.id,5])));
     if(cls==='mage'){
       for(const id of ['fire','ice','lightning','aura'])assert.equal(run.player[id],5);
-      assert.equal(run.player.power,balance.player.classes.mage.power+12+4*balance.player.skills.mage.power_increment);
+      assert.equal(run.basicDamage(),run.weaponDamage()*balance.player.skills.mage.power_weapon_modifier*(1+(run.ranks.power-1)*balance.player.skills.mage.power_rank_modifier));
     }else{
       for(const {id} of hunterUpgrades)assert.equal(run.player[id],5);
       assert.equal(run.player.hunter_dodge,0);

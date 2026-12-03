@@ -25,7 +25,7 @@ test('hunter shots use weapon bonus and poison causes damage over time',()=>{
   const r=create(),p=r.player;Object.assign(p,{hunter_aimed:1,hunter_poison:1});
   const e={x:p.x+2,y:p.y,type:'slime',hp:200,maxHP:200,angle:0,hit:0,seed:2,id:100,charge:0,chargeClock:4};r.enemies=[e];
   r.castHunter(.1,[{e,dist:2}]);
-  assert(Math.abs(r.shots.find(x=>x.kind==='hunter_aimed').damage-32.2)<1e-9);
+  assert.equal(r.shots.find(x=>x.kind==='hunter_aimed').damage,r.weaponDamage()*require('../balancing').player.skills.hunter.aimed.weapon_modifier);
   assert.equal(p.cast.kind,'hunter_aimed');
   r.animateCast('hunter_arrow',e);assert.equal(p.cast.kind,'hunter_aimed');
   r.time=r.hunterCastUntil;r.castHunter(.1,[{e,dist:2}]);

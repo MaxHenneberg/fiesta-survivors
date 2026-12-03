@@ -27,8 +27,7 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
   }
   function armorLines(a){
     const level=FiestaForge.classGear(profile,getClass()).armorUpgrades[a.id]||0;
-    return [[a.name,"tip-name"],...(a.tier>1?[[`Tier ${a.tier}`]]:[]),[`Verteidigung: ${a.defense}`],
-      ...(level?[[`Verstärkung: +${level}`]]:[]),["Klicken zum Anlegen oder Ablegen"]];
+    return [[a.name+(level?` +${level}`:""),"tip-name"],["","tip-gap"],[`Klasse: ${a.classId==='hunter'?'Jäger':'Magier'}`],[`Itemlevel: ${a.tier||1}`],["","tip-gap"],[`Verteidigung: ${Math.round(a.defense*(1+level*FiestaBalance.player.enhancement.bonus_per_level))}`]];
   }
   const legacyLines=n=>[[`Alte Rüstung · Stufe ${n}`,"tip-name"],["Vorherige Spielversion"],[`Verteidigung: ${FiestaForge.defense(n)}`],["Klicken zum Anlegen oder Ablegen"]];
   const petLines=id=>[[names[id],"tip-name"],["Begleiter"],["Bringt Beute zum Charakter"],["Klicken zum Anlegen oder Ablegen"]];
@@ -37,7 +36,7 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
     const forge=FiestaForge, definition=forge.jewelryItems()[id], rank=profile.jewelryUpgrades[id]||0;
     const value=forge.jewelryValue(profile,id);
     const stat=definition.stat==="hp"?`+${value} maximale Lebenspunkte`:`+${value} % Schaden`;
-    const lines=[[`${definition.name} +${rank}`,"tip-name"],["Schmuck · Tier 2"],[stat]];
+    const lines=[[`${definition.name}${rank?" +"+rank:""}`,"tip-jewelry"],["Schmuck · Tier 2"],[stat]];
     if(classId==="mage"){
       const pieces=forge.jewelryStats(profile,classId).pieces;
       const bonus=Math.round((1-FiestaBalance.jewelry.mage_cooldown_multiplier)*100);
@@ -105,7 +104,7 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
   function drawJewelry(container,position,id,classId){
     const definition=FiestaForge.jewelryItems()[id], owned=profile.jewelry.includes(id);
     const equipped=profile.equippedJewelry[classId][definition.slot]===id;
-    const lines=owned?jewelryLines(id,classId):[[definition.name,"tip-name"],["Schmuck · Tier 2"],["Noch nicht gefunden"]];
+    const lines=owned?jewelryLines(id,classId):[[definition.name,"tip-jewelry"],["Schmuck · Tier 2"],["Noch nicht gefunden"]];
     const label=container===equipment?"Angelegt: "+definition.name:definition.name;
     const icon=itemIcon(id);
     const button=item(container,position,label,icon,lines,owned?origin=>showGearActions(origin,id,classId,true):null,equipped,!owned,owned?profile.jewelryUpgrades[id]||0:null);
@@ -122,8 +121,10 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
   const mineArmor=new Set(["1516","1517","1518","1519"]);
   function draw(){hideTip();equipment.replaceChildren();inventory.replaceChildren();const equip=art?.equipmentSlots||{},id=getClass(),gear=FiestaForge.classGear(profile,id),hunter=id==='hunter',armorName=hunter?'Jäger':'Magier',bow=hunter?FiestaForge.bows[gear.bow]:null;
     const weaponId=hunter?gear.bow:gear.staff;
-    const weaponName=hunter?bow.name:FiestaForge.staffs[gear.staff].name,damage=getStats().damage;
-    item(equipment,equip['4']||[128,200],`${weaponName} +${gear.weapon}`,hunter?itemIcon(gear.bow):itemIcon(gear.staff)||itemIcon('staff'),[[`${weaponName} +${gear.weapon}`,"tip-name"],[hunter?(gear.bow==='crossbow'?"Waffe · Armbrust":"Waffe · Bogen"):"Waffe · Stab"],[`${hunter?'Schuss':'Magiegeschoss'}-Schaden: ${damage}`],[`Krit-Chance: ${Math.round((FiestaBalance.player.critical.base_chance+FiestaForge.weaponCritBonus(weaponId))*100)} % (Basis + Waffe)`],[`Verstärkung: +${FiestaForge.bonus(gear.weapon)} ${hunter?'Angriff':'Zauberstärke'}`]]);
+    const weaponName=hunter?bow.name:FiestaForge.staffs[gear.staff].name;
+    const weaponLines=(w,key,rank)=>{const bonus=FiestaForge.bonus(rank,w.power),kind=hunter?(key==='crossbow'?'Armbrust':'Bogen'):'Stab';return [[w.name+(rank?' +'+rank:''),'tip-name'],['', 'tip-gap'],['Klasse: '+(hunter?'Jäger':'Magier')],['Itemlevel: '+(w.tier||1)],['Waffentyp: '+kind],['', 'tip-gap'],['Waffenschaden: '+(w.power+bonus)+(rank?' (+'+bonus+')':''),rank?'tip-enhanced':''],['Krit-Bonus: +'+Math.round(FiestaForge.weaponCritBonus(key)*100)+' %']];};
+    item(equipment,equip['4']||[128,200],weaponName+(gear.weapon?' +'+gear.weapon:''),hunter?itemIcon(gear.bow):itemIcon(gear.staff)||itemIcon('staff'),weaponLines(catalogForWeapon(),weaponId,gear.weapon));
+    function catalogForWeapon(){return hunter?bow:FiestaForge.staffs[gear.staff];}
     for(const [slot,armorId] of Object.entries(gear.equippedArmorSlots||{})){
       const a=armorItem(armorId),xy=equip[armorSlots[slot]];
       if(!a||!xy)continue;
@@ -148,7 +149,7 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
       const multi=available.length>1;
       const change=key=>equipped.has(key)?FiestaForge.unequipArmor(profile,id,base.slot):FiestaForge.equipArmor(profile,id,key);
       const lines=available.length?armorLines(current):[[base.name,'tip-name'],['Noch nicht gefunden'],['Fundort: '+where+' · Monster']];
-      if(multi)lines[lines.length-1]=[available.length+' Varianten · Zum Auswählen anklicken'];
+      if(multi)lines.push([available.length+' Varianten · Zum Auswählen anklicken']);
       const button=item(inventory,slots[position],base.name,armorIcon(baseId),lines,
         available.length?origin=>{
           if(mineArmor.has(baseId))return showGearActions(origin,available[0],id,false);
@@ -162,16 +163,13 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
         }:null,!!active,!available.length);
       if(mineArmor.has(baseId)&&available.length){
         button.dataset.armorEnhance=baseId;
-        lines[lines.length-1]=["Klicken für Anlegen und Verbessern"];
+        lines.push(["Klicken für Anlegen und Verbessern"]);
       }
       if(multi)markVariants(button,available.length);
     };
     const drawWeapon=(key,position,where)=>{
       const w=catalog[key],found=weaponList.includes(key),rank=upgrades[key]||0,wearing=weaponId===key;
-      const kind=hunter?(key==='crossbow'?'Waffe · Armbrust':'Waffe · Bogen'):'Waffe · Stab';
-      const lines=found?[[w.name+' +'+rank,'tip-name'],[kind],...(w.tier>1?[[`Tier ${w.tier}`]]:[]),['Grundschaden: '+w.power],
-        ['Krit-Bonus: +'+Math.round(FiestaForge.weaponCritBonus(key)*100)+' Prozentpunkte'],['Verstärkung: +'+FiestaForge.bonus(rank)],
-        [wearing?'Angelegt':'Klicken zum Anlegen']]:[[w.name,'tip-name'],['Noch nicht gefunden'],[where]];
+      const lines=found?weaponLines(w,key,rank):[[w.name,'tip-name'],['Noch nicht gefunden'],[where]];
       item(inventory,slots[position],w.name,itemIcon(key),lines,found?()=>hunter?FiestaForge.selectBow(profile,key):FiestaForge.selectStaff(profile,key):null,wearing,!found,found?rank:null);
     };
     variantPanel.hidden=true;

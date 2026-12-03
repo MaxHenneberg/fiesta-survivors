@@ -16,7 +16,7 @@
 #forgeBoard .forgeSlot[aria-pressed=true]:enabled{box-shadow:inset 0 0 0 1px #ffee9a}
 #forgeBoard #forgeWeaponSlot{background:transparent;width:13.44%;height:8.5%}
 #weaponTooltip{display:none;position:absolute;z-index:5;left:calc(100% + 8px);top:38%;width:220px;box-sizing:border-box;padding:10px 12px;background:rgba(12,20,25,.96);border:1px solid #a9a199;box-shadow:0 2px 8px #000a;text-align:left;color:#e8e5d9;font:12px/1.55 Arial,sans-serif;pointer-events:none}
-#weaponTooltip strong{display:block;color:#ffe389;font-size:14px}#weaponTooltip span{display:block}#weaponTooltip #tooltipBonus{color:#a4e792}.tooltip-rule{border-top:1px solid #8e8a77;margin:5px 0}
+#weaponTooltip strong{display:block;color:#fff;font-size:14px}#weaponTooltip span{display:block}#weaponTooltip #tooltipDamage.enhanced{color:#ff0}.tooltip-rule{border-top:1px solid #8e8a77;margin:5px 0}
 #forgeWeaponSlot:hover~#weaponTooltip,#forgeWeaponSlot:focus-visible~#weaponTooltip,#forgeWeaponSlot.show-tooltip~#weaponTooltip{display:block}
 #forgeCross{left:84.19%;top:3.5%;width:10.28%;height:6.5%}
 #enhance,#forgeClose{top:92%;width:37.94%;height:6.25%}

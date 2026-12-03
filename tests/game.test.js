@@ -180,8 +180,11 @@ test("enhanced staff increases damage of every spell and resets for the next run
     if(kind==="lightning"||kind==="aura")return 1000-enemy.hp;
     const shot=r.shots.find(s=>s.kind===kind);assert(shot);return shot.damage;
   }
-  for(const kind of ["bolt","fire","ice","lightning","aura"])
-    assert.equal(damage(kind,bonus)-damage(kind,0),bonus,kind);
+  for(const kind of ["bolt","fire","ice","lightning","aura"]){
+    const skill=require('../balancing').player.skills.mage, factor=kind==='bolt'?skill.power_weapon_modifier:skill[kind].weapon_modifier;
+    const base=require('../balancing').player.weapon_power.shortstaff*factor, enhanced=(require('../balancing').player.weapon_power.shortstaff+bonus)*factor;
+    assert.equal(damage(kind,bonus)-damage(kind,0),kind==='lightning'||kind==='aura'?Math.round(enhanced)-Math.round(base):enhanced-base,kind);
+  }
   const r=create();r.start(bonus,10);r.start();assert.equal(r.weaponBonus,0);
 });
 test("all twenty mage levels have usable choices, learn distinct spells, and stop at the cap",()=>{

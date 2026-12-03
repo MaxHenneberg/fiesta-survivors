@@ -89,11 +89,11 @@
   function itemTier(item){return Number.isInteger(item?.tier)&&item.tier>0?item.tier:1;}
   function rates(type,tier){return balance().player.enhancement.tiers?.[tier]?.[type]||null;}
   function collect(profile,bag){for(const n of names)profile.materials[n]=count(profile.materials[n]+count(bag[n]));for(const [tier,values] of Object.entries(bag.byTier||{})){const target=materialBag(profile,Number(tier));for(const n of names)target[n]=count(target[n]+count(values[n]));}profile.runs++;}
-  function bonus(level){return Math.round(balance().player.enhancement.initial_strength*level*balance().player.enhancement.bonus_per_level);}
+  function bonus(level,base=balance().player.weapon_power.shortstaff){return Math.round(base*balance().player.enhancement.weapon_bonus_per_level.slice(0,level).reduce((sum,value)=>sum+value,0));}
   function classGear(profile,id){return id==="hunter"?profile.hunter:profile;}
   function selectBow(profile,id){const gear=profile.hunter;if(!gear.bows.includes(id))return false;gear.upgrades[gear.bow]=gear.weapon;gear.bow=id;gear.weapon=gear.upgrades[id]||0;return true;}
   function selectStaff(profile,id){if(!profile.staffs.includes(id))return false;profile.staffUpgrades[profile.staff]=profile.weapon;profile.staff=id;profile.weapon=profile.staffUpgrades[id]||0;return true;}
-  function weaponBonus(profile,id){const gear=classGear(profile,id);return bonus(gear.weapon)+(id==='hunter'?bows[gear.bow].power-balance().player.weapon_power.shortbow:staffs[gear.staff].power-balance().player.weapon_power.shortstaff);}
+  function weaponBonus(profile,id){const gear=classGear(profile,id);const base=id==='hunter'?bows[gear.bow].power:staffs[gear.staff].power;return bonus(gear.weapon,base)+base-balance().player.weapon_power[id==='hunter'?'shortbow':'shortstaff'];}
   function weaponDrop(classId,area){return Object.entries(balance().maps[area]?.loot||{}).find(([id,v])=>v.category==='weapon'&&!v.group&&v.class===classId&&v.boss_only)?.[0]||null;}
   function bossWeaponDrops(classId,area,time,random){
     return Object.entries(balance().maps[area].loot)

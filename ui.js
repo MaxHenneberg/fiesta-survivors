@@ -48,7 +48,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
     const baseWeapon=settings.weapon_power[hunter?"shortbow":"shortstaff"];
     const weapon=baseWeapon+forge.weaponBonus(profile,selectedClass);
     const modifier=hunter?settings.skills.hunter.basic_weapon_modifier:settings.skills.mage.power_weapon_modifier;
-    return {level:1,hp:maxHP,maxHP,damage:(settings.classes[selectedClass].power-baseWeapon+weapon*modifier)*(1+damage/100)};
+    return {level:1,hp:maxHP,maxHP,damage:weapon*modifier*(1+damage/100)};
   }
   const character=mountCharacter(profile,storeGear,()=>{const gear=forge.classGear(profile,selectedClass),bonus=forge.weaponBonus(profile,selectedClass);run.armorLevel=gear.equippedArmor;run.armorEquipment=gear.equippedArmorSlots;run.player.defense=forge.armorDefense(profile,selectedClass);run.weaponId=selectedClass==='hunter'?gear.bow:profile.staff;run.weaponType=gear.bow==='crossbow'?'crossbow':'bow';if(run.phase!=="ready"){run.player.power+=bonus-(run.weaponBonus||0);run.weaponBonus=bonus;run.weaponLevel=gear.weapon;run.setJewelry(forge.jewelryStats(profile,selectedClass));run.petSystem.start(run,profile.pet);}else if(selectedClass==='hunter')document.querySelector('.kit').textContent='Stufe 1 · '+forge.bows[gear.bow].name+' +'+gear.weapon;},FIESTA_ASSETS.character,FIESTA_ASSETS.forge.art.weapon,characterStats,()=>selectedClass,FIESTA_ASSETS);
   function bank(){if(run.bossOnly||settled||run.time<=0)return;settled=true;forge.collect(profile,run.materials);storeGear();}

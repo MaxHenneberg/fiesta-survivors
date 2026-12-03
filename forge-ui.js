@@ -47,11 +47,12 @@ window.mountForge = function mountForge(data, profile, storeGear, sound, getClas
     const hunter=getClass()==="hunter",base=hunter?api.bows[gear().bow].power:api.staffs[profile.staff].power;
     $("forgeWeapon").textContent=weaponName()+" +"+n;
     weaponSlot.setAttribute('aria-label',weaponName()+': Waffendetails anzeigen');
-    $("forgeStats").textContent=(base+api.bonus(n))+" Grundschaden"+(n<api.maxUpgrade?" · "+Math.round((rules?.success_rate[n]||0)*100)+" % Erfolg · "+Math.round((rules?.downgrade_rate[n]||0)*100)+" % Rückstufung bei Fehlschlag":"");
+    $("forgeStats").textContent=(base+api.bonus(n,base))+" Grundschaden"+(n<api.maxUpgrade?" · "+Math.round((rules?.success_rate[n]||0)*100)+" % Erfolg · "+Math.round((rules?.downgrade_rate[n]||0)*100)+" % Rückstufung bei Fehlschlag":"");
     $("tooltipWeapon").textContent=weaponName()+(n?" +"+n:"");
     $("tooltipDamage").previousElementSibling.textContent=hunter?(gear().bow==='crossbow'?"Waffe · Armbrust":"Waffe · Bogen"):"Waffe · Stab";
-    $("tooltipDamage").textContent="Waffenschaden: "+(base+api.bonus(n));
-    $("tooltipBonus").textContent="Verstärkung: +"+api.bonus(n)+(hunter?" Angriff":" Zauberstärke");
+    $("tooltipDamage").textContent="Waffenschaden: "+(base+api.bonus(n,base));
+    $("tooltipDamage").classList.toggle("enhanced",n>0);
+    $("tooltipBonus").textContent=n?"Verstärkung: +"+api.bonus(n,base):"";
     $("forgeCost").textContent=n>=api.maxUpgrade?"Höchste Stufe erreicht":material+" T"+tier()+" × 1 · Vorrat "+quantity;
     $("enhance").disabled=busy || n>=api.maxUpgrade || !quantity || !rules;
     stoneSlots.forEach((b,i)=>{
