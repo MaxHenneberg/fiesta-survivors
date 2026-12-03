@@ -126,12 +126,22 @@ def native_effect(name, directory="reseffect", scoped=False, sequence_name=None)
         emitter = next(m for m in ring.modifiers if isinstance(m, N.NiPSysBoxEmitter))
         ground_origin = world(emitter.emitter_object, 0)[3, :3]
 
+    if name == "LightningBoltLEA1_CS":
+        # The original storm cloud sits high above the impact. Anchor the selected
+        # cloud emitter just above the struck monster, independent of camera angle.
+        cloud = next(n for n in nodes if isinstance(n, N.NiParticleSystem) and n.name == b"SuperSpray06")
+        emitter = next(m for m in cloud.modifiers if isinstance(m, N.NiPSysBoxEmitter))
+        ground_origin = world(emitter.emitter_object, 0)[3, :3].copy()
+        ground_origin[2] -= 30
+
     layers=[]
     particles=[]
     rng=np.random.default_rng(41)
     for node in nodes:
         src=game.source(node) if isinstance(node,(N.NiParticleSystem,N.NiTriBasedGeom)) else None
         if not src:
+            continue
+        if name == "LightningBoltLEA1_CS" and (not isinstance(node, N.NiParticleSystem) or node.name not in (b"SuperSpray06", b"SuperSpray05")):
             continue
         tex=game.texture(src, name if scoped else None)
         if isinstance(node,N.NiParticleSystem):
@@ -244,6 +254,7 @@ FILES.update({
 def spell_effects():
     effects = {kind:{stage:native_effect(name, scoped=kind.startswith(("hunter_", "enemy_", "boss")) or kind in ("iceTail","iceMeteor","stormTail","stormCast")) for stage,name in zip(("cast","flight","impact"),names) if name}
                for kind,names in FILES.items()}
+    effects["lightningPulse"] = {"impact":native_effect("LightningBoltLEA1_CS", scoped=True)}
     effects["mineTornado"] = {"flight":native_effect("SW_Tornado","reschar/SW_Tornado",True,
                                                     "SW_Tornado_Main_Skill01_W")}
     return effects

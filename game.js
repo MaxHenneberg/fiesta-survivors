@@ -1215,7 +1215,7 @@
           const pulse=e.lightningPulse,config=balance().jewelry.lightning_set;
           while(e.hp>0&&pulse.nextAt<=this.time&&pulse.nextAt<=pulse.expiresAt){
             pulse.nextAt+=config.pulse_interval;
-            for(const target of this.enemies)if(target.hp>0&&Math.hypot(target.x-e.x,target.y-e.y)<=config.pulse_radius&&this.hit(target,pulse.damage,false,'lightning',e))this.spellEffect('lightning','impact',target);
+            for(const target of this.enemies)if(target.hp>0&&Math.hypot(target.x-e.x,target.y-e.y)<=config.pulse_radius&&this.hit(target,pulse.damage,false,'lightning',e))this.spellEffect('lightningPulse','impact',target);
           }
           if(pulse.nextAt>pulse.expiresAt)delete e.lightningPulse;
           if(e.hp<=0)continue;

@@ -58,6 +58,10 @@ module.exports=async function verifySpells(page,dir){
           ctx.fillStyle="#fff";ctx.font="12px sans-serif";ctx.fillText(clip.source,col*240+5,row*138+132);
         }
       }
+      // Only the original blue storm cloud and its turquoise rim are imported; no lightning or orb.
+      const cloud=renderer.assets.spellEffects.lightningPulse.impact;
+      if(cloud.source!=='LightningBoltLEA1_CS'||cloud.layers.length!==0||cloud.particles.length!==2||!['smog_00.dds','smoke02.dds'].every(t=>cloud.particles.some(p=>p.t.endsWith('/'+t))))
+        throw Error('Set pulse must contain only the original cloud and rim emitters');
       // Exercise a real set pulse through the simulation and render its native impact clip.
       const previousTestRun=window.__testRun,pulseRun=new FiestaGame.Run(new FiestaGame.Harbor(renderer.assets.nav),()=>.99);window.__testRun=previousTestRun;
       pulseRun.start(0,0,0,'mage','bow',{jewelry:{hp:0,damage:0,lightningJumps:true,lightningPulse:true}});
@@ -65,13 +69,26 @@ module.exports=async function verifySpells(page,dir){
       const target={id:9001,x:pulseRun.player.x+1,y:pulseRun.player.y,type:'slime',hp:1000,maxHP:1000,hit:0,seed:1,angle:0,stunnedUntil:100};
       pulseRun.enemies=[target];pulseRun.player.lightning=1;pulseRun.castSpells(0,[{e:target,dist:1}]);pulseRun.spellClocks.lightning=999;
       pulseRun.effects=[];pulseRun.tick(FiestaBalance.jewelry.lightning_set.pulse_interval+.01);
-      const pulseEffects=pulseRun.effects.filter(effect=>effect.type==='spell'&&effect.kind==='lightning'&&effect.stage==='impact');
-      if(!pulseEffects.length)throw Error('Set pulse did not create an original lightning impact');
+      const pulseEffects=pulseRun.effects.filter(effect=>effect.type==='spell'&&effect.kind==='lightningPulse'&&effect.stage==='impact');
+      if(!pulseEffects.length)throw Error('Set pulse did not create an original lightning cloud');
       pulseRun.time+=.2;const allPulseEffects=pulseRun.effects;pulseRun.effects=allPulseEffects.filter(effect=>effect.type!=='spell');
       sample.frame(pulseRun,false,0);const gl=sample.gl,withoutPulse=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4);gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,withoutPulse);
       pulseRun.effects=allPulseEffects;sample.frame(pulseRun,false,0);const withPulse=new Uint8Array(withoutPulse.length);gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,withPulse);
       let pulsePixels=0;for(let i=0;i<withPulse.length;i+=4)if(Math.abs(withPulse[i]-withoutPulse[i])+Math.abs(withPulse[i+1]-withoutPulse[i+1])+Math.abs(withPulse[i+2]-withoutPulse[i+2])>24)pulsePixels++;
       const pulseImage=world.toDataURL('image/png');
+      // The cloud remains centered on its struck target under camera rotation.
+      const follow=sample.followCamera.bind(sample),cloudPositions=[];
+      for(const angle of [0,Math.PI/2,Math.PI]){
+        sample.followCamera=(...args)=>{follow(...args);sample.cam.angle=angle;};
+        pulseRun.effects=allPulseEffects.filter(effect=>effect.type!=='spell');sample.frame(pulseRun,false,0);
+        const before=new Uint8Array(withoutPulse.length);gl.readPixels(0,0,world.width,world.height,gl.RGBA,gl.UNSIGNED_BYTE,before);
+        pulseRun.effects=allPulseEffects;sample.frame(pulseRun,false,0);
+        const after=new Uint8Array(before.length);gl.readPixels(0,0,world.width,world.height,gl.RGBA,gl.UNSIGNED_BYTE,after);
+        let n=0,cx=0,cy=0;for(let i=0;i<after.length;i+=4)if(Math.abs(after[i]-before[i])+Math.abs(after[i+1]-before[i+1])+Math.abs(after[i+2]-before[i+2])>24){const px=i/4;n++;cx+=px%world.width;cy+=world.height-Math.floor(px/world.width);}
+        const [tx,ty]=sample.screen(target.x,target.y,1.9);
+        cloudPositions.push({n,error:Math.hypot(cx/n/sample.dpr-tx,cy/n/sample.dpr-ty)});
+      }
+      sample.followCamera=follow;
       // Every cast is limited to its native ground glyph, when present.
       let castExtra=0;
       for(const kind of ["bolt","fire","ice","lightning","aura"]){
@@ -111,7 +128,7 @@ module.exports=async function verifySpells(page,dir){
         const [fx,fy]=sample.screen(run.player.x,run.player.y,.09);
         glyphs.push({n,overlap,overdraw,error:Math.hypot(cx/n/sample.dpr-fx,cy/n/sample.dpr-fy)});
       }
-      return {counts,glyphs,castExtra,pulsePixels,pulseImage,image:sheet.toDataURL("image/jpeg",.9)};
+      return {counts,glyphs,castExtra,pulsePixels,pulseImage,cloudPositions,image:sheet.toDataURL("image/jpeg",.9)};
     }finally{sample.gl.getExtension("WEBGL_lose_context")?.loseContext();stage.remove();}
   });
   for(const [kind,phase,changed] of result.counts){
@@ -119,7 +136,8 @@ module.exports=async function verifySpells(page,dir){
     else assert(changed>=20,kind+" "+phase+" pixels "+changed);
   }
   assert.equal(result.castExtra,0,"Casts must not render extra glow");
-  assert(result.pulsePixels>=20,'Set pulse must visibly render the original lightning impact');
+  assert(result.pulsePixels>=20,'Set pulse must visibly render the original lightning cloud');
+  for(const p of result.cloudPositions)assert(p.n>=20&&p.error<55,'Cloud must remain on the struck enemy: '+JSON.stringify(p));
   fs.writeFileSync(path.join(dir,'lightning-set-pulse.png'),Buffer.from(result.pulseImage.split(',')[1],'base64'));
   for(const g of result.glyphs){
     assert(g.n>100&&g.error<5,"Glyph must encircle the feet: "+JSON.stringify(g));
