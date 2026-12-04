@@ -34,7 +34,14 @@ const client=process.env.FIESTA_CLIENT_DIR||"C:/Program Files (x86)/Glyph/Games/
    await page.locator("#start").click();await page.locator('[data-area="'+id+'"]').click();await page.locator("#worldmapGo").click();
    await page.locator("#mapLoading").waitFor();await page.waitForFunction(()=>{const img=document.querySelector("#mapLoadingImage");return !img.hidden&&img.naturalWidth>100;});
  }
- async function done(page){await page.waitForFunction(()=>!document.querySelector("#mapRetry").hidden||document.querySelector("#hpText").offsetWidth>0,null,{timeout:450000});assert(await page.locator("#mapRetry").isHidden(),await page.locator("#mapLoadingState").innerText());await page.keyboard.press("Escape");await page.getByRole("button",{name:"Run beenden & Beute sichern"}).click();await title(page);}
+ async function done(page){
+   await page.waitForFunction(()=>!document.querySelector("#mapRetry").hidden||document.querySelector("#pause").offsetWidth>0,null,{timeout:450000});
+   assert(await page.locator("#mapRetry").isHidden(),await page.locator("#mapLoadingState").innerText());
+   if(await page.locator("#overlay").isHidden())await page.keyboard.press("Escape");
+   const leave=page.getByRole("button",{name:"Run beenden & Beute sichern"});
+   await leave.waitFor({state:"visible"});await leave.press("Enter");await title(page);
+ }
+
  try{
    let page=await browser();
    const wrong=path.join(temp,"wrong");fs.mkdirSync(wrong);fs.writeFileSync(path.join(wrong,"readme"),"");
@@ -55,7 +62,12 @@ const client=process.env.FIESTA_CLIENT_DIR||"C:/Program Files (x86)/Glyph/Games/
        window.showDirectoryPicker=async options=>{if(options.mode!=="read")throw Error("Expected read-only access");return root;};
      });
      await page.locator("#chooseFolder").click();
-   }else await page.locator("#folderInput").setInputFiles(folder);
+   }else{
+     await page.evaluate(()=>window.failOnce="shared");
+     await page.locator("#folderInput").setInputFiles(folder);
+     await page.getByText("Testfehler",{exact:true}).waitFor({timeout:180000});
+     await page.locator("#retrySaved").click();
+   }
    await title(page);console.log("Initial title ready");
    assert.deepEqual(await page.evaluate(()=>groups),["shared"]);
    const id=await page.evaluate(async()=>{const c=FiestaMapCache,db=await c.connect(),library=await c.get(db,c.pointer);db.close();if(library.media.length!==1||library.media[0]!=="start")throw Error("Optional audio");return library.id;});

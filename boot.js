@@ -9,7 +9,7 @@
   const artPath=id=>'resmenu/loading/'+screens[id];
   let db,controller,job=0,folderInputOnly=false,existing;
   const status=(s,p=null)=>{$("importStatus").textContent=s;if(p!==null){$("progress").setAttribute("aria-valuenow",Math.round(p));$("progress").firstElementChild.style.width=p+"%";}};
-  const busy=state=>{$("chooseFolder").disabled=state;$("importProgress").hidden=!state;};
+  const busy=state=>{$("retrySaved").hidden=state||!existing;$("chooseFolder").disabled=state;$("importProgress").hidden=!state;};
 
   async function manifest(signal){
     const res=await fetch('tools/map-files.json',{signal});
@@ -88,11 +88,18 @@
       await cache.archive(db,pending,files,signal,f=>status("Spieldateien lokal sichern …",2+f*20));
       files.clear();selected=null;
       const library=diskLibrary(record,groups);
-      // A replacement must have a usable shared pack before it can supersede the current library.
+      const replacing=existing||await cache.get(db,cache.oldKey);
+      // Once the first archive is complete, conversion can always be retried without the folder.
+      if(!replacing){
+        await cache.put(db,cache.pointer,record,signal);
+        existing=record;pending=null;
+      }
       const shared=await library.group('shared',signal,status);
-      await cache.put(db,cache.pointer,record,signal);
-      const previous=existing;existing=record;pending=null;
-      if(previous)await cache.remove(db,previous.id);
+      if(replacing){
+        await cache.put(db,cache.pointer,record,signal);
+        const previous=existing;existing=record;pending=null;
+        if(previous)await cache.remove(db,previous.id);
+      }
       if(navigator.storage?.persist)navigator.storage.persist().catch(()=>{});
       await open(library,signal,shared);
     }catch(e){
@@ -100,7 +107,8 @@
       if(id===job)error(e);
     }
   }
-  $("cancelImport").onclick=()=>{job++;controller?.abort();busy(false);status("Import abgebrochen. Du kannst den Spielordner erneut wählen.");};
+  $("retrySaved").onclick=()=>location.reload();
+  $("cancelImport").onclick=()=>{job++;controller?.abort();busy(false);status(existing?"Import abgebrochen. Die gespeicherten Spieldaten sind verfügbar.":"Import abgebrochen. Du kannst den Spielordner erneut wählen.");};
   $("chooseFolder").onclick=async()=>{
     if(location.protocol==="file:"){
       status("Öffne die Webadresse von Fiesta Survivors oder starte Start.cmd im Projektordner.");
@@ -128,7 +136,7 @@
     if(location.protocol==="file:"){status("Für den lokalen Start bitte Start.cmd im Projektordner öffnen.");return;}
     try{
       db=await cache.connect();existing=await cache.get(db,cache.pointer);
-      if(sessionStorage.getItem("fiesta-select-again")){sessionStorage.removeItem("fiesta-select-again");return;}
+      if(sessionStorage.getItem("fiesta-select-again")){sessionStorage.removeItem("fiesta-select-again");busy(false);return;}
       if(job)return;
       const old=existing?null:await cache.get(db,cache.oldKey);
       if(job||(!existing&&!old?.fields))return;

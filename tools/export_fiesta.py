@@ -645,8 +645,6 @@ MAP_ACTORS = {
     'scaffold': ('prisoner','torturer','karatempler'),
     'mine': tuple(MINE_ACTORS),
 }
-MAP_ART = dict(roumen='Rou',bay='RouCos03',specialization='Job1_Dn01',moon='EldCem01',
-               goblin='EldGbl01',scaffold='EldPri02',mine='WarBL')
 MAP_PROPS = dict(moon=['grave'], goblin=['banner'], scaffold=['gate'])
 
 def map_art(area):

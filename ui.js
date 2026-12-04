@@ -135,7 +135,7 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
         const art=await mapLoader.art(id);
         if(art){img.src=typeof art==='string'?art:(artUrl=URL.createObjectURL(art));await img.decode();img.hidden=false;}
         await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-        const pack=await mapLoader.load(id,new AbortController().signal,text=>{state.textContent=text;});
+        const pack=await mapLoader.load(id,new AbortController().signal,(_text,percent)=>{state.textContent="Gebiet wird vorbereitet … "+Math.round(percent)+" %";});
         await renderer.installMap(id,pack);
         nav=new Harbor(pack.field.nav);
         if(pack.minimap){const image=mapImages[id]=new Image();image.src=pack.minimap;}

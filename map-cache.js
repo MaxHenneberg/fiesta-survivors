@@ -49,11 +49,17 @@ const FiestaMapCache = (() => {
   async function saveParts(db,id,group,parts,signal) {
     const prefix=packKey(id,group),generation=crypto.randomUUID(),fields=[];
     // Publish only the final catalog. Concurrent tabs never mix or expose partial sections.
-    for await(const [field,key,part] of parts){
-      const partKey=prefix+"/"+generation+"/"+fields.length;
-      await put(db,partKey,part,signal);fields.push([field,key,partKey]);
+    const sectionPrefix=prefix+"/"+generation;
+    try{
+      for await(const [field,key,part] of parts){
+        const partKey=sectionPrefix+"/"+fields.length;
+        await put(db,partKey,part,signal);fields.push([field,key,partKey]);
+      }
+      await put(db,prefix,fields,signal);
+    }catch(error){
+      await remove(db,sectionPrefix).catch(()=>{});
+      throw error;
     }
-    await put(db,prefix,fields,signal);
   }
   async function readPack(db,id,group) {
     const fields=await get(db,packKey(id,group));

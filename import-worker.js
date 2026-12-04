@@ -51,7 +51,7 @@ self.onmessage = async ({data: {group, sources, files, libraryId}}) => {
       }
     }
     await Promise.all(Array.from({length: Math.min(4, files.length)}, stageFiles));
-    progress(group === "world" ? "Spielgebiete werden konvertiert …" : "Charaktere werden konvertiert …", 25);
+    progress(["shared","game"].includes(group) ? "Charaktere werden vorbereitet …" : "Spielgebiet wird vorbereitet …", 25);
     py.globals.set("group", group);
     await py.runPythonAsync(`import sys, json, setuptools
 sys.path[:0]=["/lib/fiesta", "/client/project/tools"]

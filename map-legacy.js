@@ -7,7 +7,6 @@ function legacyLibrary(db, record) {
   const effects={roumen:["slimeWave"],bay:["maraSlash"],moon:["zombieDrain","zombieDrainTarget","bossGraveSpawn","bossGraveLight"],goblin:["goblinQuake","enemy_goblinmage"],scaffold:["enemy_karatempler","torturerChain","torturerBlow"],mine:["mineTornado","iceTail","iceMeteor","stormTail","stormCast"]};
   const props={moon:"grave",goblin:"banner",scaffold:"gate"};
   const allMapEffects=new Set(Object.values(effects).flat());
-  const mapField=id=>"minimap"+id[0].toUpperCase()+id.slice(1);
   let sharedTextures,worldmap;
   const minikey=area=>"minimap"+area[0].toUpperCase()+area.slice(1);
   // Older caches grouped these dictionaries as a single IndexedDB value. Split one
