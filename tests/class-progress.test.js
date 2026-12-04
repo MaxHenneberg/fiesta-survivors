@@ -20,6 +20,13 @@ test('old mage saves migrate without granting other classes progress',()=>{
   }
 });
 
+test('old hunter mirror reward migrates without changing explicit class progress',()=>{
+  const old=forge.restore({hunter:{bows:['shortbow','crossbow']}});
+  assert.equal(forge.shadowClearedFor(old,'hunter'),true);assert.equal(forge.shadowClearedFor(old,'mage'),false);
+  const explicit=forge.restore({hunter:{bows:['shortbow','crossbow']},shadowClearedByClass:{hunter:false}});
+  assert.equal(forge.shadowClearedFor(explicit,'hunter'),false);
+});
+
 test('unlock all fills class-specific progress',()=>{
   const profile=forge.fresh();
   forge.unlockAll(profile);

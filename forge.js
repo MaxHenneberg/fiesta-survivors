@@ -48,6 +48,8 @@
       p.hunter.weapon=p.hunter.upgrades[p.hunter.bow];
       p.hunter.armor=[...new Set((Array.isArray(hunter.armor)?hunter.armor:[]).filter(n=>Number.isInteger(n)&&n>=1&&n<=20))];
       p.hunter.equippedArmor=p.hunter.armor.includes(hunter.equippedArmor)?hunter.equippedArmor:0;
+      // Older versions awarded this weapon only for the Hunter's mirror victory.
+      if(typeof saved.shadowClearedByClass?.hunter!=='boolean'&&p.hunter.bows.includes('crossbow'))p.shadowClearedByClass.hunter=true;
     }
     for(const classId of ['fighter','cleric']){
       const gear=p[classId],source=saved[classId]||{},catalog=meleeWeapons[classId],start=gear.selected;
