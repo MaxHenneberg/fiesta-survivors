@@ -256,10 +256,10 @@ def poses(data, sequence, count, loop=True):
         yield world
 
 
-def selection_clips(data, prefix, clips):
+def selection_clips(data, prefix, clips, slots=range(3)):
     """Sample the actual slot-specific idle, selection and selected sequences."""
     result=[]
-    for slot in range(3):
+    for slot in slots:
         animations={}
         for key, suffix, count, loop in [('idle','Pose',12,True),('select','ActivePose',24,False),('selected','ActiveEndPose',8,True)]:
             seq=read(CLIENT/f'resmenu/charselect/CharSelectAni/{prefix}-m_Bip01_Avatar_{slot}_{suffix}.kf').roots[0]
@@ -519,7 +519,9 @@ def selection():
     anchor=next(b for b in d.blocks if getattr(b,"name",None)==b"Avatar0")
     to_seat=np.linalg.inv(np.array(anchor.get_transform(root).as_list()))
     slots=[]
-    for i in range(3):
+    # Avatar3 is obscured by the foreground panel; Avatar4 is a second,
+    # fully visible original seat on the terrace.
+    for i in (0,1,2,4):
         marker=next(b for b in d.blocks if getattr(b,'name',None)==f'Avatar{i}'.encode())
         transform=np.array(marker.get_transform(root).as_list())@to_seat
         slots.append(dict(position=(transform[3,:3]/22).tolist(),angle=math.atan2(transform[0,1],transform[0,0])))

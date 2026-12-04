@@ -381,10 +381,10 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
     renderer=new FiestaRenderer(canvas,$("effects"),FIESTA_ASSETS);
     renderer.titleGear=id=>forge.classGear(profile,id);
     const select=id=>{selectedClass=id;renderer.selectedClass=id;const gear=forge.classGear(profile,id);run.armorLevel=gear.equippedArmor;run.armorEquipment=gear.equippedArmorSlots;run.weaponId=forge.weaponState(profile,selectedClass).selected;$("start").disabled=false;
-      for(const [name,classId] of [['selectMage','mage'],['selectHunter','hunter'],['chooseMage','mage'],['chooseHunter','hunter'],['chooseFighter','fighter'],['chooseCleric','cleric']])$(name).setAttribute('aria-pressed',String(id===classId));
+      for(const [name,classId] of [['selectMage','mage'],['selectHunter','hunter'],['selectFighter','fighter'],['selectCleric','cleric'],['chooseMage','mage'],['chooseHunter','hunter'],['chooseFighter','fighter'],['chooseCleric','cleric']])$(name).setAttribute('aria-pressed',String(id===classId));
       const state=forge.weaponState(profile,id),names={mage:'Magier',hunter:'Jäger',fighter:'Krieger',cleric:'Kleriker'};
       $("className").textContent=names[id];document.querySelector('.kit').textContent='Stufe 1 · '+state.catalog[state.selected].name+' +'+gear.weapon;$("forgeOpen").textContent="Ausrüstung verstärken";
       $("classDescription").textContent={mage:'Der Magier wirkt Magiegeschosse und lernt weitere Zauber beim Stufenaufstieg.',hunter:'Der Jäger greift mit Pfeil und Bogen an und lernt weitere Fähigkeiten beim Stufenaufstieg.',fighter:'Der Krieger kämpft mit dem Schwert und schwächt Gegner im Nahkampf.',cleric:'Der Kleriker kämpft mit der Keule und unterstützt sich mit Heilung und Segnungen.'}[id];};
-    renderer.ready.then(()=>{for(const [name,id] of [['selectMage','mage'],['selectHunter','hunter'],['chooseMage','mage'],['chooseHunter','hunter'],['chooseFighter','fighter'],['chooseCleric','cleric']])$(name).onclick=()=>select(id);$('selectMelee').onclick=()=>select(renderer.selectedClass==='cleric'?'cleric':'fighter');requestAnimationFrame(frame);}).catch(failed);
+    renderer.ready.then(()=>{for(const [name,id] of [['selectMage','mage'],['selectHunter','hunter'],['selectFighter','fighter'],['selectCleric','cleric'],['chooseMage','mage'],['chooseHunter','hunter'],['chooseFighter','fighter'],['chooseCleric','cleric']])$(name).onclick=()=>select(id);requestAnimationFrame(frame);}).catch(failed);
   }catch(e){failed(e);}
 };

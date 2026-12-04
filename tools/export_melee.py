@@ -29,7 +29,7 @@ def melee_actor(class_id):
     attack_duration=seq.stop_time-seq.start_time
     attack = dict(start=22, count=12, duration=attack_duration,
                   release=next((key.time for key in seq.text_keys.text_keys if key.value.lower()==b'hit'),attack_duration))
-    game.selection_animations[class_id] = game.selection_clips(data, prefix, clips)
+    game.selection_animations[class_id] = game.selection_clips(data, prefix, clips,(0,1,2,4) if class_id=='cleric' else range(3))
     attack['skills']={}
     for skill,name in SKILLS[class_id].items():
         seq=game.read(path/f'{prefix}-m_Bip01_S_{name}.kf').roots[0]

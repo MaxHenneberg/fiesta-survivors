@@ -411,10 +411,10 @@
         gl.activeTexture(gl.TEXTURE0);
         this.drawMesh(this.backdrop,0,0,0,1,0,3);
         for(const m of this.room)this.drawMesh(m,0,0,0);
-        // The actor origins and orientation come from Avatar0/1/2 in selectBack.nif.
+        // The actor origins come from Avatar0, Avatar1, Avatar2 and Avatar4 in selectBack.nif.
         const placements=this.assets.selectionSlots;
         this.selectionProgress ||= {};
-        for(const [id,slot] of [['mage',0],['hunter',1],[this.selectedClass==='cleric'?'cleric':'fighter',2]]){
+        for(const [id,slot] of [['mage',0],['hunter',1],['fighter',2],['cleric',3]]){
           if(!this.actors[id]||!this.assets.selectionClips[id])continue;
           const {position:[x,y,z],angle}=placements[slot],gear=this.titleGear?.(id);
           this.armorLevel=gear?.equippedArmor||0;this.armorEquipment=gear?.equippedArmorSlots||{};
@@ -428,10 +428,13 @@
           const frame=[clip.start+Math.floor(sample),clip.start+(loop?(Math.floor(sample)+1)%clip.count:Math.min(Math.floor(sample)+1,clip.count-1)),sample%1];
           this.actor(id,x,y,z,2.2,angle,this.step*.38,false,0,true,null,frame);
           const [sx,top]=this.screen(x,y,z+2.2),[,bottom]=this.screen(x,y,z);
-          const target=document.getElementById(id==='mage'?'selectMage':id==='hunter'?'selectHunter':'selectMelee');
-          if(id==='fighter'||id==='cleric'){target.setAttribute('aria-label',(id==='fighter'?'Krieger':'Kleriker')+' auswählen');target.firstElementChild.textContent=id==='fighter'?'Krieger':'Kleriker';target.setAttribute('aria-pressed',String(chosen));}
-          const width=this.px*1.8;
-          Object.assign(target.style,{left:(sx-width/2)+'px',top:top+'px',width:width+'px',height:Math.max(44,bottom-top)+'px'});
+          const target=document.getElementById({mage:'selectMage',hunter:'selectHunter',fighter:'selectFighter',cleric:'selectCleric'}[id]);
+          const width=this.px*1.1,hitTop=Math.max(0,top);
+          // Avatar4 sits above Avatar1 in the camera view. Keep their hit areas
+          // disjoint even when the visible silhouettes overlap at the railing.
+          const hunterTop=id==='cleric'?this.screen(...placements[1].position.slice(0,2),placements[1].position[2]+2.2)[1]:this.h;
+          const height=Math.max(0,Math.min(this.h,bottom,hunterTop)-hitTop);
+          Object.assign(target.style,{left:(sx-width/2)+'px',top:hitTop+'px',width:width+'px',height:height+'px'});
         }
         this.ctx.clearRect(0,0,this.w,this.h);
         return;
