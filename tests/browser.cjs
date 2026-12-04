@@ -552,7 +552,7 @@ async function verifyBossOnly(page,dir){
       await page.locator('#characterInventory').getByRole('button',{name:variant,exact:true}).click();
       assert(await page.locator('#characterEquipment').getByRole('button',{name:'Angelegt: '+variant}).isVisible());
       await page.getByRole('button',{name:'Tier 2 Gear'}).click();
-      assert.equal(await page.locator('#characterInventory button').count(),cls==='Mage'?21:3);
+      assert.equal(await page.locator('#characterInventory button').count(),21);
       const jewelry=page.locator('#characterInventory [data-jewelry]');
       assert.deepEqual(await jewelry.evaluateAll(items=>items.map(item=>item.dataset.jewelry)),
         ['life_ring','power_ring','life_amulet']);
@@ -563,8 +563,8 @@ async function verifyBossOnly(page,dir){
         assert(await page.locator('#characterEquipment').getByRole('button',{name:'Reizender Stab +0'}).isVisible());
       }
       await page.click('#characterClose');
-      await page.click('#start');assert.equal(await page.locator('#moonSelect').isVisible(),cls==='Mage');
-      if(cls==='Mage')assert(await page.locator('#moonSelect').isEnabled());
+      await page.click('#start');assert(await page.locator('#moonSelect').isVisible());
+      assert(await page.locator('#moonSelect').isEnabled());
       await page.keyboard.press('Escape');
     }
     const unlocked=await page.evaluate(()=>window.__testProfile);
