@@ -1236,6 +1236,7 @@
       this.time+=dt;
       for(const queued of this.meleeActions.filter(item=>item.at<=this.time))queued.action();
       this.meleeActions=this.meleeActions.filter(item=>item.at>this.time);
+      if(this.phase!=="playing")return;
       const nextWave=waveAt(this.area,this.combatTime()).index;
       if(!this.dungeon&&nextWave!==this.wave){this.wave=nextWave;this.events.push("wave");}
       p.inv=Math.max(0,p.inv-dt);p.dash=Math.max(0,p.dash-dt);p.dashTime=Math.max(0,p.dashTime-dt);

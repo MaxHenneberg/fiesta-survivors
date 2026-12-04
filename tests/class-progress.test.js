@@ -141,6 +141,15 @@ test('basic melee attacks also wait for their scaled hit marker',()=>{
   }
 });
 
+test('a queued winning melee hit cannot be followed by a loss in the same tick',()=>{
+  const nav=new Harbor({x:-10,y:-10,w:20,h:20,step:1,bits:Buffer.alloc(50).toString('base64'),spawn:{x:0,y:0}});
+  const run=new Run(nav,()=>.9);run.start();run.player.hp=1;run.player.inv=0;
+  const boss={x:run.player.x+1,y:run.player.y,type:'kingslime',hp:1,maxHP:100,hit:0,id:2,seed:0};
+  run.enemies=[{x:run.player.x,y:run.player.y,type:'slime',hp:100,maxHP:100,hit:0,id:1,seed:0},boss];run.boss=boss;run.bossOnly=true;
+  run.spawnClock=999;run.attackClock=999;run.meleeActions=[{at:0,action:()=>run.hurt(boss,2)}];
+  run.tick(.01);assert.equal(run.phase,'won');assert.equal(run.player.hp,1);
+});
+
 test('class set bonuses add targets and lightning pulses only to their matching attacks',()=>{
   for(const [cls,attack] of [['fighter','fighter_triple'],['cleric','cleric_wield'],['hunter','hunter_multi']]){
     const nav=new Harbor({x:-10,y:-10,w:20,h:20,step:1,bits:Buffer.alloc(50).toString('base64'),spawn:{x:0,y:0}});
