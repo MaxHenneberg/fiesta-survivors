@@ -261,10 +261,17 @@ FILES.update({
     "stormTail": (None,None,"SW_FCitrie_Attack"),
     "stormCast": (None,None,"SW_SCitrie_Skill05_W"),
 })
-def spell_effects():
+MAP_EFFECTS = dict(roumen=['slimeWave'],bay=['maraSlash'],moon=['zombieDrain','zombieDrainTarget','bossGraveSpawn','bossGraveLight'],
+                   mine=['iceTail','iceMeteor','stormTail','stormCast'],goblin=['goblinQuake','enemy_goblinmage'],scaffold=['torturerChain','torturerBlow','enemy_karatempler'])
+
+def spell_effects(shared=False,area=None):
+    excluded={effect for group in MAP_EFFECTS.values() for effect in group}
+    kinds=MAP_EFFECTS.get(area,[]) if area else [k for k in FILES if not shared or k not in excluded]
     effects = {kind:{stage:native_effect(name, scoped=kind.startswith(("hunter_", "fighter_", "cleric_", "enemy_", "boss")) or kind in ("iceTail","iceMeteor","stormTail","stormCast")) for stage,name in zip(("cast","flight","impact"),names) if name}
-               for kind,names in FILES.items()}
-    effects["lightningPulse"] = {"impact":native_effect("LightningBoltLEA1_CS", scoped=True)}
-    effects["mineTornado"] = {"flight":native_effect("SW_Tornado","reschar/SW_Tornado",True,
+               for kind,names in FILES.items() if kind in kinds}
+    if not area:
+        effects["lightningPulse"] = {"impact":native_effect("LightningBoltLEA1_CS", scoped=True)}
+    if area=="mine" or (not area and not shared):
+        effects["mineTornado"] = {"flight":native_effect("SW_Tornado","reschar/SW_Tornado",True,
                                                     "SW_Tornado_Main_Skill01_W")}
     return effects

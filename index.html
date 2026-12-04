@@ -25,6 +25,13 @@
       <div id="importProgress" hidden><div role="progressbar" aria-label="Lokaler Import" aria-valuemin="0" aria-valuemax="100" id="progress"><i></i></div><button id="cancelImport" class="text-button">Abbrechen</button></div>
     </div>
   </main>
+  <dialog id="mapLoading" aria-labelledby="mapLoadingName" aria-describedby="mapLoadingState">
+    <img id="mapLoadingImage" alt="" hidden><div class="map-loading-caption">
+      <h2 id="mapLoadingName"></h2><p id="mapLoadingState" role="status"></p>
+      <button id="mapRetry" type="button" hidden>Erneut versuchen</button>
+      <button id="mapBack" type="button" hidden>Zur Weltkarte</button>
+    </div>
+  </dialog>
   <main id="title" hidden>
     <button id="selectMage" class="figure-choice" aria-label="Magier auswählen" aria-pressed="false"><span>Magier</span></button>
     <button id="selectHunter" class="figure-choice" aria-label="Jäger auswählen" aria-pressed="false"><span>Jäger</span></button>
@@ -112,5 +119,5 @@
     </div><div id="forgeCharacter"></div>
   </section>
   <section id="character" hidden><div class="character-panel" role="dialog" aria-modal="true" aria-labelledby="characterTitle"><h2 id="characterTitle">Inventar</h2><button id="characterClose" aria-label="Inventar schließen"></button><button id="characterStatsOpen">Charakterstatus</button><div id="characterEquipment" aria-label="Angelegte Ausrüstung"></div><div id="gearBags" aria-label="Ausrüstungstaschen"><button type="button" class="gear-bag" data-tier="1" aria-label="Tier 1 Gear" aria-pressed="true"></button><button type="button" class="gear-bag" data-tier="2" aria-label="Tier 2 Gear" aria-pressed="false"></button></div><div id="gearPages" aria-label="Inventarseiten"><button type="button" id="gearPagePrev" aria-label="Vorherige Inventarseite">‹</button><span id="gearPageLabel"></span><button type="button" id="gearPageNext" aria-label="Nächste Inventarseite">›</button></div><div id="characterInventory" aria-label="Inventar"></div><div id="gearVariants" role="group" aria-labelledby="gearVariantsTitle" hidden><strong id="gearVariantsTitle"></strong><div id="gearVariantOptions"></div><button type="button" id="gearVariantsClose">Schließen</button></div><div id="characterTooltip" role="tooltip" hidden></div><p id="characterHelp">Grau: noch nicht gefunden · Anklicken: anlegen</p><p id="characterEmpty">Besiege Gegner, um Ausrüstung und Begleiter zu finden.</p></div><div class="status-panel" role="dialog" aria-modal="true" aria-labelledby="statusTitle" hidden><h2 id="statusTitle">Charakterstatus</h2><button id="statusClose" aria-label="Zurück zum Inventar"></button><div class="status-data"><div><span>Charakter</span><b id="statusClass">Magier</b></div><div><span>Stufe</span><b id="statusLevel"></b></div><div><span>Lebenspunkte</span><b id="statusHP"></b></div><div><span id="statusDamageLabel">Magiegeschoss-Schaden</span><b id="statusMagic"></b></div><div><span>Verteidigung</span><b id="statusDefense"></b></div><div><span>Rüstung</span><b id="statusArmor"></b></div><div><span>Begleiter</span><b id="statusPet"></b></div></div></div></section>
-  <script src="balancing.js"></script><script src="armor-data.js"></script><script src="forge.js"></script><script src="forge-ui.js"></script><script src="game.js"></script><script src="pets.js"></script><script src="character.js"></script><script src="worldmap.js"></script><script src="spell-effects.js"></script><script src="render.js"></script><script src="ui.js"></script><script src="import-loader.js"></script><script src="boot.js"></script>
+  <script src="balancing.js"></script><script src="armor-data.js"></script><script src="forge.js"></script><script src="forge-ui.js"></script><script src="game.js"></script><script src="pets.js"></script><script src="character.js"></script><script src="worldmap.js"></script><script src="spell-effects.js"></script><script src="render.js"></script><script src="ui.js"></script><script src="import-loader.js"></script><script src="map-cache.js"></script><script src="map-legacy.js"></script><script src="boot.js"></script>
 </body></html>

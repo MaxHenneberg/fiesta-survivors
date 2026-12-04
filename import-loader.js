@@ -77,7 +77,7 @@ const FiestaImport = (() => {
     return files;
   }
 
-  function convert(group, sources, files, signal, progress) {
+  function convert(group, sources, files, signal, progress, libraryId) {
     return new Promise((resolve, reject) => {
       const worker = new Worker("import-worker.js");
       const abort = () => { finish(); reject(signal.reason); };
@@ -93,7 +93,7 @@ const FiestaImport = (() => {
         if (data.error) reject(Error(data.error));
         else resolve(data.converted);
       };
-      worker.postMessage({group, sources, files: sources.map(path => files.get(path.toLowerCase()))});
+      worker.postMessage({group, sources, libraryId, files: sources.map(path => files.get(path.toLowerCase()))});
     });
   }
 
@@ -115,6 +115,6 @@ const FiestaImport = (() => {
     return {...world, ...game, textures: {...world.textures, ...game.textures},
       sources: [...new Set([...world.sources, ...game.sources])].sort()};
   }
-  return {useDirectoryHandle, selectFiles, convertGroups};
+  return {useDirectoryHandle, selectFiles, convert, convertGroups};
 })();
 if (typeof module !== "undefined") module.exports = FiestaImport;

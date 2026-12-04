@@ -171,21 +171,7 @@
         this.locations[n]=gl.getUniformLocation(program,n);
       for(const n of ["aPos","aNext","aNormal","aUV"]){this.locations[n]=gl.getAttribLocation(program,n);gl.enableVertexAttribArray(this.locations[n]);}
       this.locations.aOpacity=gl.getAttribLocation(program,"aOpacity");
-      this.textures={};this.ready=Promise.all(Object.entries(assets.textures).map(([id,url])=>{
-        const tex=gl.createTexture();this.textures[id]=tex;
-        return new Promise((resolve,reject)=>{
-          const image=new Image();image.onload=()=>{
-            gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
-            const pot=(n)=>(n&(n-1))===0;
-            if(pot(image.width)&&pot(image.height)){
-              gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
-            }else{
-              for(const axis of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,axis,gl.CLAMP_TO_EDGE);
-              gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
-            }resolve();
-          };image.onerror=()=>reject(Error("Material konnte nicht geladen werden: "+id));image.src=url;
-        });
-      }));
+      this.textures={};this.ready=this.loadTextures(assets.textures);
       this.damageAtlas=new Image();
       this.ready=Promise.all([this.ready,new Promise((resolve,reject)=>{
         this.damageAtlas.onload=resolve;
@@ -218,7 +204,7 @@
       for(const [level,clip] of Object.entries(assets.hunterWeaponEffects||{}))weaponClips["hunterWeapon"+level]={flight:clip};
       for(const [level,clip] of Object.entries(assets.fighterWeaponEffects||{}))weaponClips["fighterWeapon"+level]={flight:clip};
       this.spellEffects=new FiestaSpellEffects(this,{...assets.spellEffects,...fogClip,...weaponClips,...(assets.dropEffect?{drop:{flight:assets.dropEffect}}:{})},binary);
-      this.scene=assets.scene.map(m=>this.mesh(m));
+      this.scene=(assets.scene||[]).map(m=>this.mesh(m));
       this.scenes={roumen:this.scene,...Object.fromEntries(Object.entries(assets.maps||{}).map(([id,map])=>[id,map.scene.map(m=>this.mesh(m))]))};
       this.mineDoors=(assets.maps?.mine?.doors||[]).map(model=>model.map(mesh=>this.mesh(mesh)));
       this.terrains={};
@@ -242,13 +228,81 @@
       this.cam={x:0,y:0,z:1,angle:0};this.step=0;this.forceCamera=true;
       gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.clearColor(.14,.37,.40,1);
     }
-    buffer(data,target=this.gl.ARRAY_BUFFER){const gl=this.gl,b=gl.createBuffer();gl.bindBuffer(target,b);gl.bufferData(target,data,gl.STATIC_DRAW);return b;}
+    async loadTextures(textures,owned=null){
+      const gl=this.gl,entries=Object.entries(textures);let next=0;
+      // Decoding every image simultaneously can exhaust the browser before WebGL upload.
+      let failed;
+      const load=async()=>{
+        while(!failed&&next<entries.length){
+          const [id,url]=entries[next++];
+          if(this.textures[id])continue;
+          try{
+            const image=new Image();image.src=url;await image.decode();
+            const tex=gl.createTexture();this.textures[id]=tex;owned?.push(id);
+            gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,image);
+            const pot=n=>(n&(n-1))===0;
+            if(pot(image.width)&&pot(image.height)){
+              gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+            }else{
+              for(const axis of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,axis,gl.CLAMP_TO_EDGE);
+              gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+            }
+          }catch(e){failed=Error('Material konnte nicht geladen werden: '+id,{cause:e});}
+        }
+      };
+      await Promise.all([load(),load()]);if(failed)throw failed;
+    }
+    async installMap(id,pack){
+      this.releaseMap();
+      const field=pack.field;
+      const owned=this.mapResources={id,buffers:[],textures:[],actors:Object.keys(pack.actors),effects:Object.keys(pack.spellEffects)};
+      try{
+        await this.loadTextures(pack.textures,owned.textures);
+        this.scenes[id]=field.scene.map(m=>this.mesh(m));
+        for(const [key,parts] of Object.entries(pack.actors))this.actors[key]=parts.map(m=>this.mesh(m));
+        this.assets.bossAttacks=pack.bossAttacks;this.assets.enemyAttacks=pack.enemyAttacks;
+        this.bossProps=Object.fromEntries(Object.entries(pack.bossProps).map(([k,parts])=>[k,parts.map(m=>this.mesh(m))]));
+        this.bossGateHalf=1;
+        for(const part of pack.bossProps.gate||[]){const pos=binary(part.p,Float32Array);for(let i=0;i<pos.length;i+=3)this.bossGateHalf=Math.max(this.bossGateHalf,Math.abs(pos[i]));}
+        this.mineDoors=(field.doors||[]).map(parts=>parts.map(m=>this.mesh(m)));
+        this.shadowDoor=field.door?this.mesh(field.door):null;
+        this.thresholds=field.nav.passages?.flatMap(points=>[0,points.length-1].flatMap(i=>{
+          const [x,y]=points[i],next=points[i===0?1:i-1],vertical=Math.abs(next[1]-y)>Math.abs(next[0]-x);
+          return [x,y,vertical?2.2:1.8,vertical?1.8:2.2];
+        }));
+        if(field.fog){this.spellEffects.install({fog:{flight:field.fog}});owned.effects.push('fog');}
+        this.spellEffects.install(pack.spellEffects);
+        const t=field.nav.terrain;if(t)this.terrains[id]={...t,z:binary(t.z,Float32Array)};
+        this.setMap(id);
+      }catch(e){this.releaseMap();throw e;}
+    }
+    releaseMap(){
+      const owned=this.mapResources;if(!owned)return;
+      if(this.portraitBuffer){
+        this.gl.deleteFramebuffer(this.portraitBuffer);this.gl.deleteRenderbuffer(this.portraitDepth);this.gl.deleteTexture(this.portraitTexture);
+        this.portraitBuffer=this.portraitDepth=this.portraitTexture=null;
+      }
+      for(const b of owned.buffers)this.gl.deleteBuffer(b);
+      for(const key of owned.textures){this.gl.deleteTexture(this.textures[key]);delete this.textures[key];}
+      for(const key of owned.actors)delete this.actors[key];
+      for(const key of owned.effects)delete this.spellEffects.clips[key];
+      delete this.scenes[owned.id];delete this.terrains[owned.id];
+      this.scene=[];this.mineDoors=[];this.shadowDoor=null;this.thresholds=null;this.bossProps={};
+      this.assets.bossAttacks={};this.assets.enemyAttacks={};this.activeTerrain=null;this.mineGuide=null;this.mapResources=null;
+    }
+    buffer(data,target=this.gl.ARRAY_BUFFER){const gl=this.gl,b=gl.createBuffer();this.mapResources?.buffers.push(b);gl.bindBuffer(target,b);gl.bufferData(target,data,gl.STATIC_DRAW);return b;}
     setMap(id){if(!this.scenes[id])throw Error('Gebiet fehlt: '+id);this.scene=this.scenes[id];this.forceCamera=true;}
     mesh(m){
       const gl=this.gl,indices=binary(m.i,Uint16Array);
       const mesh={p:this.buffer(binary(m.p,Float32Array)),n:this.buffer(binary(m.n,Int8Array)),
         uv:this.buffer(binary(m.uv,Float32Array)),i:this.buffer(indices,gl.ELEMENT_ARRAY_BUFFER),count:indices.length,t:m.t,bounds:m.bounds,mineShell:m.mineShell,mineRoof:m.mineRoof,water:m.water,opacity:m.opacity?this.buffer(binary(m.opacity,Uint8Array)):null,terrain:m.t?.includes("/terrain-"),effectAnchors:m.effectAnchors,effectAxes:m.effectAxes,weaponId:m.weaponId,weaponSockets:m.weaponSockets,armorSlot:m.armorSlot,armorSet:m.armorSet};
-      if(m.frames)mesh.frames=m.frames.map(f=>this.buffer(Float32Array.from(binary(f,Int16Array),n=>n/4096)));
+      if(m.frames?.length){
+        // KF positions are stored as signed 1/4096 units. One compact VBO contains
+        // all poses of this mesh; switching a frame changes only the attribute offset.
+        const first=binary(m.frames[0],Int16Array), poses=new Int16Array(first.length*m.frames.length);
+        poses.set(first);for(let i=1;i<m.frames.length;i++)poses.set(binary(m.frames[i],Int16Array),first.length*i);
+        mesh.frames=this.buffer(poses);mesh.frameBytes=first.byteLength;
+      }
       return mesh;
     }
     resize(){
@@ -269,13 +323,13 @@
     }
     drawMesh(m,x,y,z,scale=1,angle=0,mode=0,hit=0,frame=null,occlude=false){
       const gl=this.gl,l=this.locations, f=frame||[0,0,0];
-      const attr=(name,buf,size,type,normalized=false)=>{
-        gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.vertexAttribPointer(l[name],size,type,normalized,0,0);
+      const attr=(name,buf,size,type,normalized=false,offset=0)=>{
+        gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.vertexAttribPointer(l[name],size,type,normalized,0,offset);
       };
-      attr("aPos",frame?m.frames[f[0]]:m.p,3,gl.FLOAT);
-      attr("aNext",frame?m.frames[f[1]]:m.p,3,gl.FLOAT);
+      attr("aPos",frame?m.frames:m.p,3,frame?gl.SHORT:gl.FLOAT,false,frame?f[0]*m.frameBytes:0);
+      attr("aNext",frame?m.frames:m.p,3,frame?gl.SHORT:gl.FLOAT,false,frame?f[1]*m.frameBytes:0);
       attr("aNormal",m.n,3,gl.BYTE,true);attr("aUV",m.uv,2,gl.FLOAT);
-      gl.uniform4f(l.uObject,x,y,z+(this.drawOnTerrain?this.groundHeight(x,y):0),angle);gl.uniform3f(l.uAnim,f[2],scale,mode===3?1:0);
+      gl.uniform4f(l.uObject,x,y,z+(this.drawOnTerrain?this.groundHeight(x,y):0),angle);gl.uniform3f(l.uAnim,f[2],frame?scale/4096:scale,mode===3?1:0);
       gl.uniform4f(l.uSurface,mode,hit,this.step,occlude?1:0);
       const glow=m.effectAnchors?this.assets.weaponTextures?.[this.weaponLevel]:m.weaponId&&(this.currentClass==='fighter'?this.assets.weaponTextures:this.assets.hunterWeaponTextures)?.[this.weaponLevel];
       gl.uniform1f(l.uWeaponGlow,glow?1:0);
@@ -341,7 +395,7 @@
       if(!canvas)return;
       const gl=this.gl,l=this.locations,size=128;
       if(!this.portraitBuffer){
-        const frame=this.portraitBuffer=gl.createFramebuffer(),texture=gl.createTexture(),depth=gl.createRenderbuffer();
+        const frame=this.portraitBuffer=gl.createFramebuffer(),texture=this.portraitTexture=gl.createTexture(),depth=this.portraitDepth=gl.createRenderbuffer();
         gl.bindTexture(gl.TEXTURE_2D,texture);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,size,size,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
         gl.bindRenderbuffer(gl.RENDERBUFFER,depth);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT16,size,size);

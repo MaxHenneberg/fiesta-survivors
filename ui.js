@@ -1,4 +1,4 @@
-window.FiestaStart=(FIESTA_ASSETS,media) => {
+window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
   "use strict";
   const $=id=>document.getElementById(id),{Harbor,Run,clamp}=FiestaGame;
   if(FIESTA_ASSETS.menu){
@@ -6,7 +6,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
       document.documentElement.style.setProperty(`--fiesta-${name.replace(/[A-Z]/g, c=>'-'+c.toLowerCase())}`, `url("${url}")`);
     document.body.classList.add('native-menu');
   }
-  let nav=new Harbor(FIESTA_ASSETS.nav),area='roumen',selectedClass='mage';const run=new Run(nav);run.hunterClips=FIESTA_ASSETS.hunterAttack?.skills;run.meleeClips=FIESTA_ASSETS.meleeAttack;
+  let nav=mapLoader?null:new Harbor(FIESTA_ASSETS.nav),area='roumen',selectedClass='mage';const run=new Run(nav);run.hunterClips=FIESTA_ASSETS.hunterAttack?.skills;run.meleeClips=FIESTA_ASSETS.meleeAttack;
   const forge=FiestaForge,profileKey="fiesta-survivors.gear.v2";
   let profile=forge.fresh(),settled=false;
   try{profile=forge.restore(JSON.parse(localStorage.getItem(profileKey)));}catch{}
@@ -90,7 +90,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
   const clock=n=>Math.floor(n/60)+":"+String(Math.floor(n%60)).padStart(2,"0");
   try{best=Number(localStorage.getItem("fiesta-survivors.best.v2"))||0;muted=localStorage.getItem("fiesta-survivors.muted")==="1";}catch{}
   const areaNames={roumen:"Roumen",bay:"Bucht der Gier",specialization:"Schattenverlies",moon:"Mondscheingrab",goblin:"Goblinlager",scaffold:"Schafottplatz",mine:"Teufelsmine"};
-  const music=new Audio(media.music);music.loop=true;music.volume=.19;
+  const music=new Audio();music.loop=true;music.volume=.19;
   function sound(name){if(!muted&&media[name]){const a=new Audio(media[name]);a.volume=.26;a.play().catch(()=>{});}}
   function syncAudio(){const text=muted?"Ton einschalten":"Ton ausschalten";$("audio").title=text;$("audio").setAttribute("aria-label",text);$("audio").setAttribute("aria-pressed",String(!muted));$("audio").style.opacity=muted?".65":"1";
     if(!music.getAttribute("src")||muted||run.phase==="ready"||run.phase==="paused"||run.phase==="won"||run.phase==="lost")music.pause();else music.play().catch(()=>{});}
@@ -105,19 +105,56 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
     document.querySelector('.stats-label span').textContent={mage:'MAGIER',hunter:'JÄGER',fighter:'KRIEGER',cleric:'KLERIKER'}[selectedClass];
     toast(area==='roumen'?"Der Hafenmarkt":areaNames[area],2);sync();
   }
-  function home(){bank();clearInput();run.reset();sync();}
+  function releaseArea(){
+    if(!mapLoader)return;
+    music.pause();music.removeAttribute('src');music.load();
+    mapLoader.release();renderer.releaseMap();delete mapImages[area];
+    run.nav=null;run.area=null;run.dungeon=null;nav=null;
+  }
+  function home(){bank();clearInput();releaseArea();run.reset();sync();}
   function pause(){clearInput();run.pause();sync();}
   const worldmap=FiestaWorldMap.create({assets:FIESTA_ASSETS.worldmap,
     mineAccess:()=>forge.mineAccess(profile,selectedClass),
     moonAccess:()=>forge.shadowClearedFor(profile,selectedClass)?null:'locked',
-    onSelect:id=>{
+    onSelect:enterArea
+  });
+  let entering=false;
+  async function enterArea(id){
+    if(entering)return;
     if(id==='mine'&&forge.mineAccess(profile,selectedClass))return;
     if(['moon','goblin','scaffold'].includes(id)&&!forge.shadowClearedFor(profile,selectedClass))return;
-    area=id;nav=new Harbor(id==='roumen'?FIESTA_ASSETS.nav:FIESTA_ASSETS.maps[id].nav);run.nav=nav;run.area=id;renderer.setMap(id);
+    if(mapLoader){
+      entering=true;
+      const panel=$("mapLoading"),img=$("mapLoadingImage"),state=$("mapLoadingState"),retry=$("mapRetry"),back=$("mapBack");
+      let artUrl;
+      const close=()=>{img.removeAttribute("src");if(artUrl)URL.revokeObjectURL(artUrl);panel.close();entering=false;};
+      retry.hidden=back.hidden=true;$("mapLoadingName").textContent=areaNames[id];
+      state.textContent="Gebiet wird geladen …";img.hidden=true;panel.showModal();
+      panel.oncancel=e=>e.preventDefault();
+      try{
+        const art=await mapLoader.art(id);
+        if(art){img.src=typeof art==='string'?art:(artUrl=URL.createObjectURL(art));await img.decode();img.hidden=false;}
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        const pack=await mapLoader.load(id,new AbortController().signal,text=>{state.textContent=text;});
+        await renderer.installMap(id,pack);
+        nav=new Harbor(pack.field.nav);
+        if(pack.minimap){const image=mapImages[id]=new Image();image.src=pack.minimap;}
+        close();
+      }catch(e){
+        renderer.releaseMap();mapLoader.release();nav=null;
+        state.textContent="Dieses Gebiet konnte nicht geladen werden. "+(e.message||e);
+        retry.hidden=back.hidden=false;retry.focus();
+        retry.onclick=()=>{close();enterArea(id);};back.onclick=()=>{close();worldmap.open();};
+        panel.oncancel=e=>{e.preventDefault();back.click();};return;
+      }
+    }else{
+      nav=new Harbor(id==='roumen'?FIESTA_ASSETS.nav:FIESTA_ASSETS.maps[id].nav);renderer.setMap(id);
+    }
+    area=id;run.nav=nav;run.area=id;
     const name=areaNames[id];
     document.querySelector('.mini span').textContent=name.toUpperCase();$('map').setAttribute('aria-label','Karte: '+name);
     $('world').setAttribute('aria-label','3D-Spielwelt: '+name);drawMap();launch();
-  }});
+  }
   $("start").onclick=()=>worldmap.open();$("pause").onclick=pause;$("dash").onclick=()=>run.dash();
   function button(text,action,primary=false){
     const b=document.createElement("button");b.className=primary?"primary":"secondary";b.textContent=text;b.onclick=action;$("options").append(b);return b;
@@ -195,17 +232,15 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
   $("overlay").addEventListener("keydown",e=>{if(e.key!=="Tab")return;const b=[...$("options").querySelectorAll("button")];
     if(e.shiftKey&&document.activeElement===b[0]){e.preventDefault();b.at(-1).focus();}else if(!e.shiftKey&&document.activeElement===b.at(-1)){e.preventDefault();b[0].focus();}});
   const map=$("map").getContext("2d"),mapBase=document.createElement("canvas");
-  const mapImages={roumen:new Image(),bay:new Image(),moon:new Image(),goblin:new Image(),scaffold:new Image(),mine:new Image()}, mapMarker=new Image();
-  mapImages.roumen.src=FIESTA_ASSETS.menu.minimapRoumen;
-  mapImages.moon.src=FIESTA_ASSETS.menu.minimapMoon;
-  mapImages.goblin.src=FIESTA_ASSETS.menu.minimapGoblin;
-  mapImages.scaffold.src=FIESTA_ASSETS.menu.minimapScaffold;
-  if(FIESTA_ASSETS.menu.minimapMine)mapImages.mine.src=FIESTA_ASSETS.menu.minimapMine;
-  mapImages.bay.src=FIESTA_ASSETS.menu.minimapBay;
+  const mapImages={},mapMarker=new Image();
+  if(!mapLoader)for(const id of ['roumen','bay','moon','goblin','scaffold','mine']){
+    const url=FIESTA_ASSETS.menu['minimap'+id[0].toUpperCase()+id.slice(1)];
+    if(url){const img=mapImages[id]=new Image();img.src=url;}
+  }
   mapMarker.src=FIESTA_ASSETS.menu.minimapMarker;
   function drawMap(){mapBase.width=nav.w;mapBase.height=nav.h;const mc=mapBase.getContext("2d");mc.fillStyle="#153333";mc.fillRect(0,0,nav.w,nav.h);mc.fillStyle="#748b7b";
     for(const i of nav.walkable)mc.fillRect(i%nav.w,nav.h-1-Math.floor(i/nav.w),1,1);}
-  drawMap();
+  if(nav)drawMap();
   const skillBar = $("skillBar"), skillSlots = new Map();
   function updateSkills(){
     const definitions = run.classId === "hunter" ? FiestaGame.hunterUpgrades : FiestaGame.meleeUpgrades[run.classId]||FiestaGame.upgrades;
@@ -385,6 +420,11 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
       const state=forge.weaponState(profile,id),names={mage:'Magier',hunter:'Jäger',fighter:'Krieger',cleric:'Kleriker'};
       $("className").textContent=names[id];document.querySelector('.kit').textContent='Stufe 1 · '+state.catalog[state.selected].name+' +'+gear.weapon;$("forgeOpen").textContent="Ausrüstung verstärken";
       $("classDescription").textContent={mage:'Der Magier wirkt Magiegeschosse und lernt weitere Zauber beim Stufenaufstieg.',hunter:'Der Jäger greift mit Pfeil und Bogen an und lernt weitere Fähigkeiten beim Stufenaufstieg.',fighter:'Der Krieger kämpft mit dem Schwert und schwächt Gegner im Nahkampf.',cleric:'Der Kleriker kämpft mit der Keule und unterstützt sich mit Heilung und Segnungen.'}[id];};
-    renderer.ready.then(()=>{for(const [name,id] of [['selectMage','mage'],['selectHunter','hunter'],['selectFighter','fighter'],['selectCleric','cleric'],['chooseMage','mage'],['chooseHunter','hunter'],['chooseFighter','fighter'],['chooseCleric','cleric']])$(name).onclick=()=>select(id);requestAnimationFrame(frame);}).catch(failed);
+    renderer.ready.then(()=>{
+      if(mapLoader){
+        // GPU buffers and decoded materials now own these resources.
+        for(const field of ["actors","textures","room","drops","bossProps","pets","spellEffects","weaponEffects","hunterWeaponEffects","fighterWeaponEffects","dropEffect"])delete FIESTA_ASSETS[field];
+      }
+      for(const [name,id] of [['selectMage','mage'],['selectHunter','hunter'],['selectFighter','fighter'],['selectCleric','cleric'],['chooseMage','mage'],['chooseHunter','hunter'],['chooseFighter','fighter'],['chooseCleric','cleric']])$(name).onclick=()=>select(id);requestAnimationFrame(frame);}).catch(failed);
   }catch(e){failed(e);}
 };

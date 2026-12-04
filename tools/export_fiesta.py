@@ -321,11 +321,13 @@ def armor_geometry(data, clips, folder, expected):
     return result
 
 
-def actors():
+def actors(only=None):
     result = {}
     spells = {}
     boss_attacks = {}
     for key, (folder, run, idle) in {**ACTORS, **MINE_ACTORS}.items():
+        if only is not None and key not in only:
+            continue
         path = CLIENT / "reschar" / folder
         d = read(path / (folder+".nif"))
         gs = [g for g in d.blocks if valid_geom(g) and source(g) and (key not in ("mage","skeleton","skelknight","skelwarrior","skelarcher","goblin","goblinmage","goblinking") or not g.flags&1)]
@@ -563,9 +565,11 @@ def drop_models():
     return {"experience": [mesh(vertices, normals@transform[:3,:3], uv, indices, texture(source(crystal)))]}
 
 
-def boss_props():
+def boss_props(only=None):
     result = {}
     for key, filename in {'banner': 'NewObj/Flag_red_01.nif', 'grave': 'EldCem01/tombstone_a.nif', 'gate': 'EldPri01/fence_1.nif'}.items():
+        if only is not None and key not in only:
+            continue
         path = CLIENT / 'resmap/nifs' / filename
         data = read(path)
         root = data.roots[0]
@@ -631,6 +635,38 @@ def weapon_effects():
     return {str(level): native_effect(f"ItemEffect{level+15:03d}") for level in range(5, 13)}
 
 
+# Keys match the simulation's actor aliases and the original client fields.
+MAP_ACTORS = {
+    'roumen': ('slime','kebing','bat','mushroom','kingslime'),
+    'bay': ('maracrew','marasailor','maraelite','mara'),
+    'specialization': ('skeleton','skelwarrior','skelarcher','skelknight'),
+    'moon': ('zombie','ghost','flyingstaff'),
+    'goblin': ('goblin','goblinmage','werebear','goblinking'),
+    'scaffold': ('prisoner','torturer','karatempler'),
+    'mine': tuple(MINE_ACTORS),
+}
+MAP_ART = dict(roumen='Rou',bay='RouCos03',specialization='Job1_Dn01',moon='EldCem01',
+               goblin='EldGbl01',scaffold='EldPri02',mine='WarBL')
+MAP_PROPS = dict(moon=['grave'], goblin=['banner'], scaffold=['gate'])
+
+def map_art(area):
+    from export_spells import spell_effects
+    from export_menu import map_images
+    if area == 'specialization':
+        from export_shadow import shadow_arena
+        field = shadow_arena()
+    elif area == 'mine':
+        from export_mine import mine_arena
+        field = mine_arena()
+    else:
+        import export_bay
+        scene, nav = arena() if area=='roumen' else bay_arena() if area=='bay' else export_bay.export(sys.modules[__name__], area)
+        field = dict(scene=scene,nav=nav)
+    models, animations, attacks = actors(MAP_ACTORS[area])
+    return dict(field=field, actors=models, enemyAttacks={k[6:]:v for k,v in animations.items() if k.startswith('enemy_')},
+                bossAttacks=attacks, bossProps=boss_props(MAP_PROPS.get(area,[])), spellEffects=spell_effects(area=area),
+                minimap=next(iter(map_images(area).values()),None))
+
 def convert_part(group):
     sources.clear()
     textures.clear()
@@ -646,6 +682,10 @@ def convert_part(group):
         scaffold_scene, scaffold_nav = export_bay.export(sys.modules[__name__], 'scaffold')
         data = dict(scene=scene, nav=nav, maps={
             'goblin': {'scene': goblin_scene, 'nav': goblin_nav}, 'scaffold': {'scene': scaffold_scene, 'nav': scaffold_nav}, 'moon': {'scene': moon_scene, 'nav': moon_nav}, 'bay': {'scene': bay_scene, 'nav': bay_nav}, 'specialization': shadow_arena(), 'mine': mine_arena()})
+    elif group == "shared":
+        data = game_art(shared=True)
+    elif group in MAP_ACTORS:
+        data = map_art(group)
     elif group == "game":
         data = game_art()
     else:
@@ -653,7 +693,7 @@ def convert_part(group):
     return dict(**data, textures=dict(textures), sources=sorted({s.lower(): s for s in sorted(sources)}.values()))
 
 
-def game_art():
+def game_art(shared=False):
     from export_menu import menu_art
     from export_character import character_art
     from export_worldmap import worldmap_art
@@ -663,7 +703,7 @@ def game_art():
     from export_spells import native_effect
     from export_forge import forge_art
     from export_spells import spell_effects
-    characters, spells, bossAttacks = actors()
+    characters, spells, bossAttacks = actors({"mage"} if shared else None)
     enemyAttacks = {key[6:]: spells.pop(key) for key in list(spells) if key.startswith("enemy_")}
     characters['hunter'],hunterAttack=hunter()
     meleeAttack={}
@@ -679,7 +719,7 @@ def game_art():
     hunterArmorTextures={name:local_dds(CLIENT/'reschar/Archer-m'/file) for name,file in
                          (('hunter','HunterArmor.dds'),('hardleather','HardLeatherArmor.dds'),('trivial','TrivialShirt.dds'),('marksman','MarksmanShirt.dds'))}
     forge=forge_art()
-    effects=spell_effects()
+    effects=spell_effects(shared=shared)
     weaponEffects=weapon_effects()
     weaponTextures=weapon_textures()
     # ItemViewInfo maps bows and crossbows to UpEffect rows 50 and 60.
@@ -696,8 +736,8 @@ def game_art():
     skillIcons=skill_art()
     dropEffect=native_effect('GrdItemEffect_Loop01','resitem/GroundItem')
     worldmap=worldmap_art()
-    menu=menu_art()
-    return dict(actors=characters, spells=spells,bossAttacks=bossAttacks,enemyAttacks=enemyAttacks,hunterAttack=hunterAttack,meleeAttack=meleeAttack, selectionClips=dict(selection_animations), selectionSlots=selectionSlots, spellEffects=effects, weaponEffects=weaponEffects,hunterWeaponEffects=hunterWeaponEffects,fighterWeaponEffects=fighterWeaponEffects,weaponTextures=weaponTextures,hunterWeaponTextures=hunterWeaponTextures, forge=forge, character=character, worldmap=worldmap, menu=menu,room=room,backdrop=backdrop,drops=drops,pets=pets,bossProps=boss_props(),armorTextures=armorTextures,hunterArmorTextures=hunterArmorTextures,armorIcons=armorIcons,dropIcons=dropIcons,skillIcons=skillIcons,dropEffect=dropEffect)
+    menu=menu_art(include_maps=not shared)
+    return dict(actors=characters, spells=spells,bossAttacks=bossAttacks,enemyAttacks=enemyAttacks,hunterAttack=hunterAttack,meleeAttack=meleeAttack, selectionClips=dict(selection_animations), selectionSlots=selectionSlots, spellEffects=effects, weaponEffects=weaponEffects,hunterWeaponEffects=hunterWeaponEffects,fighterWeaponEffects=fighterWeaponEffects,weaponTextures=weaponTextures,hunterWeaponTextures=hunterWeaponTextures, forge=forge, character=character, worldmap=worldmap, menu=menu,room=room,backdrop=backdrop,drops=drops,pets=pets,bossProps={} if shared else boss_props(),armorTextures=armorTextures,hunterArmorTextures=hunterArmorTextures,armorIcons=armorIcons,dropIcons=dropIcons,skillIcons=skillIcons,dropEffect=dropEffect)
 
 
 def convert(manifest=None):
@@ -722,4 +762,10 @@ def main():
 
 if __name__ == "__main__":
     sys.modules["export_fiesta"] = sys.modules[__name__]
-    main()
+    if "--map-manifest" in sys.argv:
+        manifest={}
+        for group in ["shared",*MAP_ACTORS]:
+            manifest[group]=convert_part(group)["sources"]
+        (PROJECT/"tools/map-files.json").write_text(json.dumps(manifest,indent=2)+"\n",encoding="utf8")
+    else:
+        main()

@@ -55,7 +55,19 @@ def damage_font():
     return {'atlas': png(atlas), **glyphs}
 
 
-def menu_art():
+def map_images(only=None):
+    maps = {}
+    for area, filename in (('Roumen', 'Rou.DDS'), ('Bay', 'RouCos03.DDS'), ('Moon', 'EldCem01.DDS'), ('Goblin', 'EldGbl01.DDS'), ('Scaffold', 'EldPri02.DDS'), ('Mine', 'WarBL.dds')):
+        if only and area.lower()!=only:
+            continue
+        path = game.CLIENT / 'resmenu/minimap' / filename
+        game.sources.add(path.relative_to(game.CLIENT).as_posix())
+        with Image.open(path) as image:
+            maps['minimap' + area] = png(image.convert('RGBA'))
+    return maps
+
+
+def menu_art(include_maps=True):
     base = game.CLIENT / 'resmenu/game'
     atlases = {}
     def sprites(filename, names):
@@ -78,12 +90,7 @@ def menu_art():
     for name in ('Frame', 'Plane01'):
         (x, y), image = minimap[name]
         minimap_frame.alpha_composite(image, (x - 26, y))
-    maps = {}
-    for area, filename in (('Roumen', 'Rou.DDS'), ('Bay', 'RouCos03.DDS'), ('Moon', 'EldCem01.DDS'), ('Goblin', 'EldGbl01.DDS'), ('Scaffold', 'EldPri02.DDS'), ('Mine', 'WarBL.dds')):
-        path = game.CLIENT / 'resmenu/minimap' / filename
-        game.sources.add(path.relative_to(game.CLIENT).as_posix())
-        with Image.open(path) as image:
-            maps['minimap' + area] = png(image.convert('RGBA'))
+    maps = map_images() if include_maps else {}
     timer = sprites('QuestTime.nif', ['Panel01'])
     cast = sprites('CastingBar.nif', ['Panel01', 'Panel02', 'Fill_HP', 'Fill_HP_Start', 'Fill_HP_End'])
     cast_panel = Image.new('RGBA', (105, 19))

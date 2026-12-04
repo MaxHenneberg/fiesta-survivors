@@ -218,19 +218,19 @@
       this.nav=nav;this.random=random;this.reset();
     }
     reset(){
-      const point=this.nav.point(this.nav.origin);
+      const point=this.nav?this.nav.point(this.nav.origin):{x:0,y:0};
       Object.assign(this,{phase:"ready",time:0,kills:0,level:1,xp:0,need:balance().character[1].xp_needed,wave:1,
         player:{...point,angle:0,move:false,hp:balance().character[1].hp,maxHP:balance().character[1].hp,power:balance().player.classes.mage.power,interval:balance().player.attack_interval,bolts:1,fire:0,ice:0,lightning:0,
           aura:0,magnet:balance().player.magnet_radius,speed:balance().player.movement.speed,inv:0,dash:0,dashMax:balance().player.movement.dash_cooldown,dashTime:0,dx:0,dy:-1},
         enemies:[],shots:[],enemyShots:[],meleeActions:[],gems:[],materials:{Elrue:0,Lix:0,Xir:0,Karis:0},effects:[],events:[],ranks:{},choices:[],nextId:0,
         damageMeter:{startedAt:0,totals:{}},spawnClock:0,hunterCastUntil:0,meleeCastUntil:0,attackClock:balance().player.initial_attack_delay,pulseClock:balance().player.initial_aura_delay,spellClocks:{fire:0,ice:0,lightning:0},bossRewards:[],jewelry:{hp:0,damage:0,lightningJumps:false,lightningPulse:false},bossOnly:false,bossSent:false,boss:null,lastEcho:null,routeClock:0});
       this.dungeon=null;
-      if(['specialization','mine'].includes(this.area)&&this.nav.rooms){
+      if(['specialization','mine'].includes(this.area)&&this.nav?.rooms){
         this.dungeon={room:0,elapsed:0,cleared:[],crossing:false,darkness:0,poisonDamage:0};
         this.nav.setDoors(0);
         if(this.area==='mine')Object.assign(this.dungeon,{stage:0,opened:0,nextAdd:0,hazards:[],followups:[],rescue:false,npcs:[],doorMotion:null,awaitingArena:false});
       }
-      this.nav.route(this.nav.origin);
+      this.nav?.route(this.nav.origin);
     }
     start(weaponBonus=0,weaponLevel=0,defense=0,classId="mage",weaponType="bow",{bossOnly=false,jewelry={hp:0,damage:0,lightningJumps:false,lightningPulse:false}}={}){
       this.reset();

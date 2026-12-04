@@ -1,0 +1,63 @@
+// v49 stored converted fields separately. Read only the chosen map and the textures it references.
+function legacyLibrary(db, record) {
+  const cache=FiestaMapCache;
+  const catalog=record.fields.map(([field,key],i)=>[field,key,cache.oldKey+":"+i]);
+  const textures=new Map(catalog.filter(x=>x[0]==="textures").map(x=>[x[1],x]));
+  const actors={shared:["mage","hunter","fighter","cleric"],roumen:["slime","kebing","bat","mushroom","kingslime"],bay:["maracrew","marasailor","maraelite","mara"],specialization:["skeleton","skelarcher","skelwarrior","skelknight"],moon:["zombie","ghost","flyingstaff"],goblin:["goblin","goblinmage","werebear","goblinking"],scaffold:["prisoner","torturer","karatempler"],mine:["devilwarrior","icemurumuru","stormmurumuru","icecitra","stormcitra","foraschief","forasworker"]};
+  const effects={roumen:["slimeWave"],bay:["maraSlash"],moon:["zombieDrain","zombieDrainTarget","bossGraveSpawn","bossGraveLight"],goblin:["goblinQuake","enemy_goblinmage"],scaffold:["enemy_karatempler","torturerChain","torturerBlow"],mine:["mineTornado","iceTail","iceMeteor","stormTail","stormCast"]};
+  const props={moon:"grave",goblin:"banner",scaffold:"gate"};
+  const allMapEffects=new Set(Object.values(effects).flat());
+  const mapField=id=>"minimap"+id[0].toUpperCase()+id.slice(1);
+  let sharedTextures,worldmap;
+  const minikey=area=>"minimap"+area[0].toUpperCase()+area.slice(1);
+  // Older caches grouped these dictionaries as a single IndexedDB value. Split one
+  // dictionary per transaction sequence, then discard it. Future starts read only their section.
+  async function section(field,id){
+    const prefix=cache.oldKey+"/partition-v1/"+field+"/";
+    if(!await cache.get(db,prefix+"ready")){
+      const entry=catalog.find(([name])=>name===field);
+      const data=entry?await cache.get(db,entry[2]):{};
+      for(const area of Object.keys(actors)){
+        let subset={};
+        if(field==="menu"){
+          if(area==="shared"){subset={...data};for(const map of Object.keys(actors))delete subset[minikey(map)];}
+          else subset=data[minikey(area)]||null;
+        }else if(field==="spellEffects"){
+          for(const [key,value] of Object.entries(data))if(area==="shared"?!allMapEffects.has(key):(effects[area]||[]).includes(key))subset[key]=value;
+        }else if(field==="bossProps"){
+          if(props[area]&&data[props[area]])subset[props[area]]=data[props[area]];
+        }else if(area!=="shared"){
+          // The old animation dictionaries contain only small timing descriptors.
+          subset=data;
+        }
+        await cache.put(db,prefix+area,subset);
+      }
+      await cache.put(db,prefix+"ready",true);
+    }
+    return cache.get(db,prefix+id);
+  }
+  async function materials(pack) {
+    const wanted=new Set();
+    function visit(v) {
+      if(typeof v==="string"){if(v.length<256&&textures.has(v))wanted.add(v);}
+      else if(v&&typeof v==="object")for(const entry of Object.values(v))visit(entry);
+    }
+    visit(pack);
+    return (await cache.assemble(db,[...wanted].filter(id=>!sharedTextures?.has(id)).map(id=>textures.get(id)))).textures||{};
+  }
+  async function group(id) {
+    if(id==="shared"){
+      const fields=catalog.filter(([name,key])=>!["textures","scene","nav","maps","sources","bossProps","bossAttacks","enemyAttacks","spellEffects","menu"].includes(name)&&(name!=="actors"||actors.shared.includes(key)));
+      const pack=await cache.assemble(db,fields);
+      worldmap=pack.worldmap.panel;pack.menu=await section("menu",id);
+      pack.spellEffects=await section("spellEffects",id);
+      pack.textures=await materials(pack);sharedTextures=new Set(Object.keys(pack.textures));return pack;
+    }
+    const pack=await cache.assemble(db,catalog.filter(([name,key])=>name==="actors"&&actors[id].includes(key)||name==="maps"&&key===id||id==="roumen"&&["nav","scene"].includes(name)));
+    const field=pack.maps?.[id]||{scene:pack.scene,nav:pack.nav};
+    const selected={field,actors:pack.actors||{},bossAttacks:await section("bossAttacks",id),enemyAttacks:await section("enemyAttacks",id),
+      bossProps:await section("bossProps",id),spellEffects:await section("spellEffects",id),minimap:await section("menu",id)};
+    selected.textures=await materials(selected);return selected;
+  }
+  return {group,media:record.media||{},art:async id=>(await section("menu",id))||worldmap};
+}

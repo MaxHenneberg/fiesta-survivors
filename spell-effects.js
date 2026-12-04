@@ -81,7 +81,10 @@
         this.loc[key]=gl.getAttribLocation(program,key);
       this.factors=[gl.ONE,gl.ZERO,gl.SRC_COLOR,gl.ONE_MINUS_SRC_COLOR,gl.DST_COLOR,gl.ONE_MINUS_DST_COLOR,
         gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.DST_ALPHA,gl.ONE_MINUS_DST_ALPHA,gl.SRC_ALPHA_SATURATE];
-      this.clips={};
+      this.clips={};this.decode=decode;this.install(data);
+    }
+    install(data){
+      const renderer=this.r,decode=this.decode,gl=this.gl;
       for(const [kind,stages] of Object.entries(data)){
         this.clips[kind]={};
         for(const [stage,clip] of Object.entries(stages)){

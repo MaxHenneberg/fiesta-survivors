@@ -1,0 +1,80 @@
+const assert=require("node:assert/strict");
+const fs=require("node:fs"),path=require("node:path"),{spawn}=require("node:child_process");
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||"playwright");
+const root=path.resolve(__dirname,".."),port=Number(process.env.TEST_MAP_PORT||43819);
+const client=process.env.FIESTA_CLIENT_DIR||"C:/Program Files (x86)/Glyph/Games/FiestaOnline/DE";
+(async()=>{
+ const scratch=path.join(root,".build-tools");fs.mkdirSync(scratch,{recursive:true});
+ const temp=fs.mkdtempSync(path.join(scratch,"map-entry-")),folder=path.join(temp,"DE"),userData=path.join(temp,"profile");
+ const manifest=require("../tools/map-files.json"),screens=["Rou.PNG","RouCos03.PNG","Job1_Dn01.PNG","EldCem01.PNG","EldGbl01.PNG","EldPri02.PNG","WarBL.png"];
+ for(const rel of new Set([...Object.values(manifest).flat(),...screens.map(s=>"resmenu/loading/"+s),"ressound/Interface/SFX_Click.wav"])){
+   const out=path.join(folder,rel);fs.mkdirSync(path.dirname(out),{recursive:true});fs.copyFileSync(path.join(client,rel),out);
+ }
+ const server=spawn(process.execPath,["server.cjs"],{cwd:root,env:{...process.env,FIESTA_PORT:String(port)},windowsHide:true,stdio:"ignore"});
+ let context;
+ const errors=[];
+ async function browser(){
+   context=await chromium.launchPersistentContext(userData,{channel:"chrome",headless:true,args:["--use-angle=swiftshader","--enable-unsafe-swiftshader"],viewport:{width:1100,height:720}});
+   await context.addInitScript(()=>{
+     window.groups=[];window.drops=0;window.buffers=0;window.textures=0;
+     const gl=WebGLRenderingContext.prototype;
+     for(const [field,delta,key] of [["createBuffer",1,"buffers"],["deleteBuffer",-1,"buffers"],["createTexture",1,"textures"],["deleteTexture",-1,"textures"]]){
+       const orig=gl[field];gl[field]=function(...args){window[key]+=delta;return orig.apply(this,args)};
+     }
+     const WorkerBase=window.Worker;
+     window.Worker=class extends WorkerBase{postMessage(data,...rest){groups.push(data.group);console.log("Converting",data.group);if(data.group===window.failOnce){window.failOnce=null;queueMicrotask(()=>this.onmessage({data:{error:"Testfehler"}}));return;}return super.postMessage(data,...rest);}};
+     window.showDirectoryPicker=()=>{throw Error("Unexpected second directory picker")};
+   });
+   const page=context.pages()[0];page.setDefaultTimeout(30000);
+   page.on("pageerror",e=>errors.push(e.message));page.on("console",m=>{if(m.type()==="error"||m.text().startsWith("Converting"))console.log(m.text())});
+   await page.goto("http://127.0.0.1:"+port);return page;
+ }
+ async function title(page){await page.locator("#selectMage:visible").waitFor({timeout:600000});await page.locator("#selectMage").click();}
+ async function entry(page,id){
+   await page.locator("#start").click();await page.locator('[data-area="'+id+'"]').click();await page.locator("#worldmapGo").click();
+   await page.locator("#mapLoading").waitFor();await page.waitForFunction(()=>{const img=document.querySelector("#mapLoadingImage");return !img.hidden&&img.naturalWidth>100;});
+ }
+ async function done(page){await page.waitForFunction(()=>!document.querySelector("#mapRetry").hidden||document.querySelector("#hpText").offsetWidth>0,null,{timeout:450000});assert(await page.locator("#mapRetry").isHidden(),await page.locator("#mapLoadingState").innerText());await page.keyboard.press("Escape");await page.getByRole("button",{name:"Run beenden & Beute sichern"}).click();await title(page);}
+ try{
+   let page=await browser();
+   const wrong=path.join(temp,"wrong");fs.mkdirSync(wrong);fs.writeFileSync(path.join(wrong,"readme"),"");
+   await page.locator("#folderInput").setInputFiles(wrong);await page.getByText(/Datei fehlt:/).waitFor();
+   if(process.env.TEST_DIRECTORY_HANDLE==="1"){
+     // Back the desktop directory picker with actual OPFS handles, not a path-string mock.
+     await page.evaluate(()=>{const seed=document.createElement("input");seed.type="file";seed.webkitdirectory=true;seed.id="fixtureRoot";document.body.append(seed);});
+     await page.locator("#fixtureRoot").setInputFiles(folder);
+     await page.evaluate(async()=>{
+       const root=await (await navigator.storage.getDirectory()).getDirectoryHandle("external",{create:true});
+       for(const file of document.querySelector("#fixtureRoot").files){
+         const pieces=file.webkitRelativePath.split("/").slice(1);const name=pieces.pop();
+         let dir=root;for(const part of pieces)dir=await dir.getDirectoryHandle(part,{create:true});
+         const sink=await (await dir.getFileHandle(name,{create:true})).createWritable();await sink.write(file);await sink.close();
+       }
+       document.querySelector("#fixtureRoot").remove();
+       Object.defineProperty(navigator,"userAgentData",{value:{platform:"Linux"}});
+       window.showDirectoryPicker=async options=>{if(options.mode!=="read")throw Error("Expected read-only access");return root;};
+     });
+     await page.locator("#chooseFolder").click();
+   }else await page.locator("#folderInput").setInputFiles(folder);
+   await title(page);console.log("Initial title ready");
+   assert.deepEqual(await page.evaluate(()=>groups),["shared"]);
+   const id=await page.evaluate(async()=>{const c=FiestaMapCache,db=await c.connect(),library=await c.get(db,c.pointer);db.close();if(library.media.length!==1||library.media[0]!=="start")throw Error("Optional audio");return library.id;});
+   const baseline=await page.evaluate(()=>[buffers,textures]);console.log("Shared WebGL resources",baseline);
+   if(process.env.TEST_DIRECTORY_HANDLE==="1")await page.evaluate(async()=>(await navigator.storage.getDirectory()).removeEntry("external",{recursive:true}));
+   await context.close();context=null;fs.renameSync(folder,folder+"-removed");
+   page=await browser();await title(page);assert.deepEqual(await page.evaluate(()=>groups),[]);
+   const warmBaseline=await page.evaluate(()=>[buffers,textures]);
+   await page.evaluate(()=>window.failOnce="roumen");await entry(page,"roumen");await page.locator("#mapRetry").click();
+   await done(page);assert.deepEqual(await page.evaluate(()=>[buffers,textures]),warmBaseline,"The first run releases its GPU resources and HUD framebuffer");
+   await entry(page,"bay");await done(page);
+   assert.deepEqual(await page.evaluate(()=>[buffers,textures]),warmBaseline,"Map textures and buffers must return to the same baseline");
+   await entry(page,"roumen");await done(page);
+   assert.deepEqual(await page.evaluate(()=>groups),["roumen","roumen","bay"]);
+   await page.locator("#reimport").click();await page.locator("#welcome:visible").waitFor();
+   await page.locator("#folderInput").setInputFiles(folder+"-removed");
+   await page.waitForFunction(()=>document.querySelector("#importStatus").textContent.includes("sichern"));
+   await page.locator("#cancelImport").click();await page.reload();await title(page);
+   assert.equal(await page.evaluate(async()=>{const c=FiestaMapCache,db=await c.connect(),r=await c.get(db,c.pointer);db.close();return r.id;}),id);
+   assert.deepEqual(errors,[]);console.log("One selection, browser restart with source folder removed, late conversion, loading art, retry, warm cache and GPU release passed.");
+ }finally{await context?.close();server.kill();fs.rmSync(temp,{recursive:true,force:true});}
+})().catch(e=>{console.error(e);process.exitCode=1;});
