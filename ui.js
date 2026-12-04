@@ -136,6 +136,7 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
         if(art){img.src=typeof art==='string'?art:(artUrl=URL.createObjectURL(art));await img.decode();img.hidden=false;}
         await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
         const pack=await mapLoader.load(id,new AbortController().signal,(_text,percent)=>{state.textContent="Gebiet wird vorbereitet … "+Math.round(percent)+" %";});
+        state.textContent="Modelle und Texturen werden geladen …";
         await renderer.installMap(id,pack);
         nav=new Harbor(pack.field.nav);
         if(pack.minimap){const image=mapImages[id]=new Image();image.src=pack.minimap;}
@@ -388,6 +389,8 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
   let hudClock=0;
   function frame(now){
     const dt=last?Math.min(.10,(now-last)/1000):.016;last=now;
+    // The full-screen loading dialog covers the terrace while conversion and uploads run.
+    if(entering){requestAnimationFrame(frame);return;}
     if(run.phase==="playing"){
       const n=Math.ceil(dt/(1/50));for(let i=0;i<n;i++)run.tick(dt/n,controls());
       for(const event of run.events.splice(0)){
