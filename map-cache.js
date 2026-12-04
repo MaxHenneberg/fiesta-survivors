@@ -14,7 +14,11 @@ const FiestaMapCache = (() => {
   function transaction(db,mode,write,signal) {
     return new Promise((resolve,reject)=>{
       signal?.throwIfAborted();
-      const tx=db.transaction("data",mode),abort=()=>tx.abort();
+      const tx=db.transaction("data",mode);
+      const abort=()=>{
+        // IndexedDB may already have committed before its completion event reaches JS.
+        try{tx.abort();}catch(e){if(e.name!=="InvalidStateError")throw e;}
+      };
       signal?.addEventListener("abort",abort,{once:true});
       const done=()=>signal?.removeEventListener("abort",abort);
       let result;

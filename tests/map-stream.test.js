@@ -52,3 +52,16 @@ test("v49 migration partitions original art, active actors, effects and referenc
   assert.equal(await library.art("bay"),"bay-minimap");
   assert.equal(await library.art("specialization"),"old-world-map");
 });
+
+test("cancelling after a local write committed tolerates its pending completion event", async () => {
+  const scope={};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,"..","map-cache.js"),"utf8")+";this.cache=FiestaMapCache;",scope);
+  let onAbort;
+  const signal={throwIfAborted(){},addEventListener(_,fn){onAbort=fn;},removeEventListener(){onAbort=null;}};
+  const tx={objectStore(){return {put(){}};},abort(){throw new DOMException("Committed","InvalidStateError");}};
+  const write=scope.cache.put({transaction:()=>tx},"pointer",{},signal);
+  assert.doesNotThrow(()=>onAbort());
+  tx.oncomplete();
+  await write;
+  assert.equal(onAbort,null);
+});
