@@ -5,15 +5,16 @@
 #characterClose{position:absolute;left:88.2%;top:2%;width:7.65%;height:3.7%;border:0;padding:0;background:transparent center/100% 100% no-repeat;cursor:pointer}
 .inventory-item{position:absolute;transform:translate(-50%,-50%);width:10%;aspect-ratio:1;border:0;padding:0;background:transparent;cursor:pointer;color:#fff;font:bold 5cqw Arial,sans-serif;text-shadow:1px 1px #000}
 .inventory-item img{width:100%;height:100%;object-fit:contain;image-rendering:auto}.inventory-item:hover,.inventory-item:focus-visible{outline:2px solid #ffffad;outline-offset:-2px}.inventory-item[aria-pressed=true]{box-shadow:inset 0 0 0 2px #f4d36a}
-#characterTooltip{position:absolute;z-index:2;width:200px;padding:5px;background:#050706ed;border:1px solid #f4d675;box-shadow:0 0 0 1px #493b1c;color:white;font:13px/1.28 Arial,sans-serif;pointer-events:none;text-shadow:1px 1px #000}
-#characterTooltip[hidden]{display:none}#characterTooltip span{display:block}#characterTooltip .tip-name{color:#00ff22;margin-bottom:10px}
+#characterTooltip{position:absolute;z-index:2;box-sizing:border-box;width:230px;padding:4px;background:rgba(2,8,11,.88);border:1px solid #bca667;color:#fff;text-align:left;font:normal 13px/1.23 Arial,sans-serif;pointer-events:none;text-shadow:1px 1px #000}
+#characterTooltip[hidden]{display:none}#characterTooltip span{display:block}#characterTooltip .tip-name{color:#fff}#characterTooltip .tip-jewelry{color:#00d9ff}#characterTooltip .tip-enhanced{color:#ffff00}#characterTooltip .tip-gap{height:12px}
+#characterTooltip .tip-set-title{color:#9999ff}#characterTooltip .tip-set-worn{color:#fff}#characterTooltip .tip-set-missing{color:#aaa}#characterTooltip .tip-set-active{color:#b8e4a5}
 #characterHelp{position:absolute;left:5%;right:5%;top:66.8%;margin:0;text-align:center;font:3.2cqw Arial,sans-serif;color:#eee}
 #characterEmpty{position:absolute;left:6%;right:6%;top:66.8%;margin:0;text-align:center;font:3.3cqw Arial,sans-serif;color:#cdd6ed}
 #gearBags button{position:absolute;margin:0;padding:0;border:0;background-color:transparent;background-repeat:no-repeat;cursor:pointer}
 .gear-bag:focus-visible,.gear-bag:hover{outline:2px solid #ffec8f;outline-offset:1px;border-radius:50%}
 .gear-bag[aria-pressed=true]{border-radius:50%;box-shadow:0 0 0 1px #f4d36a}
 .gear-bag[data-cached][aria-pressed=false]{filter:saturate(.45) brightness(.78)}
-.inventory-item .variant-count{position:absolute;right:0;bottom:0;line-height:1.2;padding:0 2px;background:#151a35;color:#ffed9c;border:1px solid #a89463;font:bold 2.9cqw Arial,sans-serif}
+#gearPages{position:absolute;right:4%;top:59.5%;display:flex;align-items:center;gap:3px;color:#fff;font:3.3cqw Arial,sans-serif}#gearPages[hidden]{display:none}#gearPages button{width:24px;height:24px;padding:0;color:#fff;background:#222b45;border:1px solid #a89463;cursor:pointer}#gearPages button:disabled{opacity:.45}#gearPages button:focus-visible{outline:2px solid #fff18a}
 #gearVariants{position:absolute;left:5%;right:5%;bottom:28%;z-index:3;padding:9px;background:#191d38;border:1px solid #dfc681;box-shadow:0 3px 12px #000;color:#fff;font:3.5cqw/1.3 Arial,sans-serif}
 #gearVariants[hidden]{display:none}#gearVariantsTitle{display:block;color:#ffed9c;margin-bottom:5px}
 #gearVariantOptions{max-height:min(29dvh,205px);overflow:auto}

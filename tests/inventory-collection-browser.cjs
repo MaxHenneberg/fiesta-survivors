@@ -41,7 +41,7 @@ const {character,armorIcons,dropIcons}=window.FIESTA_ASSETS;
       assert.equal(await inv.locator('[aria-disabled=true]').count(),21);
       await page.click('#characterClose');
 
-      // A single item found before Unlock-All activates its original family slot.
+      // Each found item has its own slot, including eclipse equipment.
       await page.evaluate(()=>{
         FiestaForge.acquireArmor(profile,'mage','19301');
         profile.armorUpgrades['19301']=6;
@@ -50,35 +50,34 @@ const {character,armorIcons,dropIcons}=window.FIESTA_ASSETS;
       });
       await page.click('#characterOpen');assert.deepEqual(await names(),fresh);
       const pants=button(inv,'Magierhose');
-      assert.equal(await pants.getAttribute('aria-pressed'),'true');
-      assert.equal(await pants.getAttribute('aria-disabled'),null);
+      assert.equal(await pants.getAttribute('aria-disabled'),'true');
       assert.equal(await equipped.getByRole('button',{name:'Angelegt: Magische Hose der Mondfinsternis'}).count(),1);
+      await page.locator('#gearPageNext').click();assert.equal(await button(inv,'Magische Hose der Mondfinsternis').getAttribute('aria-pressed'),'true');
       await second.click();assert.equal(await inv.locator('[aria-disabled=true]').count(),20);
       await button(inv,'Reizender Stab').click();
       assert.equal(await equipped.getByRole('button',{name:'Reizender Stab +0'}).count(),1);
       await page.click('#characterClose');
 
       // The previous implementation persisted every raw item ID. Keep that profile
-      // and its existing +6 variant, and show one fixed tile per item family.
+      // and its existing +6 variant, and show a fixed tile for each item.
       await page.evaluate(()=>{
         FiestaForge.unlockAll(profile);
         Object.assign(profile,FiestaForge.restore(JSON.parse(JSON.stringify(profile))));
         FiestaForge.unlockAll(profile);
       });
       await page.click('#characterOpen');assert.deepEqual(await names(),fresh);
-      await pants.focus();await page.keyboard.press('Enter');
       const variants=page.locator('#gearVariantOptions');
-      const eclipse=button(variants,'Magische Hose der Mondfinsternis');
+      await page.locator('#gearPageNext').click();
+      await page.screenshot({path:path.join(screens,'inventory-extra-'+viewport.width+'.png')});
+      const eclipse=button(inv,'Magische Hose der Mondfinsternis');
       assert.equal(await eclipse.getAttribute('aria-pressed'),'true');assert.match(await eclipse.innerText(),/\+6/);
-      assert.equal(await variants.getByRole('button').count(),3);
-      await page.keyboard.press('Escape');
-      assert(await pants.evaluate(el=>el===document.activeElement));assert(await page.locator('#gearVariants').isHidden());
-      await pants.click();await button(variants,'Magierhose (Tutorial)').click();
+      assert(await page.locator('#gearVariants').isHidden());
+      await button(inv,'Magierhose (Tutorial)').click();
       assert.equal(await page.evaluate(()=>profile.equippedArmorSlots.legs),'12954');
-      await pants.click();await eclipse.focus();await page.keyboard.press('Enter');
+      await eclipse.focus();await page.keyboard.press('Enter');
       assert.equal(await page.evaluate(()=>profile.equippedArmorSlots.legs),'19301');
       assert.equal(await page.evaluate(()=>profile.armorUpgrades['19301']),6);
-      await first.hover();await page.mouse.move(5,5);
+      await first.click();await first.hover();await page.mouse.move(5,5);
       await page.screenshot({path:path.join(screens,'inventory-tier-1-'+viewport.width+'.png')});
       await second.click();assert.deepEqual(await names(),moon);
       await page.mouse.move(5,5);await page.screenshot({path:path.join(screens,'inventory-tier-2-'+viewport.width+'.png')});
@@ -99,7 +98,7 @@ const {character,armorIcons,dropIcons}=window.FIESTA_ASSETS;
       }
       await page.mouse.move(5,5);
       await page.screenshot({path:path.join(screens,'inventory-jewelry-equipped-'+viewport.width+'.png')});
-      assert.equal(await page.evaluate(()=>FiestaForge.jewelryStats(profile,"mage").mageCooldown),.8);
+      assert.equal(await page.evaluate(()=>FiestaForge.jewelryStats(profile,"mage").lightningPulse),true);
       assert.equal(await page.evaluate(()=>FiestaForge.materialBag(profile,2).Elrue),96);
       assert.equal(await page.evaluate(()=>FiestaForge.materialBag(profile,1).Elrue),99);
       await page.evaluate(()=>{FiestaForge.materialBag(profile,2).Elrue=0;});
@@ -114,8 +113,8 @@ const {character,armorIcons,dropIcons}=window.FIESTA_ASSETS;
       await page.click('#characterClose');
       await page.evaluate(()=>window.cls='hunter');await page.click('#characterOpen');
       const hunter=await names();assert.equal(hunter.length,15);assert.equal(new Set(hunter.map(([n])=>n)).size,15);
-      await button(inv,'Lederverstärkte Beinkleider').click();
-      await button(variants,'Stabile Lederhose der Sonnenfinsternis').click();
+      await page.locator('#gearPageNext').click();await button(inv,'Stabile Lederhose der Sonnenfinsternis').click();
+      await page.locator('#gearPagePrev').click();
       await button(inv,'Kampfbogen').click();
       assert.equal(await page.evaluate(()=>profile.hunter.bow),'battlebow');
       assert.equal(await page.evaluate(()=>profile.hunter.equippedArmorSlots.legs),'18301');

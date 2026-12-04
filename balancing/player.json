@@ -55,7 +55,7 @@
   "enhancement": {
     "bonus_per_level": 0.08,
     "double_chance": 0.08,
-    "maximum": 10,
+    "maximum": 12,
     "material_by_tier": [
       "Elrue",
       "Lix",
@@ -63,7 +63,6 @@
       "Karis"
     ],
     "material_levels_per_tier": 3,
-    "initial_strength": 16,
     "tiers": {
       "1": {
         "weapon": {
@@ -77,6 +76,8 @@
             0.3,
             0.2,
             0.15,
+            0.1,
+            0.1,
             0.1
           ],
           "downgrade_rate": [
@@ -89,6 +90,8 @@
             0.15,
             0.15,
             0.15,
+            0.1,
+            0.1,
             0.1
           ]
         },
@@ -103,9 +106,13 @@
             0.5,
             0.5,
             0.5,
+            0.2,
+            0.2,
             0.2
           ],
           "downgrade_rate": [
+            0,
+            0,
             0,
             0,
             0,
@@ -131,6 +138,8 @@
             0.3,
             0.2,
             0.15,
+            0.1,
+            0.1,
             0.1
           ],
           "downgrade_rate": [
@@ -143,6 +152,8 @@
             0.15,
             0.15,
             0.15,
+            0.1,
+            0.1,
             0.1
           ]
         },
@@ -157,9 +168,13 @@
             0.5,
             0.5,
             0.5,
+            0.2,
+            0.2,
             0.2
           ],
           "downgrade_rate": [
+            0,
+            0,
             0,
             0,
             0,
@@ -173,77 +188,95 @@
           ]
         }
       }
-    }
+    },
+    "weapon_bonus_per_level": [
+      0.08,
+      0.08,
+      0.08,
+      0.08,
+      0.08,
+      0.08,
+      0.08,
+      0.08,
+      0.08,
+      0.08,
+      0.08,
+      0.08
+    ]
   },
   "skills": {
     "mage": {
-      "power_increment": 2,
       "power_weapon_modifier": 0.8,
       "fire": {
         "cooldown": 2.8,
-        "base_damage": 7,
-        "rank_damage": 4,
         "splash_radius": 1.2,
         "splash_radius_rank": 0.2,
         "splash_damage": 0.7,
-        "weapon_modifier": 0.7
+        "weapon_modifier": 0.7,
+        "rank_damage_modifier": 0.2,
+        "cooldown_rank_reduction": 0
       },
       "ice": {
         "cooldown": 2.1,
-        "base_damage": 8,
-        "rank_damage": 5,
         "slow_duration": 1.2,
         "slow_duration_rank": 0.3,
-        "weapon_modifier": 1
+        "weapon_modifier": 1,
+        "rank_damage_modifier": 0.2,
+        "cooldown_rank_reduction": 0
       },
       "lightning": {
         "cooldown": 3.5,
-        "base_damage": 7,
-        "rank_damage": 3,
         "max_targets": 5,
         "range": 4,
-        "weapon_modifier": 0.8
+        "weapon_modifier": 0.8,
+        "rank_damage_modifier": 0.2,
+        "cooldown_rank_reduction": 0
       },
       "aura": {
         "cooldown": 2.75,
-        "base_damage": 7,
-        "rank_damage": 2,
         "radius": 2.8,
         "radius_rank": 0.48,
-        "weapon_modifier": 0.6
-      }
+        "weapon_modifier": 0.6,
+        "rank_damage_modifier": 0.2,
+        "cooldown_rank_reduction": 0
+      },
+      "power_rank_modifier": 0.2
     },
     "hunter": {
       "aimed": {
         "cooldown": 2.4,
-        "multiplier": 1.4,
-        "weapon_modifier": 1.4
+        "weapon_modifier": 1.4,
+        "rank_damage_modifier": 0.2,
+        "cooldown_rank_reduction": 0
       },
       "power": {
         "cooldown": 3.1,
-        "multiplier": 1.9,
-        "weapon_modifier": 1.9
+        "weapon_modifier": 1.9,
+        "rank_damage_modifier": 0.2,
+        "cooldown_rank_reduction": 0
       },
       "poison": {
         "cooldown": 4.5,
-        "multiplier": 1,
-        "dot_damage": 3,
-        "weapon_modifier": 1
+        "weapon_modifier": 1,
+        "rank_damage_modifier": 0.2,
+        "cooldown_rank_reduction": 0,
+        "dot_weapon_modifier": 0.3
       },
       "bone": {
         "cooldown": 4.8,
-        "multiplier": 1.2,
-        "dot_damage": 4,
-        "weapon_modifier": 1.2
+        "weapon_modifier": 1.2,
+        "rank_damage_modifier": 0.2,
+        "cooldown_rank_reduction": 0,
+        "dot_weapon_modifier": 0.3
       },
       "multi": {
         "cooldown": 5,
-        "multiplier": 1.1,
         "range": 3.5,
         "max_targets": 15,
-        "weapon_modifier": 1.1
+        "weapon_modifier": 1.1,
+        "rank_damage_modifier": 0.2,
+        "cooldown_rank_reduction": 0
       },
-      "rank_damage": 5,
       "dot_duration": 20,
       "cast_interval": 0.5,
       "aim": {
@@ -283,6 +316,18 @@
     "1505": 7,
     "1506": 9,
     "1507": 13,
+    "1508": 10,
+    "1509": 12,
+    "1510": 15,
+    "1511": 20,
+    "1512": 20,
+    "1513": 24,
+    "1514": 29,
+    "1515": 38,
+    "1516": 28,
+    "1517": 33,
+    "1518": 39,
+    "1519": 50,
     "12948": 8,
     "12949": 12,
     "12950": 10,
@@ -305,18 +350,6 @@
     "19200": 6,
     "19300": 4,
     "19301": 11,
-    "1508": 10,
-    "1509": 12,
-    "1510": 15,
-    "1511": 20,
-    "1512": 20,
-    "1513": 24,
-    "1514": 29,
-    "1515": 38,
-    "1516": 28,
-    "1517": 33,
-    "1518": 39,
-    "1519": 50,
     "1008": 13,
     "1009": 17,
     "1010": 21,

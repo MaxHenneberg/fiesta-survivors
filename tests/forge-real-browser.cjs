@@ -1,0 +1,32 @@
+const assert=require('node:assert/strict');
+module.exports=async function verifyRealForgeInventory(page){
+ await page.click('#selectMage');await page.click('#forgeOpen');
+ const armor=page.locator('#characterInventory [data-armor-id="1506"]');
+ await armor.click({button:'right'});
+ assert.equal(await page.locator('#forgeWeapon').innerText(),'Magierhose +0','right click selects the displayed armor without a second selection');
+ assert(await page.locator('#gearVariants').isHidden());
+ await page.evaluate(()=>{window.__oldRandom=Math.random;Math.random=()=>.5});
+ await page.locator('#enhance').click();await page.waitForFunction(()=>document.querySelector('#forgeBoard').dataset.phase==='complete');
+ assert.equal(await page.evaluate(()=>window.__testProfile.armorUpgrades['1506']),1);
+ await page.locator('#gearPageNext').click();const selected=await page.evaluate(()=>window.__testProfile.equippedArmorSlots.legs);
+ const name=await page.evaluate(id=>FiestaArmor.items[id].name,selected);await page.locator('#characterInventory [data-armor-id="'+selected+'"]').click({button:'right'});
+ assert.equal(await page.locator('#forgeWeapon').innerText(),name+' +0');assert(await page.locator('#gearVariants').isHidden());
+ await page.locator('#enhance').click();await page.waitForFunction(()=>document.querySelector('#forgeBoard').dataset.phase==='complete');assert.equal(await page.evaluate(id=>window.__testProfile.armorUpgrades[id],selected),1);
+ await page.locator('#gearPagePrev').click();
+ await page.getByRole('button',{name:'Langstab',exact:true}).click({button:'right'});await page.locator('#enhance').click();await page.waitForFunction(()=>document.querySelector('#forgeBoard').dataset.phase==='complete');
+ assert.equal(await page.evaluate(()=>window.__testProfile.staffUpgrades.longstaff),1);
+ await page.getByRole('button',{name:'Tier 2 Gear'}).click();await page.locator('#characterInventory [data-armor-id="1517"]').click({button:'right'});assert.equal(await page.locator('#forgeWeapon').innerText(),'Seelenkappe +0');await page.locator('#enhance').click();await page.waitForFunction(()=>document.querySelector('#forgeBoard').dataset.phase==='complete');assert.equal(await page.evaluate(()=>window.__testProfile.armorUpgrades['1517']),1);
+ await page.locator('#characterInventory [data-jewelry="life_ring"]').click({button:'right'});await page.locator('#enhance').click();await page.waitForFunction(()=>document.querySelector('#forgeBoard').dataset.phase==='complete');
+ assert.equal(await page.evaluate(()=>window.__testProfile.jewelryUpgrades.life_ring),1);
+ await page.evaluate(()=>{Math.random=window.__oldRandom});await page.keyboard.press('Escape');await page.reload();await page.locator('#selectMage:visible').waitFor();
+ const result=await page.evaluate(id=>{const p=JSON.parse(localStorage.getItem('fiesta-survivors.gear.v2'));return [p.armorUpgrades['1506'],p.armorUpgrades[id],p.armorUpgrades['1517'],p.staffUpgrades.longstaff,p.jewelryUpgrades.life_ring,p.materials.Elrue,p.materialsByTier['2'].Elrue,p.equippedArmorSlots.legs]},selected);
+ assert.deepEqual(result,[1,1,1,1,1,96,97,selected]);
+ await page.click('#selectMage');await page.click('#forgeOpen');assert(await page.locator('#forgeCharacter .character-panel').isVisible());await page.keyboard.press('Escape');await page.click('#characterOpen');assert(await page.locator('#character .character-panel').isVisible());await page.getByRole('button',{name:'Tier 2 Gear'}).click();
+ const ring=id=>page.locator('#characterInventory [data-jewelry="'+id+'"]');
+ async function toggle(id,action){await ring(id).click();await page.locator('#gearVariantOptions').getByRole('button',{name:action,exact:true}).click();await page.keyboard.press('Escape');}
+ await toggle('life_ring','Anlegen');await ring('life_ring').hover();assert.match(await page.locator('#characterTooltip').innerText(),/3 Teile \(1\/3 · nicht aktiv\)/);
+ await toggle('power_ring','Anlegen');await ring('life_ring').hover();assert.match(await page.locator('#characterTooltip').innerText(),/2 Teile \(2\/3 · aktiv\)/);assert.match(await page.locator('#characterTooltip').innerText(),/3 Teile \(2\/3 · nicht aktiv\)/);await toggle('life_amulet','Anlegen');await ring('life_ring').hover();assert.match(await page.locator('#characterTooltip').innerText(),/Blitz: \+2 Übersprünge/);assert.match(await page.locator('#characterTooltip').innerText(),/3 Teile \(3\/3 · aktiv\)/);
+ await page.locator('#characterClose').click();await page.reload();await page.locator('#selectMage:visible').waitFor();await page.click('#selectMage');await page.click('#characterOpen');await page.getByRole('button',{name:'Tier 2 Gear'}).click();await ring('life_ring').hover();assert.match(await page.locator('#characterTooltip').innerText(),/3 Teile \(3\/3 · aktiv\)/);
+ for(const id of ['life_ring','power_ring','life_amulet'])await toggle(id,'Ablegen');await page.locator('#characterClose').click();await page.click('#selectHunter');await page.click('#characterOpen');await page.getByRole('button',{name:'Tier 2 Gear'}).click();await ring('life_ring').hover();assert.match(await page.locator('#characterTooltip').innerText(),/Kein Setbonus für Jäger/);assert.doesNotMatch(await page.locator('#characterTooltip').innerText(),/Übersprünge/);await page.locator('#characterClose').click();
+ console.log('Real imported game: armor, weapon and jewelry right-click enhancement and reload passed');
+};

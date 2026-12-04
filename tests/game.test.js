@@ -144,17 +144,17 @@ test("materials are collected in the level and a run's banked stones upgrade the
   profile.weapon=6;profile.materials.Xir=2;
   assert.equal(forge.enhance(profile,()=>0).after,8);assert.equal(profile.materials.Xir,1);
   profile.weapon=6;assert.equal(forge.enhance(profile,()=>0).after,8);
-  profile.weapon=10;assert.equal(forge.enhance(profile),null);
+  profile.weapon=forge.maxUpgrade;assert.equal(forge.enhance(profile),null);
   assert.deepEqual([0,2,3,5,6,8,9].map(forge.stone),["Elrue","Elrue","Lix","Lix","Xir","Xir","Karis"]);
 });
 test("enhancement success and failure follow configured probabilities and preserve the maximum level",()=>{
   const forge=require("../forge");
-  for(let level=0;level<10;level++){
+  for(let level=0;level<forge.maxUpgrade;level++){
     const profile=forge.fresh(),stone=forge.stone(level);profile.weapon=level;profile.materials[stone]=1;
     const result=forge.enhance(profile,()=>.99);assert.equal(result.after,forge.success[level]>.99?level+1:level);
     assert.equal(profile.materials[stone],0);
     const doubled=forge.fresh();doubled.weapon=level;doubled.materials[stone]=1;
-    assert.equal(forge.enhance(doubled,()=>0).after,Math.min(10,level+2));
+    assert.equal(forge.enhance(doubled,()=>0).after,Math.min(forge.maxUpgrade,level+2));
   }
 });
 test("experience and each upgrade material remain independently collectible",()=>{
@@ -180,8 +180,11 @@ test("enhanced staff increases damage of every spell and resets for the next run
     if(kind==="lightning"||kind==="aura")return 1000-enemy.hp;
     const shot=r.shots.find(s=>s.kind===kind);assert(shot);return shot.damage;
   }
-  for(const kind of ["bolt","fire","ice","lightning","aura"])
-    assert.equal(damage(kind,bonus)-damage(kind,0),bonus,kind);
+  for(const kind of ["bolt","fire","ice","lightning","aura"]){
+    const skill=require('../balancing').player.skills.mage, factor=kind==='bolt'?skill.power_weapon_modifier:skill[kind].weapon_modifier;
+    const base=require('../balancing').player.weapon_power.shortstaff*factor, enhanced=(require('../balancing').player.weapon_power.shortstaff+bonus)*factor;
+    assert.equal(damage(kind,bonus)-damage(kind,0),kind==='lightning'||kind==='aura'?Math.round(enhanced)-Math.round(base):enhanced-base,kind);
+  }
   const r=create();r.start(bonus,10);r.start();assert.equal(r.weaponBonus,0);
 });
 test("all twenty mage levels have usable choices, learn distinct spells, and stop at the cap",()=>{

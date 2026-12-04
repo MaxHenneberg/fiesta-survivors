@@ -3,7 +3,7 @@ const forge=require('../forge'),balance=require('../balancing');
 function mount(tier){
  const calls=[],nodes={},slots=[];
  const ctx={clearRect(){},drawImage(img){calls.push(['image',img.src])},save(){},restore(){},strokeText(){},fillText(value){calls.push(['text',value])}};
- function node(id){return nodes[id]||=( {id,style:{setProperty(){}},dataset:{},classList:{toggle(){},remove(){}},setAttribute(){},addEventListener(){},append(el){slots.push(el)},focus(){},previousElementSibling:{},getContext(){return ctx}} )}
+ function node(id){return nodes[id]||=( {id,style:{setProperty(){}},dataset:{},classList:{toggle(){},remove(){}},setAttribute(){},addEventListener(){},append(el){if(id==='forgeBoard')slots.push(el)},replaceChildren(){},focus(){},previousElementSibling:{},getContext(){return ctx}} )}
  class Image {constructor(){this.complete=true;this.naturalWidth=32}addEventListener(){}}
  const document={getElementById:node,createElement:()=>node('slot'+slots.length)};
  const window={FiestaForge:forge};vm.runInNewContext(fs.readFileSync(require.resolve('../forge-ui.js'),'utf8'),{window,document,Image,Math});

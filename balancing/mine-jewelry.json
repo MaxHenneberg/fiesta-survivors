@@ -25,7 +25,13 @@
       "per_level": 5
     }
   },
-  "mage_cooldown_multiplier": 0.8,
+  "lightning_set": {
+    "extra_jumps": 2,
+    "pulse_interval": 1,
+    "pulse_duration": 3,
+    "pulse_radius": 2,
+    "pulse_damage_modifier": 0.25
+  },
   "encounters": {
     "mine_first": {
       "chance": 0.05,
