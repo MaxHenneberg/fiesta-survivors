@@ -222,7 +222,7 @@
       Object.assign(this,{phase:"ready",time:0,kills:0,level:1,xp:0,need:balance().character[1].xp_needed,wave:1,
         player:{...point,angle:0,move:false,hp:balance().character[1].hp,maxHP:balance().character[1].hp,power:balance().player.classes.mage.power,interval:balance().player.attack_interval,bolts:1,fire:0,ice:0,lightning:0,
           aura:0,magnet:balance().player.magnet_radius,speed:balance().player.movement.speed,inv:0,dash:0,dashMax:balance().player.movement.dash_cooldown,dashTime:0,dx:0,dy:-1},
-        enemies:[],shots:[],enemyShots:[],gems:[],materials:{Elrue:0,Lix:0,Xir:0,Karis:0},effects:[],events:[],ranks:{},choices:[],nextId:0,
+        enemies:[],shots:[],enemyShots:[],meleeActions:[],gems:[],materials:{Elrue:0,Lix:0,Xir:0,Karis:0},effects:[],events:[],ranks:{},choices:[],nextId:0,
         damageMeter:{startedAt:0,totals:{}},spawnClock:0,hunterCastUntil:0,meleeCastUntil:0,attackClock:balance().player.initial_attack_delay,pulseClock:balance().player.initial_aura_delay,spellClocks:{fire:0,ice:0,lightning:0},bossRewards:[],jewelry:{hp:0,damage:0,lightningJumps:false,lightningPulse:false},bossOnly:false,bossSent:false,boss:null,lastEcho:null,routeClock:0});
       this.dungeon=null;
       if(['specialization','mine'].includes(this.area)&&this.nav.rooms){
@@ -1210,24 +1210,32 @@
       const key=next.slice(classId.length+1),config=skills[key],clip=this.meleeClips?.[classId]?.skills?.[next];
       this.spellClocks[next]=this.skillCooldown(config,p[next]);
       const duration=Math.min(clip?.duration||skills.cast_interval,skills.cast_interval);
-      this.animateCast(next,target);p.cast.duration=duration;this.meleeCastUntil=this.time+duration;
-      if(key==='heal'){p.hp=Math.min(p.maxHP,p.hp+p.maxHP*config.heal_fraction*(1+(p[next]-1)*.2));return;}
-      if(key==='blessing'||key==='mental'){p[next+'Until']=this.time+config.duration;return;}
-      if(key==='taunt'){target.tauntedUntil=this.time+3;return;}
-      const hits=key==='triple'?3:key==='wield'?2:1,damage=this.skillDamage(config,p[next])/hits,trigger=key==='triple'||key==='wield';
-      const extra=trigger&&this.jewelry.lightningJumps?nearby.filter(n=>n.e!==target&&n.e.hp>0&&Math.hypot(n.e.x-target.x,n.e.y-target.y)<balance().player.skills.mage.lightning.range).slice(0,balance().jewelry.lightning_set.extra_jumps).map(n=>n.e):[];
-      for(const enemy of [target,...extra]){
-        let landed=false;for(let i=0;i<hits&&enemy.hp>0;i++)landed=this.hit(enemy,damage,false,next)||landed;
-        if(trigger&&landed)this.setLightningPulse(enemy,damage*hits);
-      }
-      if(target.hp>0&&key==='sever')target.fighter_weakenedUntil=this.time+config.status_duration;
-      if(target.hp>0&&key==='red')target.fighter_exposedUntil=this.time+config.status_duration;
-      if(target.hp>0&&key==='stun')this.stun(target,config.status_duration);
+      const rate=clip?duration/clip.duration:1,release=(clip?.release||0)*rate;
+      this.animateCast(next,target,(clip?.castTime||0)*rate);p.cast.duration=duration;this.meleeCastUntil=this.time+duration;
+      const action=()=>{
+        if(key==='heal'){p.hp=Math.min(p.maxHP,p.hp+p.maxHP*config.heal_fraction*(1+(p[next]-1)*.2));return;}
+        if(key==='blessing'||key==='mental'){p[next+'Until']=this.time+config.duration;return;}
+        if(!target||target.hp<=0||(release>0&&(!this.enemies.includes(target)||Math.hypot(target.x-p.x,target.y-p.y)>skills.range+.5)))return;
+        if(key==='taunt'){target.tauntedUntil=this.time+3;return;}
+        const hits=key==='triple'?3:key==='wield'?2:1,damage=this.skillDamage(config,p[next])/hits,trigger=key==='triple'||key==='wield';
+        const extra=trigger&&this.jewelry.lightningJumps?nearby.filter(n=>n.e!==target&&n.e.hp>0&&Math.hypot(n.e.x-target.x,n.e.y-target.y)<balance().player.skills.mage.lightning.range).slice(0,balance().jewelry.lightning_set.extra_jumps).map(n=>n.e):[];
+        for(const enemy of [target,...extra]){
+          if(release>0&&!this.enemies.includes(enemy))continue;
+          let landed=false;for(let i=0;i<hits&&enemy.hp>0;i++)landed=this.hit(enemy,damage,false,next)||landed;
+          if(trigger&&landed)this.setLightningPulse(enemy,damage*hits);
+        }
+        if(target.hp>0&&key==='sever')target.fighter_weakenedUntil=this.time+config.status_duration;
+        if(target.hp>0&&key==='red')target.fighter_exposedUntil=this.time+config.status_duration;
+        if(target.hp>0&&key==='stun')this.stun(target,config.status_duration);
+      };
+      if(release>0)this.meleeActions.push({at:this.time+release,action});else action();
     }
     tick(dt,input={x:0,y:0}){
       if(this.phase!=="playing")return;
       const p=this.player;
       this.time+=dt;
+      for(const queued of this.meleeActions.filter(item=>item.at<=this.time))queued.action();
+      this.meleeActions=this.meleeActions.filter(item=>item.at>this.time);
       const nextWave=waveAt(this.area,this.combatTime()).index;
       if(!this.dungeon&&nextWave!==this.wave){this.wave=nextWave;this.events.push("wave");}
       p.inv=Math.max(0,p.inv-dt);p.dash=Math.max(0,p.dash-dt);p.dashTime=Math.max(0,p.dashTime-dt);
@@ -1341,9 +1349,15 @@
       nearby.sort((a,b)=>a.dist-b.dist);
       if(this.classId==="hunter")this.castHunter(dt,nearby);else if(meleeUpgrades[this.classId])this.castMelee(dt,nearby);else this.castSpells(dt,nearby);
       const basicTargets=meleeUpgrades[this.classId]?nearby.filter(n=>n.dist<=balance().player.skills[this.classId].range):nearby;
-      if(this.attackClock<=0&&basicTargets.length){
+      if(this.attackClock<=0&&basicTargets.length&&(!meleeUpgrades[this.classId]||this.time>=this.meleeCastUntil)){
         this.attackClock=p.interval;
-        if(meleeUpgrades[this.classId]){this.animateCast('melee_basic',basicTargets[0].e);this.hit(basicTargets[0].e,this.basicDamage(),false,'melee_basic');}
+        if(meleeUpgrades[this.classId]){
+          const target=basicTargets[0].e,clip=this.meleeClips?.[this.classId],duration=Math.min(clip?.duration||p.interval,p.interval),release=clip?(clip.release||0)*duration/clip.duration:0;
+          this.animateCast('melee_basic',target);
+          p.cast.duration=duration;this.meleeCastUntil=this.time+duration;
+          const action=()=>{if(this.enemies.includes(target)&&target.hp>0&&Math.hypot(target.x-p.x,target.y-p.y)<=balance().player.skills[this.classId].range+.5)this.hit(target,this.basicDamage(),false,'melee_basic');};
+          if(release>0)this.meleeActions.push({at:this.time+release,action});else action();
+        }
         else{
         const basic=this.classId==="hunter"?"hunter_arrow":"bolt";this.animateCast(basic,basicTargets[0].e);
         for(let i=0;i<p.bolts;i++){

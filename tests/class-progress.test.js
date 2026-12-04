@@ -115,6 +115,32 @@ test('cleric heal respects maximum health and fighter stun expires',()=>{
   const enemy={x:fighter.player.x+1,y:fighter.player.y,type:'slime',hp:200,maxHP:200,hit:0,id:1};fighter.castMelee(0,[{e:enemy,dist:1}]);assert.equal(enemy.stunnedUntil,fighter.time+5);
 });
 
+test('melee damage waits for the authored hit marker and skips a removed target',()=>{
+  const nav=new Harbor({x:-10,y:-10,w:20,h:20,step:1,bits:Buffer.alloc(50).toString('base64'),spawn:{x:0,y:0}});
+  for(const state of ['present','removed','out_of_range']){
+    const run=new Run(nav,()=>.9);run.start(0,0,0,'fighter');run.player.fighter_triple=1;
+    run.meleeClips={fighter:{skills:{fighter_triple:{duration:1,release:.4,castTime:.1}}}};
+    const enemy={x:run.player.x+1,y:run.player.y,type:'slime',hp:200,maxHP:200,hit:0,id:1};run.enemies=[enemy];
+    run.castMelee(0,[{e:enemy,dist:1}]);assert.equal(enemy.hp,200);
+    run.spawnClock=999;run.attackClock=999;run.tick(.19);assert.equal(enemy.hp,200);
+    if(state==='removed')run.enemies=[];
+    if(state==='out_of_range')enemy.x=run.player.x+8;
+    run.tick(.02);
+    if(state!=='present')assert.equal(enemy.hp,200);else assert(enemy.hp<200);
+  }
+});
+
+test('basic melee attacks also wait for their scaled hit marker',()=>{
+  const nav=new Harbor({x:-10,y:-10,w:20,h:20,step:1,bits:Buffer.alloc(50).toString('base64'),spawn:{x:0,y:0}});
+  for(const removed of [false,true]){
+    const run=new Run(nav,()=>.9);run.start(0,0,0,'cleric');run.meleeClips={cleric:{duration:1,release:.4,skills:{}}};
+    const enemy={x:run.player.x+1,y:run.player.y,type:'slime',hp:200,maxHP:200,hit:0,id:1};run.enemies=[enemy];run.spawnClock=999;run.attackClock=0;
+    run.tick(.01);assert.equal(enemy.hp,200);run.tick(.27);assert.equal(enemy.hp,200);
+    if(removed)run.enemies=[];
+    run.tick(.02);if(removed)assert.equal(enemy.hp,200);else assert(enemy.hp<200);
+  }
+});
+
 test('class set bonuses add targets and lightning pulses only to their matching attacks',()=>{
   for(const [cls,attack] of [['fighter','fighter_triple'],['cleric','cleric_wield'],['hunter','hunter_multi']]){
     const nav=new Harbor({x:-10,y:-10,w:20,h:20,step:1,bits:Buffer.alloc(50).toString('base64'),spawn:{x:0,y:0}});

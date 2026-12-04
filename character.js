@@ -155,7 +155,7 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
       if(sprite)bag.style.backgroundImage='url("'+sprite[selected?'on':'off']+'")';
     }
     $("characterEmpty").hidden=true;
-    $("characterHelp").textContent=selection?"Rechtsklick: Gegenstand verstärken":tier===2?"Grau: noch nicht gefunden · Schmuck und Seelenteile für Optionen anklicken":"Grau: noch nicht gefunden · Anklicken: anlegen";
+    $("characterHelp").textContent=selection?"Rechtsklick: Gegenstand verstärken":tier===2?"Grau: noch nicht gefunden · Ausrüstung für Optionen anklicken":"Grau: noch nicht gefunden · Anklicken: anlegen";
     const extraIds=Object.values(FiestaForge.armorCatalog.variants).flat().filter(key=>armorItem(key)?.classId===id);
     const extra=[...extraIds.map(key=>({key})),...[...gear.armor].sort((a,b)=>a-b).map(level=>({level}))];
     const pages=tier===1?1+Math.ceil(extra.length/slots.length):1;

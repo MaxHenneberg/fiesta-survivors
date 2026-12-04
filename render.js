@@ -307,6 +307,7 @@
             elapsed-=candidate.duration;
           }
         }
+        else if(melee&&cast.kind==='melee_basic'&&cast.duration)elapsed*=melee.duration/cast.duration;
         const clip=skill?phase:key==='hunter'?(cross?this.assets.hunterAttack?.crossbow:this.assets.hunterAttack):melee||this.assets.spells[cast.kind];
         if(clip&&elapsed<clip.duration){
           const sample=elapsed/clip.duration*(clip.count-1);

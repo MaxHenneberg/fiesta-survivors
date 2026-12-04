@@ -26,7 +26,9 @@ def melee_actor(class_id):
     ]:
         seq = game.read(directory / name).roots[0]
         clips.extend(game.poses(data, seq, count, loop=loop))
-    attack = dict(start=22, count=12, duration=seq.stop_time-seq.start_time)
+    attack_duration=seq.stop_time-seq.start_time
+    attack = dict(start=22, count=12, duration=attack_duration,
+                  release=next((key.time for key in seq.text_keys.text_keys if key.value.lower()==b'hit'),attack_duration))
     game.selection_animations[class_id] = game.selection_clips(data, prefix, clips)
     attack['skills']={}
     for skill,name in SKILLS[class_id].items():
@@ -34,9 +36,10 @@ def melee_actor(class_id):
         duration=seq.stop_time-seq.start_time
         count=max(3,round(duration*12)+1)
         release=next((key.time for key in seq.text_keys.text_keys if key.value.lower()==b'hit'),duration)
+        cue=next((key.time for key in seq.text_keys.text_keys if key.value.startswith(b'AE00')),0)
         phase=dict(start=len(clips),count=count,duration=duration)
         clips.extend(game.poses(data,seq,count,loop=False))
-        attack['skills'][skill]=dict(phases=[phase],duration=duration,release=release,castTime=0)
+        attack['skills'][skill]=dict(phases=[phase],duration=duration,release=release,castTime=cue)
     chunks = []
     armor_parts = {}
     for g in data.blocks:
