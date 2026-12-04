@@ -30,6 +30,16 @@ FILES = {
     "hunter_multi_release": ("MultiShotReadyBow2ed", None, None),
     "hunter_aim": ("StaWindChargeLCSw1", None, None),
     "hunter_protection": ("WolfClaw3rd", None, None),
+    # ActionEffectInfo entries referenced by the native Fighter/Cleric KF text keys.
+    "fighter_triple": ("TriPleHitSw1", None, None),
+    "fighter_sever": ("SeverBoneOne", None, None),
+    "fighter_red": ("RedSlash", None, None),
+    "fighter_stun": ("BattleBlow", None, None),
+    "fighter_taunt": ("SnearKick", None, None),
+    "cleric_wield": ("WieldSw1_Ex1", None, None),
+    "cleric_heal": ("HealingStart", None, None),
+    "cleric_blessing": ("BlessingStart", None, None),
+    "cleric_mental": ("MentalShoutStart", None, None),
     "bolt": ("MagicMissileReady_CS", "MagicMissileShot", "MagicMissileDem"),
     "fire": ("FireBoltSw1_CS", "FireBoltSho1", "FireBoltLEA1"),
     "ice": ("IceBoltSw1_CS", "IceBoltSho1", "IceBoltLEA1"),
@@ -252,7 +262,7 @@ FILES.update({
     "stormCast": (None,None,"SW_SCitrie_Skill05_W"),
 })
 def spell_effects():
-    effects = {kind:{stage:native_effect(name, scoped=kind.startswith(("hunter_", "enemy_", "boss")) or kind in ("iceTail","iceMeteor","stormTail","stormCast")) for stage,name in zip(("cast","flight","impact"),names) if name}
+    effects = {kind:{stage:native_effect(name, scoped=kind.startswith(("hunter_", "fighter_", "cleric_", "enemy_", "boss")) or kind in ("iceTail","iceMeteor","stormTail","stormCast")) for stage,name in zip(("cast","flight","impact"),names) if name}
                for kind,names in FILES.items()}
     effects["lightningPulse"] = {"impact":native_effect("LightningBoltLEA1_CS", scoped=True)}
     effects["mineTornado"] = {"flight":native_effect("SW_Tornado","reschar/SW_Tornado",True,

@@ -3,7 +3,7 @@
 const exporters = {
   common: ["export_fiesta", "export_spells"],
   world: ["export_bay", "export_shadow", "export_mine"],
-  game: ["export_menu", "export_forge", "export_character", "export_worldmap", "export_hunter", "export_armor"]
+  game: ["export_menu", "export_forge", "export_character", "export_worldmap", "export_hunter", "export_melee", "export_armor"]
 };
 
 async function resource(path) {

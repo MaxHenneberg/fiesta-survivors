@@ -216,6 +216,7 @@
       const fogClip=shadow?.fog?{fog:{flight:shadow.fog}}:{};
       const weaponClips=Object.fromEntries(Object.entries(assets.weaponEffects||{}).map(([level,clip])=>["weapon"+level,{flight:clip}]));
       for(const [level,clip] of Object.entries(assets.hunterWeaponEffects||{}))weaponClips["hunterWeapon"+level]={flight:clip};
+      for(const [level,clip] of Object.entries(assets.fighterWeaponEffects||{}))weaponClips["fighterWeapon"+level]={flight:clip};
       this.spellEffects=new FiestaSpellEffects(this,{...assets.spellEffects,...fogClip,...weaponClips,...(assets.dropEffect?{drop:{flight:assets.dropEffect}}:{})},binary);
       this.scene=assets.scene.map(m=>this.mesh(m));
       this.scenes={roumen:this.scene,...Object.fromEntries(Object.entries(assets.maps||{}).map(([id,map])=>[id,map.scene.map(m=>this.mesh(m))]))};
@@ -276,7 +277,7 @@
       attr("aNormal",m.n,3,gl.BYTE,true);attr("aUV",m.uv,2,gl.FLOAT);
       gl.uniform4f(l.uObject,x,y,z+(this.drawOnTerrain?this.groundHeight(x,y):0),angle);gl.uniform3f(l.uAnim,f[2],scale,mode===3?1:0);
       gl.uniform4f(l.uSurface,mode,hit,this.step,occlude?1:0);
-      const glow=m.effectAnchors?this.assets.weaponTextures?.[this.weaponLevel]:m.weaponId&&this.assets.hunterWeaponTextures?.[this.weaponLevel];
+      const glow=m.effectAnchors?this.assets.weaponTextures?.[this.weaponLevel]:m.weaponId&&(this.currentClass==='fighter'?this.assets.weaponTextures:this.assets.hunterWeaponTextures)?.[this.weaponLevel];
       gl.uniform1f(l.uWeaponGlow,glow?1:0);
       if(glow){gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,this.textures[glow]);gl.activeTexture(gl.TEXTURE0);}
       const armorName=this.armorLevel>15?"enchanter":this.armorLevel>10?"wizardly":this.armorLevel>5?"silk":"magic";
@@ -297,7 +298,7 @@
       const count=idle||seated?6:10,base=seated?16:cross?(idle?44:34):idle?10:0,f=((phase%1)+1)%1*count;
       const frame=selectionFrame||[base+Math.floor(f),base+(Math.floor(f)+1)%count,f%1];
       if(cast){
-        const skill=key==='hunter'&&this.assets.hunterAttack?.skills?.[cross?'crossbow':'bow']?.[cast.kind];
+        const melee=this.assets.meleeAttack?.[key],skill=key==='hunter'?this.assets.hunterAttack?.skills?.[cross?'crossbow':'bow']?.[cast.kind]:melee?.skills?.[cast.kind];
         let elapsed=cast.elapsed,phase;
         if(skill){
           elapsed*=skill.duration/cast.duration;
@@ -306,7 +307,7 @@
             elapsed-=candidate.duration;
           }
         }
-        const clip=skill?phase:key==='hunter'?(cross?this.assets.hunterAttack?.crossbow:this.assets.hunterAttack):this.assets.spells[cast.kind];
+        const clip=skill?phase:key==='hunter'?(cross?this.assets.hunterAttack?.crossbow:this.assets.hunterAttack):melee||this.assets.spells[cast.kind];
         if(clip&&elapsed<clip.duration){
           const sample=elapsed/clip.duration*(clip.count-1);
           const i=Math.floor(sample);
@@ -351,7 +352,7 @@
       gl.uniform4f(l.uCamera,0,0,1.83,0);gl.uniform4f(l.uView,1.8,1.8,0,1);gl.uniform2f(l.uViewport,size,size);
       gl.uniform1f(l.uDungeon,0);gl.uniform1f(l.uMirror,mirror?1:0);gl.activeTexture(gl.TEXTURE0);
       const weaponAnchor=this.weaponAnchor;
-      this.actor(classId==='hunter'?'hunter':'mage',0,0,0,2.18,0,0,true);
+      this.actor(classId,0,0,0,2.18,0,0,true);
       gl.uniform1f(l.uMirror,0);
       this.weaponAnchor=weaponAnchor;
       const pixels=new Uint8Array(size*size*4),image=canvas.getContext('2d').createImageData(size,size);gl.readPixels(0,0,size,size,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
@@ -383,7 +384,7 @@
         gl.uniform4fv(l["uFogRoom[0]"],run.nav.rooms.slice(0,3).flatMap(room=>room.bounds));
         gl.uniform3fv(l.uFogDepth,[0,1,2].map(i=>i<state.cleared.length?Math.max(0,run.time-state.cleared[i]-.8)*1.35:-1));
       }
-      this.weaponLevel=title?0:run.weaponLevel;this.currentWeapon=title?'longbow':run.weaponId||(run.classId==='hunter'?'shortbow':'shortstaff');this.armorLevel=run.armorLevel||0;this.armorEquipment=run.armorEquipment||{};
+      this.weaponLevel=title?0:run.weaponLevel;this.currentClass=run.classId;this.currentWeapon=title?'longbow':run.weaponId||(run.classId==='hunter'?'shortbow':'shortstaff');this.armorLevel=run.armorLevel||0;this.armorEquipment=run.armorEquipment||{};
       if(title||run.phase==="playing")this.step+=dt;
       if(title){
         const portrait=this.w<=700&&this.h>520;
@@ -412,7 +413,8 @@
         // The actor origins and orientation come from Avatar0/1/2 in selectBack.nif.
         const placements=this.assets.selectionSlots;
         this.selectionProgress ||= {};
-        for(const [id,slot] of [['mage',0],['hunter',1]]){
+        for(const [id,slot] of [['mage',0],['hunter',1],[this.selectedClass==='cleric'?'cleric':'fighter',2]]){
+          if(!this.actors[id]||!this.assets.selectionClips[id])continue;
           const {position:[x,y,z],angle}=placements[slot],gear=this.titleGear?.(id);
           this.armorLevel=gear?.equippedArmor||0;this.armorEquipment=gear?.equippedArmorSlots||{};
           const clips=this.assets.selectionClips[id][slot],chosen=this.selectedClass===id;
@@ -425,7 +427,8 @@
           const frame=[clip.start+Math.floor(sample),clip.start+(loop?(Math.floor(sample)+1)%clip.count:Math.min(Math.floor(sample)+1,clip.count-1)),sample%1];
           this.actor(id,x,y,z,2.2,angle,this.step*.38,false,0,true,null,frame);
           const [sx,top]=this.screen(x,y,z+2.2),[,bottom]=this.screen(x,y,z);
-          const target=document.getElementById(id==='mage'?'selectMage':'selectHunter');
+          const target=document.getElementById(id==='mage'?'selectMage':id==='hunter'?'selectHunter':'selectMelee');
+          if(id==='fighter'||id==='cleric'){target.setAttribute('aria-label',(id==='fighter'?'Krieger':'Kleriker')+' auswählen');target.firstElementChild.textContent=id==='fighter'?'Krieger':'Kleriker';target.setAttribute('aria-pressed',String(chosen));}
           const width=this.px*1.8;
           Object.assign(target.style,{left:(sx-width/2)+'px',top:top+'px',width:width+'px',height:Math.max(44,bottom-top)+'px'});
         }
@@ -484,7 +487,7 @@
       if(!title&&run.area==="mine"){
         actors.push(...(run.dungeon?.npcs||[]));
       }
-      if(!title)actors.push({type:run.classId==='hunter'?'hunter':'mage',x:p.x,y:p.y,z:0,h:2.18,angle:p.angle,hit:0,seed:0});
+      if(!title)actors.push({type:run.classId,x:p.x,y:p.y,z:0,h:2.18,angle:p.angle,hit:0,seed:0});
       // The original corridor vaults can sit between the overhead camera and
       // a fighter. Preserve character depth against other actors in the dark.
       if(state?.darkness>.1)gl.clear(gl.DEPTH_BUFFER_BIT);
@@ -493,7 +496,7 @@
       gl.disable(gl.BLEND);gl.depthMask(true);
       this.weaponAnchor=null;
       for(const a of actors){
-        const player=a.type==="mage"||a.type==="hunter";
+        const player=['mage','hunter','fighter','cleric'].includes(a.type);
         const cast=player&&p.cast?{...p.cast,elapsed:run.time-p.cast.start}:null;
         const attack=this.assets.enemyAttacks?.[a.type],elapsed=run.time-(a.attackStart??-Infinity);
         const stunned=a.stunnedUntil>run.time;
@@ -507,7 +510,7 @@
         const tint=a.stationary&&a.color?a.color.match(/[a-f0-9]{2}/gi).map(hex=>parseInt(hex,16)/255):[0,0,0];
         gl.uniform3f(l.uEchoTint,...tint);
         gl.uniform1f(l.uMirror,a.type==="mirror"?1:0);
-        this.actor(a.type==='mirror'?(a.classId==='hunter'?'hunter':'mage'):(FiestaGame.creatures[a.type]?.model||a.type),a.x,a.y,a.z+.09,a.h,a.angle,this.step*(player?(p.move?1.75:.5):1.5)+a.seed,idle,a.hit>0?.75:0,false,cast,attackFrame);
+        this.actor(a.type==='mirror'?a.classId:(FiestaGame.creatures[a.type]?.model||a.type),a.x,a.y,a.z+.09,a.h,a.angle,this.step*(player?(p.move?1.75:.5):1.5)+a.seed,idle,a.hit>0?.75:0,false,cast,attackFrame);
         gl.uniform1f(l.uMirror,0);
       }
       gl.uniform3f(l.uEchoTint,0,0,0);
@@ -606,12 +609,13 @@
       if(time<start)return null;
       const hunter=actor.type==="mirror"&&actor.classId==="hunter";
       const weapon=(globalThis.FiestaForge?.weaponType(this.currentWeapon)||this.currentWeapon)==="crossbow"?"crossbow":"bow";
+      const melee=actor.type==='mirror'&&this.assets.meleeAttack?.[actor.classId];
       const clip=hunter?this.assets.hunterAttack?.skills?.[weapon]?.[skill.id]:
-        actor.type==="mirror"?this.assets.spells[skill.id]:this.assets.bossAttacks?.[skill.id];
+        melee?melee.skills?.[skill.id]:actor.type==="mirror"?this.assets.spells[skill.id]:this.assets.bossAttacks?.[skill.id];
       if(!clip)return null;
 
       // Fit the authored release marker to the gameplay impact; preserve follow-through.
-      const release=hunter?clip.release:clip.duration*clip.impact;
+      const release=hunter||melee?clip.release:clip.duration*clip.impact;
       const hit=Math.max(.15,Math.min(clip.duration,Number.isFinite(release)?release:clip.duration*.75));
       let elapsed=time<impact?hit*(time-start)/(impact-start):
         hit+(clip.duration-hit)*(time-impact)/(end-impact);

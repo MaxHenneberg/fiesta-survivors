@@ -64,5 +64,17 @@
     "base_chance": 1,
     "boss_only": false,
     "category": "experience"
+  },
+  "roumensword": {
+    "category": "weapon",
+    "class": "fighter",
+    "boss_only": true,
+    "base_chance": 1
+  },
+  "roumenmace": {
+    "category": "weapon",
+    "class": "cleric",
+    "boss_only": true,
+    "base_chance": 1
   }
 }

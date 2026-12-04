@@ -51,6 +51,13 @@
     {id:"hunter_aim",name:"Ziel der Natur",text:"Ruft die Macht der Natur und erhöht vorübergehend die Chance auf kritische Treffer.",get max(){return balance().player.upgrade_max_ranks.hunter_aim},apply:s=>s.hunter_aim++},
     {id:"hunter_protection",name:"Schutz der Natur",text:"Senkt vorübergehend die Bedrohung und verlangsamt die Verfolgung.",get max(){return balance().player.upgrade_max_ranks.hunter_protection},apply:s=>s.hunter_protection++}
   ];
+  const meleeUpgrades={
+    fighter:[['triple','Dreifachschlag','Trifft einen nahen Gegner dreimal.'],['sever','Knochenhobel','Schwächt den Angriff eines nahen Gegners.'],['red','Todeshieb','Senkt die Verteidigung eines nahen Gegners.'],['stun','Erschütternder Angriff','Betäubt einen nahen Gegner.'],['taunt','Spöttischer Tritt','Verspottet einen nahen Gegner.']],
+    cleric:[['wield','Doppelschlag','Trifft einen nahen Gegner zweimal.'],['heal','Heilung','Stellt eigene Lebenspunkte wieder her.'],['blessing','Segnung','Erhöht vorübergehend Angriff und Verteidigung.'],['mental','Standhalten','Erhöht vorübergehend die Verteidigung gegen Fernangriffe.']]
+  };
+  for(const [classId,skills] of Object.entries(meleeUpgrades))meleeUpgrades[classId]=skills.map(([key,name,text])=>{
+    const id=classId+'_'+key;return {id,name,text,get max(){return balance().player.upgrade_max_ranks[id]},apply:player=>player[id]++};
+  });
   const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
   const bossSkills = {
     kingslime: [
@@ -100,6 +107,10 @@
       hunter_multi:{id:"hunter_multi",name:"Mehrfachschuss-Echo",hint:"Aus dem Fächer laufen",windup:1.35,shape:"cone",radius:10,spread:.78,damage:1.15}
     }
   };
+  for(const classId of ['fighter','cleric']){
+    mirrorAttacks[classId]={};
+    for(const skill of meleeUpgrades[classId])mirrorAttacks[classId][skill.id]={id:skill.id,name:skill.name+' · Echo',hint:'Seitlich ausweichen',windup:1.3,shape:'cone',radius:4,spread:1.2,damage:1.15};
+  }
   const mirrorColors=[
     {color:"#ff737c",symbol:"◆",name:"Rot"},
     {color:"#7ed2ff",symbol:"●",name:"Blau"},
@@ -212,7 +223,7 @@
         player:{...point,angle:0,move:false,hp:balance().character[1].hp,maxHP:balance().character[1].hp,power:balance().player.classes.mage.power,interval:balance().player.attack_interval,bolts:1,fire:0,ice:0,lightning:0,
           aura:0,magnet:balance().player.magnet_radius,speed:balance().player.movement.speed,inv:0,dash:0,dashMax:balance().player.movement.dash_cooldown,dashTime:0,dx:0,dy:-1},
         enemies:[],shots:[],enemyShots:[],gems:[],materials:{Elrue:0,Lix:0,Xir:0,Karis:0},effects:[],events:[],ranks:{},choices:[],nextId:0,
-        damageMeter:{startedAt:0,totals:{}},spawnClock:0,hunterCastUntil:0,attackClock:balance().player.initial_attack_delay,pulseClock:balance().player.initial_aura_delay,spellClocks:{fire:0,ice:0,lightning:0},bossRewards:[],jewelry:{hp:0,damage:0,lightningJumps:false,lightningPulse:false},bossOnly:false,bossSent:false,boss:null,lastEcho:null,routeClock:0});
+        damageMeter:{startedAt:0,totals:{}},spawnClock:0,hunterCastUntil:0,meleeCastUntil:0,attackClock:balance().player.initial_attack_delay,pulseClock:balance().player.initial_aura_delay,spellClocks:{fire:0,ice:0,lightning:0},bossRewards:[],jewelry:{hp:0,damage:0,lightningJumps:false,lightningPulse:false},bossOnly:false,bossSent:false,boss:null,lastEcho:null,routeClock:0});
       this.dungeon=null;
       if(['specialization','mine'].includes(this.area)&&this.nav.rooms){
         this.dungeon={room:0,elapsed:0,cleared:[],crossing:false,darkness:0,poisonDamage:0};
@@ -223,8 +234,8 @@
     }
     start(weaponBonus=0,weaponLevel=0,defense=0,classId="mage",weaponType="bow",{bossOnly=false,jewelry={hp:0,damage:0,lightningJumps:false,lightningPulse:false}}={}){
       this.reset();
-      this.classId=classId==="hunter"?"hunter":"mage";
-      this.weaponId=this.classId==="hunter"?"shortbow":"shortstaff";
+      this.classId=['mage','hunter','fighter','cleric'].includes(classId)?classId:'mage';
+      this.weaponId={mage:'shortstaff',hunter:'shortbow',fighter:'shortsword',cleric:'shortmace'}[this.classId];
       this.weaponType=weaponType;this.weaponLevel=weaponLevel;this.weaponBonus=weaponBonus;
       this.bossOnly=bossOnly;this.player.defense=Math.max(0,defense);this.player.power+=weaponBonus;
       if(this.classId==="hunter"){
@@ -233,6 +244,11 @@
         this.player.power+=hunter.power-mage.power;
         Object.assign(this.player,{hunter_aimed:0,hunter_power:0,hunter_bow:0,hunter_crossbow:0,hunter_dodge:0,
           hunter_poison:0,hunter_bone:0,hunter_multi:0,hunter_aim:0,hunter_protection:0});
+      }else if(meleeUpgrades[this.classId]){
+        const stats=balance().player.classes[this.classId];
+        this.player.hp=this.player.maxHP=this.player.maxHP*stats.hp_modifier;
+        this.player.power+=stats.power-balance().player.classes.mage.power;
+        for(const {id} of meleeUpgrades[this.classId])this.player[id]=0;
       }else this.ranks.power=1;
       this.setJewelry(jewelry,true);
       this.phase="playing";
@@ -256,7 +272,7 @@
       const stats=balance().character[this.level];
       this.need=stats.xp_needed;
       this.player.hp=this.player.maxHP=stats.hp*balance().player.classes[this.classId].hp_modifier+this.jewelry.hp;
-      const abilities=this.classId==="hunter"?hunterUpgrades:upgrades;
+      const abilities=this.classId==="hunter"?hunterUpgrades:meleeUpgrades[this.classId]||upgrades;
       for(const ability of abilities){
         for(let rank=this.ranks[ability.id]||0;rank<5;rank++)ability.apply(this.player);
         this.ranks[ability.id]=5;
@@ -595,11 +611,13 @@
         seed:this.random()*10,id:++this.nextId};
       this.enemies.push(e);return e;
     }
-    damagePlayer(damage,unavoidable=false,minimumFraction=0){
+    damagePlayer(damage,unavoidable=false,minimumFraction=0,rangedHit=false){
       const p=this.player,config=balance().player;
       if(!unavoidable&&p.inv>0)return false;
       if(!unavoidable&&p.hunter_dodge&&this.random()<p.hunter_dodge){p.inv=config.dodge_invulnerability;return false;}
-      const mitigated=damage*100/(100+(p.defense||0)*config.defense_coefficient);
+      const blessing=p.cleric_blessingUntil>this.time?1-config.skills.cleric.blessing.defense_bonus:1;
+      const mental=rangedHit&&p.cleric_mentalUntil>this.time?1-config.skills.cleric.mental.defense_bonus:1;
+      const mitigated=damage*blessing*mental*100/(100+(p.defense||0)*config.defense_coefficient);
       p.hp=Math.max(0,p.hp-Math.max(1,Math.ceil(mitigated),Math.ceil(p.maxHP*minimumFraction)));
       p.inv=config.invulnerability;
       this.events.push("hurt");
@@ -640,7 +658,7 @@
     }
     announceBossSkill(boss,skill){
       if(skill.id==="mirrorEcho"){
-        const fallback=this.classId==="hunter"?"hunter_power":"fire";
+        const fallback={hunter:'hunter_power',mage:'fire',fighter:'fighter_triple',cleric:'cleric_wield'}[this.classId];
         skill={...skill,...mirrorAttacks[this.classId][this.lastEcho?.id||fallback]};
       }
       const target=boss.type==="mirror"&&this.lastEcho?this.lastEcho:this.player;
@@ -1005,10 +1023,17 @@
       return Math.min(1,base+Math.min(skill.critical_max,skill.critical_chance+skill.critical_rank*(this.player.hunter_aim-1)));
     }
     resetDamageMeter(){this.damageMeter={startedAt:this.time,totals:{}};}
+    setLightningPulse(enemy,damage){
+      if(!this.jewelry.lightningPulse||enemy.hp<=0)return;
+      const set=balance().jewelry.lightning_set;
+      enemy.lightningPulse={nextAt:this.time+set.pulse_interval,expiresAt:this.time+set.pulse_duration,damage:damage*set.pulse_damage_modifier};
+    }
     hit(e,baseDamage,arrow=false,source=null,from=this.player){
       if(e.hp<=0||baseDamage<=0||e.maraPuzzle||this.gateBetween(from,e))return false;
       const critical=this.random()<this.criticalChance(arrow);
-      const damage=Math.max(0,Math.round(baseDamage*(1+this.jewelry.damage/100)*(critical?balance().player.critical.multiplier:1)));
+      const blessing=this.player.cleric_blessingUntil>this.time?1+balance().player.skills.cleric.blessing.damage_bonus:1;
+      const exposure=e.fighter_exposedUntil>this.time?1+balance().player.skills.fighter.red.damage_bonus:1;
+      const damage=Math.max(0,Math.round(baseDamage*blessing*exposure*(1+this.jewelry.damage/100)*(critical?balance().player.critical.multiplier:1)));
       if(source)this.damageMeter.totals[source]=(this.damageMeter.totals[source]||0)+damage;
       const life=critical?.95:.8;
       const rows=e.damageRows??=[];
@@ -1079,7 +1104,7 @@
       this.xp-=this.need;this.level++;this.need=balance().character[this.level].xp_needed;
       const max=balance().character[this.level].hp*balance().player.classes[this.classId].hp_modifier+this.jewelry.hp;this.player.hp=Math.min(max,this.player.hp+max-this.player.maxHP);this.player.maxHP=max;
       this.phase="upgrade";
-      const options=(this.classId==="hunter"?hunterUpgrades:upgrades).filter(u=>(this.ranks[u.id]||0)<u.max);
+      const options=(this.classId==="hunter"?hunterUpgrades:meleeUpgrades[this.classId]||upgrades).filter(u=>(this.ranks[u.id]||0)<u.max);
       if(!options.length){this.xp=0;this.phase="playing";return;}
       this.choices=[];
       while(this.choices.length<3 && options.length)this.choices.push(options.splice(Math.floor(this.random()*options.length),1)[0]);
@@ -1099,6 +1124,7 @@
       const p=this.player, previous=p.cast;
       if(mirrorAttacks[this.classId]?.[kind])this.lastEcho={id:kind,x:p.x,y:p.y};
       if(kind==="hunter_arrow" && previous && this.time<previous.start+previous.duration)return;
+      if(kind==='melee_basic' && previous && this.time<previous.start+(previous.duration||0))return;
       this.spellEffect(kind,"cast",p,{delay});
       // A simultaneous basic shot must leave the rarer elemental gesture visible.
       if(previous && previous.kind!=="bolt" && this.time-previous.start<.32 && kind==="bolt")return;
@@ -1129,11 +1155,11 @@
         }else this.shots.push({x:p.x,y:p.y,oldX:p.x,oldY:p.y,target,life:1,start:this.time,kind,damage:this.skillDamage(balance().player.skills.mage[kind],p[kind])});
       }
     }
-    weaponDamage(){return balance().player.weapon_power[this.classId==="hunter"?"shortbow":"shortstaff"]+this.weaponBonus;}
+    weaponDamage(){return balance().player.weapon_power[{mage:'shortstaff',hunter:'shortbow',fighter:'shortsword',cleric:'shortmace'}[this.classId]]+this.weaponBonus;}
     skillDamage(config,rank,dot=false){return this.weaponDamage()*(dot?config.dot_weapon_modifier:config.weapon_modifier)*(1+Math.max(0,rank-1)*config.rank_damage_modifier);}
     skillCooldown(config,rank){return Math.max(0.01,config.cooldown-Math.max(0,rank-1)*(config.cooldown_rank_reduction||0));}
     hunterDamage(){const p=this.player;return p.power+(this.weaponType==="crossbow"?(p.hunter_crossbow*balance().player.skills.hunter.crossbow_rank):p.hunter_bow?balance().player.skills.hunter.bow_first+balance().player.skills.hunter.bow_rank*(p.hunter_bow-1):0);}
-    basicDamage(){const weapon=this.weaponDamage();return this.classId==="hunter"?weapon*balance().player.skills.hunter.basic_weapon_modifier:weapon*balance().player.skills.mage.power_weapon_modifier*(1+Math.max(0,(this.ranks.power||1)-1)*balance().player.skills.mage.power_rank_modifier);}
+    basicDamage(){const weapon=this.weaponDamage();return this.classId==="hunter"?weapon*balance().player.skills.hunter.basic_weapon_modifier:meleeUpgrades[this.classId]?weapon*balance().player.skills[this.classId].basic_weapon_modifier:weapon*balance().player.skills.mage.power_weapon_modifier*(1+Math.max(0,(this.ranks.power||1)-1)*balance().player.skills.mage.power_rank_modifier);}
     castHunter(dt,nearby){
       const p=this.player,skills=balance().player.skills.hunter;
       const targets=nearby.filter(n=>n.e.hp>0);
@@ -1165,11 +1191,38 @@
         this.spellEffect("hunter_multi_release","cast",p,{delay});
         this.spellEffect(next,"impact",target,{delay});
       }
-      const selected=next==="hunter_multi"?targets.filter(n=>Math.hypot(n.e.x-target.x,n.e.y-target.y)<config.range).slice(0,config.max_targets):targets.slice(0,1);
+      const selected=next==="hunter_multi"?targets.filter(n=>Math.hypot(n.e.x-target.x,n.e.y-target.y)<config.range).slice(0,config.max_targets+(this.jewelry.lightningJumps?balance().jewelry.lightning_set.extra_jumps:0)):targets.slice(0,1);
       for(const {e} of selected){
         this.shots.push({x:p.x,y:p.y,oldX:p.x,oldY:p.y,target:e,life:1.2,start:this.time+release,kind:next,
           damage:this.skillDamage(config,p[next])});
       }
+    }
+    castMelee(dt,nearby){
+      const p=this.player,classId=this.classId,skills=balance().player.skills[classId],target=nearby.find(n=>n.e.hp>0&&n.dist<=skills.range)?.e;
+      let next=null;
+      for(const {id} of meleeUpgrades[classId]){
+        if(!p[id])continue;
+        this.spellClocks[id]=(this.spellClocks[id]||0)-dt;
+        const key=id.slice(classId.length+1),usable=key==='heal'?p.hp<p.maxHP:key==='blessing'||key==='mental'?true:!!target;
+        if(usable&&this.spellClocks[id]<=0&&(!next||this.spellClocks[id]<this.spellClocks[next]))next=id;
+      }
+      if(!next||this.time<(this.meleeCastUntil||0))return;
+      const key=next.slice(classId.length+1),config=skills[key],clip=this.meleeClips?.[classId]?.skills?.[next];
+      this.spellClocks[next]=this.skillCooldown(config,p[next]);
+      const duration=Math.min(clip?.duration||skills.cast_interval,skills.cast_interval);
+      this.animateCast(next,target);p.cast.duration=duration;this.meleeCastUntil=this.time+duration;
+      if(key==='heal'){p.hp=Math.min(p.maxHP,p.hp+p.maxHP*config.heal_fraction*(1+(p[next]-1)*.2));return;}
+      if(key==='blessing'||key==='mental'){p[next+'Until']=this.time+config.duration;return;}
+      if(key==='taunt'){target.tauntedUntil=this.time+3;return;}
+      const hits=key==='triple'?3:key==='wield'?2:1,damage=this.skillDamage(config,p[next])/hits,trigger=key==='triple'||key==='wield';
+      const extra=trigger&&this.jewelry.lightningJumps?nearby.filter(n=>n.e!==target&&n.e.hp>0&&Math.hypot(n.e.x-target.x,n.e.y-target.y)<balance().player.skills.mage.lightning.range).slice(0,balance().jewelry.lightning_set.extra_jumps).map(n=>n.e):[];
+      for(const enemy of [target,...extra]){
+        let landed=false;for(let i=0;i<hits&&enemy.hp>0;i++)landed=this.hit(enemy,damage,false,next)||landed;
+        if(trigger&&landed)this.setLightningPulse(enemy,damage*hits);
+      }
+      if(target.hp>0&&key==='sever')target.fighter_weakenedUntil=this.time+config.status_duration;
+      if(target.hp>0&&key==='red')target.fighter_exposedUntil=this.time+config.status_duration;
+      if(target.hp>0&&key==='stun')this.stun(target,config.status_duration);
     }
     tick(dt,input={x:0,y:0}){
       if(this.phase!=="playing")return;
@@ -1263,7 +1316,7 @@
         }
         if(!rangedAttack&&dist<(e.type==="kingslime"?balance().player.slime_hit_radius:balance().player.enemy_hit_radius)&&!this.gateBetween(e,p)){
           const multiplier=e.type===spawn.boss?1:balance().player.enemy_damage_multiplier;
-          this.damagePlayer(stats.base_dmg*(e.strength||1)*multiplier);
+            this.damagePlayer(stats.base_dmg*(e.strength||1)*multiplier*(e.fighter_weakenedUntil>this.time?1-balance().player.skills.fighter.sever.damage_reduction:1));
           if(this.phase!=="playing")return;
         }
       }
@@ -1278,7 +1331,7 @@
           shot.x=x;shot.y=y;
           if(Math.hypot(p.x-x,p.y-y)<.45){
             shot.life=0;
-            this.damagePlayer(shot.damage);
+            this.damagePlayer(shot.damage,false,0,true);
             if(this.phase!=="playing")return;
           }
         }
@@ -1286,13 +1339,17 @@
       this.enemyShots=this.enemyShots.filter(shot=>shot.life>0&&shot.owner.hp>0);
       this.attackClock-=dt;
       nearby.sort((a,b)=>a.dist-b.dist);
-      if(this.classId==="hunter")this.castHunter(dt,nearby);else this.castSpells(dt,nearby);
-      if(this.attackClock<=0&&nearby.length){
+      if(this.classId==="hunter")this.castHunter(dt,nearby);else if(meleeUpgrades[this.classId])this.castMelee(dt,nearby);else this.castSpells(dt,nearby);
+      const basicTargets=meleeUpgrades[this.classId]?nearby.filter(n=>n.dist<=balance().player.skills[this.classId].range):nearby;
+      if(this.attackClock<=0&&basicTargets.length){
         this.attackClock=p.interval;
-        const basic=this.classId==="hunter"?"hunter_arrow":"bolt";this.animateCast(basic,nearby[0].e);
+        if(meleeUpgrades[this.classId]){this.animateCast('melee_basic',basicTargets[0].e);this.hit(basicTargets[0].e,this.basicDamage(),false,'melee_basic');}
+        else{
+        const basic=this.classId==="hunter"?"hunter_arrow":"bolt";this.animateCast(basic,basicTargets[0].e);
         for(let i=0;i<p.bolts;i++){
-          const target=nearby[i%nearby.length].e;
+          const target=basicTargets[i%basicTargets.length].e;
           this.shots.push({x:p.x,y:p.y,oldX:p.x,oldY:p.y,target,kind:basic,start:this.time,life:.95,damage:this.basicDamage()});
+        }
         }
       }
       this.pulseClock-=dt;
@@ -1310,6 +1367,7 @@
         if(s.kind==="hunter_multi"||dl<step+balance().player.projectile_collision_radius){
           s.life=0;
           if(!this.hit(s.target,s.damage,s.kind?.startsWith("hunter_"),s.kind,s))continue;
+          if(s.kind==='hunter_multi')this.setLightningPulse(s.target,s.damage);
           if(s.kind!=="hunter_multi")this.spellEffect(s.kind,"impact",s.target);
           if((s.kind==="hunter_poison"||s.kind==="hunter_bone")&&s.target.hp>0){s.target.hunterDots ||= [];s.target.hunterDots=s.target.hunterDots.filter(dot=>dot.kind!==s.kind);s.target.hunterDots.push({kind:s.kind,left:balance().player.skills.hunter.dot_duration,clock:1,damage:this.skillDamage(balance().player.skills.hunter[s.kind.slice(7)],p[s.kind],true)});}
           if(s.kind==="ice")s.target.slow=balance().player.skills.mage.ice.slow_duration+p.ice*balance().player.skills.mage.ice.slow_duration_rank;
@@ -1340,6 +1398,6 @@
       if(this.phase==="playing"&&(this.level<Object.keys(balance().character).length)&&this.xp>=this.need)this.levelUp();
     }
   }
-  const api={Run,Harbor,creatures,upgrades,hunterUpgrades,clamp};
+  const api={Run,Harbor,creatures,upgrades,hunterUpgrades,meleeUpgrades,clamp};
   if(typeof module!=="undefined")module.exports=api;else window.FiestaGame=api;
 })();

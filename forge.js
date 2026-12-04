@@ -16,7 +16,13 @@
     spiritstaff:{name:"Stab des Geistes",tier:2,level:50,get power(){return balance().player.weapon_power.spiritstaff}},
     fairywand:{name:"Feenzepter",tier:2,level:60,get power(){return balance().player.weapon_power.fairywand}}
   });
-  const fresh=()=>({version:1,shadowCleared:false,shadowClearedByClass:{mage:false,hunter:false,fighter:false,cleric:false},weapon:0,staff:'shortstaff',staffs:['shortstaff'],staffUpgrades:{shortstaff:0,longstaff:0,magicstaff:0,roumenstaff:0},runs:0,armor:[],equippedArmor:0,armorItems:[],armorUpgrades:{},equippedArmorSlots:{},pets:[],pet:null,hunter:{weapon:0,upgrades:{longbow:0,shortbow:0,lightbow:0,battlebow:0,crossbow:0},bows:['shortbow'],bow:'shortbow',armor:[],equippedArmor:0,armorItems:[],armorUpgrades:{},equippedArmorSlots:{}},materials:Object.fromEntries(names.map(n=>[n,0])),materialsByTier:{},jewelry:[],jewelryUpgrades:{},equippedJewelry:{mage:{},hunter:{}}});
+  const meleeWeapons={
+    fighter:{shortsword:{name:'Kurzschwert',level:1},longsword:{name:'Langschwert',level:8},broadsword:{name:'Breitschwert',level:15},roumensword:{name:'Roumenschwert',level:20},bridgesword:{name:'Brückenschwert',level:30,tier:2},cutlas:{name:'Machete',level:40,tier:2},edgedsword:{name:'Schneidiges Schwert',level:50,tier:2},zombiesword:{name:'Stegschwert des Zombiekönigs',level:30,tier:2},goblinsword:{name:'Machete des riesigen Goblinkönigs',level:40,tier:2},wardensword:{name:'Zackenschwert des Wachenanführers',level:50,tier:2}},
+    cleric:{shortmace:{name:'Kurzer Knüppel',level:1},longmace:{name:'Langer Knüppel',level:8},spikedclub:{name:'Stachelkeule',level:15},roumenmace:{name:'Roumen-Keule',level:20},stoutmace:{name:'Fette Keule',level:30,tier:2},horsemansflail:{name:'Dreschflegel',level:40,tier:2},morningstar:{name:'Morgenstern',level:50,tier:2},zombiemace:{name:'Stämmiger Totschläger des Zombiekönigs',level:30,tier:2},goblinmace:{name:'Dreschflegel des riesigen Goblinkönigs',level:40,tier:2},wardenmace:{name:'Morgenstern des Wachenanführers',level:50,tier:2}}
+  };
+  for(const catalog of Object.values(meleeWeapons))for(const [id,entry] of Object.entries(catalog))Object.defineProperty(entry,'power',{enumerable:true,get(){return balance().player.weapon_power[id];}});
+  function freshMelee(classId){const start=classId==='fighter'?'shortsword':'shortmace';return {weapon:0,selected:start,weapons:[start],upgrades:{[start]:0},armor:[],equippedArmor:0,armorItems:[],armorUpgrades:{},equippedArmorSlots:{}};}
+  const fresh=()=>({version:1,shadowCleared:false,shadowClearedByClass:{mage:false,hunter:false,fighter:false,cleric:false},weapon:0,staff:'shortstaff',staffs:['shortstaff'],staffUpgrades:{shortstaff:0,longstaff:0,magicstaff:0,roumenstaff:0},runs:0,armor:[],equippedArmor:0,armorItems:[],armorUpgrades:{},equippedArmorSlots:{},pets:[],pet:null,hunter:{weapon:0,upgrades:{longbow:0,shortbow:0,lightbow:0,battlebow:0,crossbow:0},bows:['shortbow'],bow:'shortbow',armor:[],equippedArmor:0,armorItems:[],armorUpgrades:{},equippedArmorSlots:{}},fighter:freshMelee('fighter'),cleric:freshMelee('cleric'),materials:Object.fromEntries(names.map(n=>[n,0])),materialsByTier:{},jewelry:[],jewelryUpgrades:{},equippedJewelry:{mage:{},hunter:{},fighter:{},cleric:{}}});
   const count=n=>Number.isFinite(n)?Math.max(0,Math.min(999999,Math.floor(n))):0;
   function restore(saved){
     const p=fresh();if(!saved||typeof saved!=="object")return p;
@@ -43,12 +49,20 @@
       p.hunter.armor=[...new Set((Array.isArray(hunter.armor)?hunter.armor:[]).filter(n=>Number.isInteger(n)&&n>=1&&n<=20))];
       p.hunter.equippedArmor=p.hunter.armor.includes(hunter.equippedArmor)?hunter.equippedArmor:0;
     }
+    for(const classId of ['fighter','cleric']){
+      const gear=p[classId],source=saved[classId]||{},catalog=meleeWeapons[classId],start=gear.selected;
+      gear.weapons=[...new Set([start,...(Array.isArray(source.weapons)?source.weapons:[]).filter(id=>Object.hasOwn(catalog,id))])];
+      gear.selected=gear.weapons.includes(source.selected)?source.selected:start;
+      for(const id of Object.keys(catalog))gear.upgrades[id]=Math.min(balance().player.enhancement.maximum,count(source.upgrades?.[id]));
+      gear.weapon=gear.upgrades[gear.selected];
+      restoreArmor(gear,source,classId);
+    }
     const catalog=jewelryItems();
     p.jewelry=Object.keys(catalog).filter(id=>Array.isArray(saved.jewelry)&&saved.jewelry.includes(id));
     for(const id of p.jewelry){
       p.jewelryUpgrades[id]=Math.min(balance().player.enhancement.maximum,count(saved.jewelryUpgrades?.[id]));
       const {slot}=catalog[id];
-      for(const classId of ["mage","hunter"])if(saved.equippedJewelry?.[classId]?.[slot]===id)p.equippedJewelry[classId][slot]=id;
+      for(const classId of ["mage","hunter","fighter","cleric"])if(saved.equippedJewelry?.[classId]?.[slot]===id)p.equippedJewelry[classId][slot]=id;
     }
     restoreArmor(p,saved,"mage");restoreArmor(p.hunter,hunter||{},"hunter");
     for(const name of names)p.materials[name]=count(saved.materials?.[name]);
@@ -61,6 +75,7 @@
     for(const id of Object.keys(jewelryItems()))if(!profile.jewelry.includes(id))profile.jewelry.push(id);
     profile.staffs=[...new Set([...profile.staffs,...Object.keys(staffs)])];
     profile.hunter.bows=[...new Set([...profile.hunter.bows,...Object.keys(bows)])];
+    for(const classId of ['fighter','cleric'])profile[classId].weapons=Object.keys(meleeWeapons[classId]);
     for(const armor of Object.values(armorCatalog.items))acquireArmor(profile,armor.classId,armor.id);
     const petCatalog=typeof module!=="undefined"?require("./pets.js"):window.FiestaPets;
     profile.pets=[...new Set([...profile.pets,...Object.keys(petCatalog.names)])];
@@ -95,10 +110,18 @@
   function rates(type,tier){return balance().player.enhancement.tiers?.[tier]?.[type]||null;}
   function collect(profile,bag){for(const n of names)profile.materials[n]=count(profile.materials[n]+count(bag[n]));for(const [tier,values] of Object.entries(bag.byTier||{})){const target=materialBag(profile,Number(tier));for(const n of names)target[n]=count(target[n]+count(values[n]));}profile.runs++;}
   function bonus(level,base=balance().player.weapon_power.shortstaff){return Math.round(base*balance().player.enhancement.weapon_bonus_per_level.slice(0,level).reduce((sum,value)=>sum+value,0));}
-  function classGear(profile,id){return id==="hunter"?profile.hunter:profile;}
+  function classGear(profile,id){return id==="mage"?profile:profile[id];}
+  function weaponState(profile,id){
+    const gear=classGear(profile,id);
+    return id==='mage'?{catalog:staffs,owned:gear.staffs,selected:gear.staff,upgrades:gear.staffUpgrades}:
+      id==='hunter'?{catalog:bows,owned:gear.bows,selected:gear.bow,upgrades:gear.upgrades}:
+      {catalog:meleeWeapons[id],owned:gear.weapons,selected:gear.selected,upgrades:gear.upgrades};
+  }
+  function selectWeapon(profile,classId,id){return classId==='mage'?selectStaff(profile,id):classId==='hunter'?selectBow(profile,id):selectMeleeWeapon(profile,classId,id);}
+  function selectMeleeWeapon(profile,classId,id){const gear=profile[classId];if(!meleeWeapons[classId]?.[id]||!gear.weapons.includes(id))return false;gear.upgrades[gear.selected]=gear.weapon;gear.selected=id;gear.weapon=gear.upgrades[id]||0;return true;}
   function selectBow(profile,id){const gear=profile.hunter;if(!gear.bows.includes(id))return false;gear.upgrades[gear.bow]=gear.weapon;gear.bow=id;gear.weapon=gear.upgrades[id]||0;return true;}
   function selectStaff(profile,id){if(!profile.staffs.includes(id))return false;profile.staffUpgrades[profile.staff]=profile.weapon;profile.staff=id;profile.weapon=profile.staffUpgrades[id]||0;return true;}
-  function weaponBonus(profile,id){const gear=classGear(profile,id);const base=id==='hunter'?bows[gear.bow].power:staffs[gear.staff].power;return bonus(gear.weapon,base)+base-balance().player.weapon_power[id==='hunter'?'shortbow':'shortstaff'];}
+  function weaponBonus(profile,id){const gear=classGear(profile,id),catalog=id==='mage'?staffs:id==='hunter'?bows:meleeWeapons[id],selected=id==='mage'?gear.staff:id==='hunter'?gear.bow:gear.selected,start={mage:'shortstaff',hunter:'shortbow',fighter:'shortsword',cleric:'shortmace'}[id],base=catalog[selected].power;return bonus(gear.weapon,base)+base-balance().player.weapon_power[start];}
   function weaponDrop(classId,area){return Object.entries(balance().maps[area]?.loot||{}).find(([id,v])=>v.category==='weapon'&&!v.group&&v.class===classId&&v.boss_only)?.[0]||null;}
   function bossWeaponDrops(classId,area,time,random){
     return Object.entries(balance().maps[area].loot)
@@ -107,7 +130,7 @@
   }
   function defense(level){return Math.max(0,Math.min(20,count(level)))*balance().player.legacy_armor_defense_per_level;}
   function weaponCritBonus(id){
-    const weapon=staffs[id]||bows[id];
+    const weapon=staffs[id]||bows[id]||meleeWeapons.fighter[id]||meleeWeapons.cleric[id];
     return balance().player.critical.weapon_level_bonus[weapon?.level]||0;
   }
   function attempt(profile,before,type,tier,random){
@@ -119,15 +142,13 @@
     return {before,after,material,tier};
   }
   function enhance(profile,random=Math.random,classId="mage"){
-    const gear=classGear(profile,classId),weapon=classId==='hunter'?bows[gear.bow]:staffs[gear.staff],result=attempt(profile,gear.weapon,'weapon',itemTier(weapon),random);
-    if(!result)return null;gear.weapon=result.after;
-    if(classId==="hunter")gear.upgrades[gear.bow]=gear.weapon;else profile.staffUpgrades[profile.staff]=gear.weapon;
-    return result;
+    const gear=classGear(profile,classId),id=classId==='mage'?gear.staff:classId==='hunter'?gear.bow:gear.selected;
+    return enhanceWeapon(profile,id,random,classId);
   }
   function enhanceWeapon(profile,id,random=Math.random,classId="mage"){
-    const gear=classGear(profile,classId),hunter=classId==='hunter',catalog=hunter?bows:staffs,owned=hunter?gear.bows:profile.staffs;
+    const gear=classGear(profile,classId),mage=classId==='mage',hunter=classId==='hunter',catalog=mage?staffs:hunter?bows:meleeWeapons[classId],owned=mage?profile.staffs:hunter?gear.bows:gear.weapons;
     if(!owned.includes(id)||!catalog[id])return null;
-    const equipped=id===(hunter?gear.bow:profile.staff),upgrades=hunter?gear.upgrades:profile.staffUpgrades;
+    const equipped=id===(mage?profile.staff:hunter?gear.bow:gear.selected),upgrades=mage?profile.staffUpgrades:gear.upgrades;
     const before=equipped?gear.weapon:(upgrades[id]||0),result=attempt(profile,before,'weapon',itemTier(catalog[id]),random);
     if(result){upgrades[id]=result.after;if(equipped)gear.weapon=result.after;}return result;
   }
@@ -151,22 +172,22 @@
     const equipped=Object.values(profile.equippedJewelry[classId]);
     const stats={hp:0,damage:0,pieces:equipped.length,lightningJumps:false,lightningPulse:false};
     for(const id of equipped)stats[jewelryItems()[id].stat]+=jewelryValue(profile,id);
-    if(classId==="mage"){stats.lightningJumps=stats.pieces>=2;stats.lightningPulse=stats.pieces===Object.keys(jewelryItems()).length;}
+    stats.lightningJumps=stats.pieces>=2;stats.lightningPulse=stats.pieces===Object.keys(jewelryItems()).length;
     return stats;
   }
   // Shared item data for inventory and forge tooltips; only values used by the game are shown.
   function equipmentTooltip(profile,classId,type,id){
-    const gear=classGear(profile,classId),hunter=classId==='hunter';
-    const definition=type==='weapon'?(hunter?bows:staffs)[id]:type==='armor'?item(id):jewelryItems()[id];
-    const rank=type==='weapon'?(id===(hunter?gear.bow:profile.staff)?gear.weapon:((hunter?gear.upgrades:profile.staffUpgrades)[id]||0)):type==='armor'?(gear.armorUpgrades[id]||0):(profile.jewelryUpgrades[id]||0);
+    const gear=classGear(profile,classId),hunter=classId==='hunter',mage=classId==='mage',className={mage:'Magier',hunter:'Jäger',fighter:'Krieger',cleric:'Kleriker'}[classId];
+    const definition=type==='weapon'?(mage?staffs:hunter?bows:meleeWeapons[classId])[id]:type==='armor'?item(id):jewelryItems()[id];
+    const rank=type==='weapon'?(id===(mage?gear.staff:hunter?gear.bow:gear.selected)?gear.weapon:((mage?profile.staffUpgrades:gear.upgrades)[id]||0)):type==='armor'?(gear.armorUpgrades[id]||0):(profile.jewelryUpgrades[id]||0);
     const suffix=type==='armor'&&definition.sourceName.startsWith('Tuto')?' (Tutorial)':'';
     const lines=[[definition.name+suffix+(rank?' +'+rank:''),type==='jewelry'?'tip-jewelry':'tip-name','tooltipWeapon'],['','tip-gap']];
     if(type==='weapon'){
-      const base=definition.power,increase=bonus(rank,base),kind=hunter?(weaponType(id)==='crossbow'?'Armbrust':'Bogen'):'Stab';
-      lines.push(['Klasse: '+(hunter?'Jäger':'Magier')],['Itemlevel: '+itemTier(definition)],['Waffentyp: '+kind],['','tip-gap'],['Waffenschaden: '+(base+increase)+(rank?' (+'+increase+')':''),rank?'tip-enhanced':'','tooltipDamage']);
+      const base=definition.power,increase=bonus(rank,base),kind=mage?'Stab':hunter?(weaponType(id)==='crossbow'?'Armbrust':'Bogen'):classId==='fighter'?'Schwert':'Keule';
+      lines.push(['Klasse: '+className],['Itemlevel: '+itemTier(definition)],['Waffentyp: '+kind],['','tip-gap'],['Waffenschaden: '+(base+increase)+(rank?' (+'+increase+')':''),rank?'tip-enhanced':'','tooltipDamage']);
       const critical=weaponCritBonus(id);if(critical)lines.push(['Krit-Bonus: +'+Math.round(critical*100)+' %']);
     }else if(type==='armor'){
-      lines.push(['Klasse: '+(hunter?'Jäger':'Magier')],['Itemlevel: '+itemTier(definition)],['','tip-gap'],['Verteidigung: '+Math.round(definition.defense*(1+rank*balance().player.enhancement.bonus_per_level)),'','tooltipDamage']);
+      lines.push(['Klasse: '+className],['Itemlevel: '+itemTier(definition)],['','tip-gap'],['Verteidigung: '+Math.round(definition.defense*(1+rank*balance().player.enhancement.bonus_per_level)),'','tooltipDamage']);
     }else{
       const value=jewelryValue(profile,id),stat=definition.stat==='hp'?`+${value} maximale Lebenspunkte`:`+${value} % Schaden`;
       lines.push(['Itemlevel: '+itemTier(definition)],['','tip-gap'],[stat,'','tooltipDamage']);
@@ -174,10 +195,8 @@
       lines.push(['','tip-gap'],['[Schmuckset]','tip-set-title'],['','tip-gap'],['Das Set beinhaltet:']);
       for(const [key,part] of setItems){const worn=equipped[part.slot]===key;lines.push([part.name+(worn?' (angelegt)':''),worn?'tip-set-worn':'tip-set-missing']);}
       lines.push(['','tip-gap']);
-      if(classId==='mage'){
-        const stats=jewelryStats(profile,classId),pieces=stats.pieces,config=balance().jewelry.lightning_set,jumpStyle=stats.lightningJumps?'tip-set-active':'tip-set-missing',pulseStyle=stats.lightningPulse?'tip-set-active':'tip-set-missing';
-        lines.push([`2 Teile (${pieces}/${setItems.length} · ${stats.lightningJumps?'aktiv':'nicht aktiv'})`,jumpStyle],[`Blitz: +${config.extra_jumps} Übersprünge`,jumpStyle],['','tip-gap'],[`${setItems.length} Teile (${pieces}/${setItems.length} · ${stats.lightningPulse?'aktiv':'nicht aktiv'})`,pulseStyle],[`Getroffene Gegner pulsieren ${config.pulse_duration} s`,pulseStyle],[`alle ${config.pulse_interval} s: ${Math.round(config.pulse_damage_modifier*100)} % Blitzschaden`,pulseStyle],[`im Radius ${config.pulse_radius}`,pulseStyle]);
-      }else lines.push(['Kein Setbonus für Jäger.','tip-set-missing']);
+      const stats=jewelryStats(profile,classId),pieces=stats.pieces,config=balance().jewelry.lightning_set,jumpStyle=stats.lightningJumps?'tip-set-active':'tip-set-missing',pulseStyle=stats.lightningPulse?'tip-set-active':'tip-set-missing',trigger={mage:'Blitz',hunter:'Mehrfachschuss',fighter:'Dreifachschlag',cleric:'Doppelschlag'}[classId];
+      lines.push([`2 Teile (${pieces}/${setItems.length} · ${stats.lightningJumps?'aktiv':'nicht aktiv'})`,jumpStyle],[`${trigger}: +${config.extra_jumps} ${mage?'Übersprünge':'Ziele'}`,jumpStyle],['','tip-gap'],[`${setItems.length} Teile (${pieces}/${setItems.length} · ${stats.lightningPulse?'aktiv':'nicht aktiv'})`,pulseStyle],[`${mage?'':trigger+': '}Getroffene Gegner pulsieren ${config.pulse_duration} s`,pulseStyle],[`alle ${config.pulse_interval} s: ${Math.round(config.pulse_damage_modifier*100)} % Blitzschaden`,pulseStyle],[`im Radius ${config.pulse_radius}`,pulseStyle]);
     }
     return lines;
   }
@@ -205,14 +224,14 @@
     return true;
   }
   function mineAccess(profile,classId){
-    if(!["mage","hunter"].includes(classId))return "Die Teufelsmine steht dieser Klasse noch nicht offen.";
+    if(!["mage","hunter","fighter","cleric"].includes(classId))return "Die Teufelsmine steht dieser Klasse noch nicht offen.";
     const gear=classGear(profile,classId),armor=gear.equippedArmorSlots;
-    const required=classId==='hunter'?{feet:"1016",head:"1017",legs:"1018",body:"1019"}:{feet:"1516",head:"1517",legs:"1518",body:"1519"};
-    const eligible=classId==='hunter'?["compositbow","torturercrossbow"].includes(gear.bow):["spiritstaff","fairywand"].includes(gear.staff);
+    const required={mage:{feet:'1516',head:'1517',legs:'1518',body:'1519'},hunter:{feet:'1016',head:'1017',legs:'1018',body:'1019'},fighter:{feet:'16',head:'17',legs:'18',body:'19'},cleric:{feet:'516',head:'517',legs:'518',body:'519'}}[classId];
+    const eligible=classId==='mage'?["spiritstaff","fairywand"].includes(gear.staff):classId==='hunter'?["compositbow","torturercrossbow"].includes(gear.bow):classId==='fighter'?["edgedsword","wardensword"].includes(gear.selected):["morningstar","wardenmace"].includes(gear.selected);
     if(!eligible||gear.weapon<6||Object.entries(required).some(([slot,id])=>armor[slot]!==id||(gear.armorUpgrades[id]||0)<6))
-      return classId==='mage'?"Rüste eine Schafottplatz-Waffe und alle vier Seelenteile mindestens auf +6 auf und lege sie an.":"Rüste eine Schafottplatz-Waffe und alle vier Räuberteile mindestens auf +6 auf und lege sie an.";
+      return `Rüste eine Schafottplatz-Waffe und alle vier ${{mage:'Seelenteile',hunter:'Räuberteile',fighter:'Mithrilteile',cleric:'heiligen Teile'}[classId]} mindestens auf +6 auf und lege sie an.`;
     return "";
   }
-  const api={weaponType,shadowClearedFor,clearShadow,mineAccess,jewelryItems,toggleJewelry,jewelryValue,jewelryStats,equipmentTooltip,enhanceJewelry,awardBossJewelry,names,bows,staffs,selectStaff,weaponDrop,bossWeaponDrops,fresh,restore,unlockAll,stone,collect,bonus,weaponBonus,weaponCritBonus,classGear,selectBow,defense,enhance,enhanceWeapon,itemTier,materialBag,rates,enhanceArmor,get success(){return rates("weapon",1).success_rate},get maxUpgrade(){return balance().player.enhancement.maximum},armorCatalog,acquireArmor,equipArmor,unequipArmor,armorDefense,armorDrop};
+  const api={meleeWeapons,selectMeleeWeapon,selectWeapon,weaponState,weaponType,shadowClearedFor,clearShadow,mineAccess,jewelryItems,toggleJewelry,jewelryValue,jewelryStats,equipmentTooltip,enhanceJewelry,awardBossJewelry,names,bows,staffs,selectStaff,weaponDrop,bossWeaponDrops,fresh,restore,unlockAll,stone,collect,bonus,weaponBonus,weaponCritBonus,classGear,selectBow,defense,enhance,enhanceWeapon,itemTier,materialBag,rates,enhanceArmor,get success(){return rates("weapon",1).success_rate},get maxUpgrade(){return balance().player.enhancement.maximum},armorCatalog,acquireArmor,equipArmor,unequipArmor,armorDefense,armorDrop};
   if(typeof module!=="undefined")module.exports=api;else window.FiestaForge=api;
 })();

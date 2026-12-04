@@ -5,6 +5,7 @@ top.add("tools/export_character.py");
 top.add("tools/export_menu.py");
 for(const file of ["worldmap.js","worldmap.css","tools/export_worldmap.py"])top.add(file);
 top.add("tools/export_hunter.py");
+top.add("tools/export_melee.py");
 top.add("tools/export_bay.py");
 top.add("tools/export_shadow.py");
 top.add("tools/export_mine.py"); top.add("tools/export_armor.py"); top.add("armor-data.js"); top.add("balancing.js");

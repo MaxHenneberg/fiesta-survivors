@@ -87,6 +87,10 @@ body.native-menu .select-card{max-height:calc(100dvh - 30px);overflow:auto}
 body.native-menu[data-mode=title] .select-card{left:40%;width:min(320px,90vw);padding:7px 9px 5px;bottom:2%;}
 body.native-menu[data-mode=title] .select-card .eyebrow{display:none}
 body.native-menu[data-mode=title] .select-card h1{font-size:18px;margin:0 0 3px}
+.class-options{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;margin:5px 0}
+.class-options button{min-width:0;padding:4px 2px;font:inherit;font-size:11px;color:#f5e9bb;background:#4b3323;border:1px solid #a68a58;cursor:pointer}
+.class-options button[aria-pressed=true]{color:#24190e;background:#f1d478}
+.class-options button:focus-visible{outline:2px solid #fff;outline-offset:1px}
 body.native-menu[data-mode=title] .select-card p{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 body.native-menu[data-mode=title] .select-card :is(.primary,.secondary){min-height:28px;padding:3px 8px;margin:2px;font-size:12px;vertical-align:middle}
 body.native-menu[data-mode=title] .select-card .primary:disabled{display:none}

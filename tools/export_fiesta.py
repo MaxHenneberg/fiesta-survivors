@@ -656,6 +656,7 @@ def game_art():
     from export_character import character_art
     from export_worldmap import worldmap_art
     from export_hunter import hunter
+    from export_melee import melee_actor
     from export_armor import armor_art, drop_icons, skill_art
     from export_spells import native_effect
     from export_forge import forge_art
@@ -663,6 +664,9 @@ def game_art():
     characters, spells, bossAttacks = actors()
     enemyAttacks = {key[6:]: spells.pop(key) for key in list(spells) if key.startswith("enemy_")}
     characters['hunter'],hunterAttack=hunter()
+    meleeAttack={}
+    for class_id in ('fighter','cleric'):
+        characters[class_id],meleeAttack[class_id]=melee_actor(class_id)
     print("Charakterauswahl",flush=True)
     room, backdrop, selectionSlots=selection()
     drops=drop_models()
@@ -680,6 +684,9 @@ def game_art():
     # Both rows start particles at +5 and select texture 02 for +9.
     hunterWeaponEffects = {str(level):native_effect(f"ItemEffect{level+35:03d}", scoped=True)
                           for level in range(5,13)}
+    # UpEffect row 1 is used by one-handed swords; row 30 (maces) matches the staff particles.
+    fighterWeaponEffects = {str(level):native_effect(f"ItemEffect{level-5:03d}", scoped=True)
+                           for level in range(5,13)}
     hunterWeaponTextures = {**weaponTextures, "9":weaponTextures["4"]}
     character=character_art()
     armorIcons=armor_art()
@@ -688,7 +695,7 @@ def game_art():
     dropEffect=native_effect('GrdItemEffect_Loop01','resitem/GroundItem')
     worldmap=worldmap_art()
     menu=menu_art()
-    return dict(actors=characters, spells=spells,bossAttacks=bossAttacks,enemyAttacks=enemyAttacks,hunterAttack=hunterAttack, selectionClips=dict(selection_animations), selectionSlots=selectionSlots, spellEffects=effects, weaponEffects=weaponEffects,hunterWeaponEffects=hunterWeaponEffects,weaponTextures=weaponTextures,hunterWeaponTextures=hunterWeaponTextures, forge=forge, character=character, worldmap=worldmap, menu=menu,room=room,backdrop=backdrop,drops=drops,pets=pets,bossProps=boss_props(),armorTextures=armorTextures,hunterArmorTextures=hunterArmorTextures,armorIcons=armorIcons,dropIcons=dropIcons,skillIcons=skillIcons,dropEffect=dropEffect)
+    return dict(actors=characters, spells=spells,bossAttacks=bossAttacks,enemyAttacks=enemyAttacks,hunterAttack=hunterAttack,meleeAttack=meleeAttack, selectionClips=dict(selection_animations), selectionSlots=selectionSlots, spellEffects=effects, weaponEffects=weaponEffects,hunterWeaponEffects=hunterWeaponEffects,fighterWeaponEffects=fighterWeaponEffects,weaponTextures=weaponTextures,hunterWeaponTextures=hunterWeaponTextures, forge=forge, character=character, worldmap=worldmap, menu=menu,room=room,backdrop=backdrop,drops=drops,pets=pets,bossProps=boss_props(),armorTextures=armorTextures,hunterArmorTextures=hunterArmorTextures,armorIcons=armorIcons,dropIcons=dropIcons,skillIcons=skillIcons,dropEffect=dropEffect)
 
 
 def convert(manifest=None):

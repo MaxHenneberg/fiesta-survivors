@@ -6,7 +6,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
       document.documentElement.style.setProperty(`--fiesta-${name.replace(/[A-Z]/g, c=>'-'+c.toLowerCase())}`, `url("${url}")`);
     document.body.classList.add('native-menu');
   }
-  let nav=new Harbor(FIESTA_ASSETS.nav),area='roumen',selectedClass='mage';const run=new Run(nav);run.hunterClips=FIESTA_ASSETS.hunterAttack?.skills;
+  let nav=new Harbor(FIESTA_ASSETS.nav),area='roumen',selectedClass='mage';const run=new Run(nav);run.hunterClips=FIESTA_ASSETS.hunterAttack?.skills;run.meleeClips=FIESTA_ASSETS.meleeAttack;
   const forge=FiestaForge,profileKey="fiesta-survivors.gear.v2";
   let profile=forge.fresh(),settled=false;
   try{profile=forge.restore(JSON.parse(localStorage.getItem(profileKey)));}catch{}
@@ -28,8 +28,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
     storeGear();
   };
   run.onBossReward=current=>{
-    const hunter=current.classId==='hunter',catalog=hunter?forge.bows:forge.staffs;
-    const owned=hunter?profile.hunter.bows:profile.staffs;
+    const {catalog,owned}=forge.weaponState(profile,current.classId);
     for(const id of forge.bossWeaponDrops(current.classId,current.area||'roumen',current.time,current.random)){
       const rare=FiestaBalance.maps[current.area||'roumen'].loot[id].boss_weapon;
       current.bossRewards.push((rare?'Seltene Bosswaffe: ':'Waffe: ')+catalog[id].name+(owned.includes(id)?' bereits vorhanden.':' erhalten.'));
@@ -37,7 +36,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
     }
     if(current.area==='specialization'&&forge.clearShadow(profile,current.classId))storeGear();
   };
-  run.onWeaponPickup=id=>{const hunter=run.classId==='hunter',catalog=hunter?forge.bows:forge.staffs,list=hunter?profile.hunter.bows:profile.staffs;if(Object.hasOwn(catalog,id)&&!list.includes(id)){list.push(id);storeGear();run.events.push('weapon:'+catalog[id].name);}};
+  run.onWeaponPickup=id=>{const {catalog,owned}=forge.weaponState(profile,run.classId);if(Object.hasOwn(catalog,id)&&!owned.includes(id)){owned.push(id);storeGear();run.events.push('weapon:'+catalog[id].name);}};
   run.petSystem=new FiestaPets.System(profile,storeGear);
   run.armorLevel=profile.equippedArmor;run.armorEquipment=profile.equippedArmorSlots;
   function characterStats(){
@@ -45,12 +44,12 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
     const {damage,hp}=forge.jewelryStats(profile,selectedClass);
     const settings=FiestaBalance.player,hunter=selectedClass==="hunter";
     const maxHP=FiestaBalance.character[1].hp*settings.classes[selectedClass].hp_modifier+hp;
-    const baseWeapon=settings.weapon_power[hunter?"shortbow":"shortstaff"];
+    const baseWeapon=settings.weapon_power[{mage:'shortstaff',hunter:'shortbow',fighter:'shortsword',cleric:'shortmace'}[selectedClass]];
     const weapon=baseWeapon+forge.weaponBonus(profile,selectedClass);
-    const modifier=hunter?settings.skills.hunter.basic_weapon_modifier:settings.skills.mage.power_weapon_modifier;
+    const modifier=selectedClass==='mage'?settings.skills.mage.power_weapon_modifier:settings.skills[selectedClass].basic_weapon_modifier;
     return {level:1,hp:maxHP,maxHP,damage:weapon*modifier*(1+damage/100)};
   }
-  const character=mountCharacter(profile,storeGear,()=>{const gear=forge.classGear(profile,selectedClass),bonus=forge.weaponBonus(profile,selectedClass);run.armorLevel=gear.equippedArmor;run.armorEquipment=gear.equippedArmorSlots;run.player.defense=forge.armorDefense(profile,selectedClass);run.weaponId=selectedClass==='hunter'?gear.bow:profile.staff;run.weaponType=forge.weaponType(gear.bow)==='crossbow'?'crossbow':'bow';if(run.phase!=="ready"){run.player.power+=bonus-(run.weaponBonus||0);run.weaponBonus=bonus;run.weaponLevel=gear.weapon;run.setJewelry(forge.jewelryStats(profile,selectedClass));run.petSystem.start(run,profile.pet);}else if(selectedClass==='hunter')document.querySelector('.kit').textContent='Stufe 1 · '+forge.bows[gear.bow].name+' +'+gear.weapon;},FIESTA_ASSETS.character,FIESTA_ASSETS.forge.art.weapon,characterStats,()=>selectedClass,FIESTA_ASSETS);
+  const character=mountCharacter(profile,storeGear,()=>{const gear=forge.classGear(profile,selectedClass),bonus=forge.weaponBonus(profile,selectedClass);run.armorLevel=gear.equippedArmor;run.armorEquipment=gear.equippedArmorSlots;run.player.defense=forge.armorDefense(profile,selectedClass);run.weaponId=forge.weaponState(profile,selectedClass).selected;run.weaponType=forge.weaponType(forge.weaponState(profile,selectedClass).selected)==='crossbow'?'crossbow':'bow';if(run.phase!=="ready"){run.player.power+=bonus-(run.weaponBonus||0);run.weaponBonus=bonus;run.weaponLevel=gear.weapon;run.setJewelry(forge.jewelryStats(profile,selectedClass));run.petSystem.start(run,profile.pet);}else {const state=forge.weaponState(profile,selectedClass);document.querySelector('.kit').textContent='Stufe 1 · '+state.catalog[state.selected].name+' +'+gear.weapon;}},FIESTA_ASSETS.character,FIESTA_ASSETS.forge.art.weapon,characterStats,()=>selectedClass,FIESTA_ASSETS);
   function bank(){if(run.bossOnly||settled||run.time<=0)return;settled=true;forge.collect(profile,run.materials);storeGear();}
   const bossOnlyToggle=$("bossOnly"),bossOnlyKey="fiesta-survivors.dev.bossOnly";
   try{bossOnlyToggle.checked=localStorage.getItem(bossOnlyKey)==="1";}catch{}
@@ -99,11 +98,11 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
   function toast(text,seconds=2){$("toast").textContent=text;$("toast").style.opacity=1;toastTime=seconds;}
   function clearInput(){pressed.clear();}
   function launch(){
-    const gear=forge.classGear(profile,selectedClass);clearInput();settled=false;run.start(forge.weaponBonus(profile,selectedClass),gear.weapon,forge.armorDefense(profile,selectedClass),selectedClass,forge.weaponType(gear.bow)==='crossbow'?'crossbow':'bow',{bossOnly:bossOnlyToggle.checked,jewelry:forge.jewelryStats(profile,selectedClass)});run.armorLevel=gear.equippedArmor;run.armorEquipment=gear.equippedArmorSlots;run.weaponId=selectedClass==='hunter'?gear.bow:profile.staff;run.petSystem.start(run,profile.pet);sound("start");
+    const gear=forge.classGear(profile,selectedClass);clearInput();settled=false;run.start(forge.weaponBonus(profile,selectedClass),gear.weapon,forge.armorDefense(profile,selectedClass),selectedClass,forge.weaponType(forge.weaponState(profile,selectedClass).selected)==='crossbow'?'crossbow':'bow',{bossOnly:bossOnlyToggle.checked,jewelry:forge.jewelryStats(profile,selectedClass)});run.armorLevel=gear.equippedArmor;run.armorEquipment=gear.equippedArmorSlots;run.weaponId=forge.weaponState(profile,selectedClass).selected;run.petSystem.start(run,profile.pet);sound("start");
     const track=area==='mine'?media.mineMusic:area==='moon'?media.moonMusic:area==='goblin'?media.goblinMusic:media.music;
     if(track){if(music.getAttribute('src')!==track)music.src=track;}else music.removeAttribute('src');
     music.currentTime=0;renderer.forceCamera=true;
-    document.querySelector('.stats-label span').textContent=selectedClass==='hunter'?'JÄGER':'MAGIER';
+    document.querySelector('.stats-label span').textContent={mage:'MAGIER',hunter:'JÄGER',fighter:'KRIEGER',cleric:'KLERIKER'}[selectedClass];
     toast(area==='roumen'?"Der Hafenmarkt":areaNames[area],2);sync();
   }
   function home(){bank();clearInput();run.reset();sync();}
@@ -168,7 +167,8 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
       if(phase==="upgrade")sound("upgrade");
       if(show){clearInput();dialog();}
       if(title){$("record").textContent=best?"Rekord: "+clock(best):"";$("forgeOpen").hidden=profile.runs===0&&!profile.shadowCleared;
-        document.querySelector(".kit").textContent=$("start").disabled?"Klicke auf Magier oder Jäger.":selectedClass==='hunter'?"Stufe 1 · "+forge.bows[profile.hunter.bow].name+" +"+profile.hunter.weapon:"Stufe 1 · "+forge.staffs[profile.staff].name+" +"+profile.weapon;$("forgeOpen").textContent="Ausrüstung verstärken";}
+        const state=forge.weaponState(profile,selectedClass),gear=forge.classGear(profile,selectedClass);
+        document.querySelector(".kit").textContent=$("start").disabled?"Wähle eine Klasse.":"Stufe 1 · "+state.catalog[state.selected].name+" +"+gear.weapon;$("forgeOpen").textContent="Ausrüstung verstärken";}
       syncAudio();lastPhase=phase;
     }
   }
@@ -208,7 +208,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
   drawMap();
   const skillBar = $("skillBar"), skillSlots = new Map();
   function updateSkills(){
-    const definitions = run.classId === "hunter" ? FiestaGame.hunterUpgrades : FiestaGame.upgrades;
+    const definitions = run.classId === "hunter" ? FiestaGame.hunterUpgrades : FiestaGame.meleeUpgrades[run.classId]||FiestaGame.upgrades;
     const learned = definitions.filter(skill => run.ranks[skill.id] > 0);
     const activeIds = new Set(learned.map(skill => skill.id));
     for(const [id, slot] of skillSlots){
@@ -228,7 +228,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
       const icons = FIESTA_ASSETS.skillIcons?.[id];
       const icon = icons?.[Math.min(rank, icons.length) - 1];
       if(icon && slot.firstElementChild.src !== icon.image)slot.firstElementChild.src = icon.image;
-      const kind = id.startsWith("hunter_") ? id.slice(7) : id;
+      const prefix=run.classId+'_';const kind=id.startsWith(prefix)?id.slice(prefix.length):id;
       const configured = FiestaBalance.player.skills[run.classId]?.[kind]?.cooldown;
       const duration = id === "power" ? run.player.interval : configured;
       const remaining = id === "power" ? run.attackClock : id === "aura" ? run.pulseClock : run.spellClocks[id];
@@ -297,7 +297,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
     if(time.textContent!==label)time.textContent=label;
     bar.style.setProperty("--boss-timer-progress",clamp(remaining/total,0,1));
   }
-  const damageNames={bolt:"Magiegeschoss",hunter_arrow:"Pfeilschuss",...Object.fromEntries([...FiestaGame.upgrades,...FiestaGame.hunterUpgrades].map(skill=>[skill.id,skill.name]))};
+  const damageNames={bolt:"Magiegeschoss",hunter_arrow:"Pfeilschuss",melee_basic:'Nahkampfangriff',...Object.fromEntries([...FiestaGame.upgrades,...FiestaGame.hunterUpgrades,...Object.values(FiestaGame.meleeUpgrades).flat()].map(skill=>[skill.id,skill.name]))};
   const damageNumber=new Intl.NumberFormat('de-DE',{maximumFractionDigits:1});
   function updateDamageMeter(){
     const entries=Object.entries(run.damageMeter.totals).sort((a,b)=>b[1]-a[1]),max=entries[0]?.[1]||1,elapsed=Math.max(0,run.time-run.damageMeter.startedAt);
@@ -380,10 +380,11 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
   try{
     renderer=new FiestaRenderer(canvas,$("effects"),FIESTA_ASSETS);
     renderer.titleGear=id=>forge.classGear(profile,id);
-    const select=id=>{selectedClass=id;renderer.selectedClass=id;const gear=forge.classGear(profile,id);run.armorLevel=gear.equippedArmor;run.armorEquipment=gear.equippedArmorSlots;run.weaponId=selectedClass==='hunter'?gear.bow:profile.staff;$("start").disabled=false;
-      $("selectMage").setAttribute('aria-pressed',String(id==='mage'));$("selectHunter").setAttribute('aria-pressed',String(id==='hunter'));
-      $("className").textContent=id==='hunter'?'Jäger':'Magier';document.querySelector('.kit').textContent=id==='hunter'?'Stufe 1 · '+forge.bows[profile.hunter.bow].name+' +'+profile.hunter.weapon:'Stufe 1 · '+forge.staffs[profile.staff].name+' +'+profile.weapon;$("forgeOpen").textContent="Ausrüstung verstärken";
-      $("classDescription").textContent=id==='hunter'?'Der Jäger greift mit Pfeil und Bogen an und lernt weitere Fähigkeiten beim Stufenaufstieg.':'Der Magier wirkt Magiegeschosse und lernt weitere Zauber beim Stufenaufstieg.';};
-    renderer.ready.then(()=>{$("selectMage").onclick=()=>select('mage');$("selectHunter").onclick=()=>select('hunter');requestAnimationFrame(frame);}).catch(failed);
+    const select=id=>{selectedClass=id;renderer.selectedClass=id;const gear=forge.classGear(profile,id);run.armorLevel=gear.equippedArmor;run.armorEquipment=gear.equippedArmorSlots;run.weaponId=forge.weaponState(profile,selectedClass).selected;$("start").disabled=false;
+      for(const [name,classId] of [['selectMage','mage'],['selectHunter','hunter'],['chooseMage','mage'],['chooseHunter','hunter'],['chooseFighter','fighter'],['chooseCleric','cleric']])$(name).setAttribute('aria-pressed',String(id===classId));
+      const state=forge.weaponState(profile,id),names={mage:'Magier',hunter:'Jäger',fighter:'Krieger',cleric:'Kleriker'};
+      $("className").textContent=names[id];document.querySelector('.kit').textContent='Stufe 1 · '+state.catalog[state.selected].name+' +'+gear.weapon;$("forgeOpen").textContent="Ausrüstung verstärken";
+      $("classDescription").textContent={mage:'Der Magier wirkt Magiegeschosse und lernt weitere Zauber beim Stufenaufstieg.',hunter:'Der Jäger greift mit Pfeil und Bogen an und lernt weitere Fähigkeiten beim Stufenaufstieg.',fighter:'Der Krieger kämpft mit dem Schwert und schwächt Gegner im Nahkampf.',cleric:'Der Kleriker kämpft mit der Keule und unterstützt sich mit Heilung und Segnungen.'}[id];};
+    renderer.ready.then(()=>{for(const [name,id] of [['selectMage','mage'],['selectHunter','hunter'],['chooseMage','mage'],['chooseHunter','hunter'],['chooseFighter','fighter'],['chooseCleric','cleric']])$(name).onclick=()=>select(id);$('selectMelee').onclick=()=>select(renderer.selectedClass==='cleric'?'cleric':'fighter');requestAnimationFrame(frame);}).catch(failed);
   }catch(e){failed(e);}
 };

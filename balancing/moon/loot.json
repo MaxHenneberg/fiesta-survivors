@@ -138,5 +138,87 @@
     "category": "weapon",
     "class": "hunter",
     "boss_weapon": true
+  },
+  "8": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "fighter",
+    "group": "armor"
+  },
+  "9": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "fighter",
+    "group": "armor"
+  },
+  "10": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "fighter",
+    "group": "armor"
+  },
+  "11": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "fighter",
+    "group": "armor"
+  },
+  "508": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "cleric",
+    "group": "armor"
+  },
+  "509": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "cleric",
+    "group": "armor"
+  },
+  "510": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "cleric",
+    "group": "armor"
+  },
+  "511": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "cleric",
+    "group": "armor"
+  },
+  "bridgesword": {
+    "category": "weapon",
+    "class": "fighter",
+    "boss_only": true,
+    "base_chance": 1
+  },
+  "stoutmace": {
+    "category": "weapon",
+    "class": "cleric",
+    "boss_only": true,
+    "base_chance": 1
+  },
+  "zombiesword": {
+    "category": "weapon",
+    "class": "fighter",
+    "boss_only": true,
+    "base_chance": 0.1,
+    "boss_weapon": true
+  },
+  "zombiemace": {
+    "category": "weapon",
+    "class": "cleric",
+    "boss_only": true,
+    "base_chance": 0.1,
+    "boss_weapon": true
   }
 }
