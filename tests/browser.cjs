@@ -548,9 +548,8 @@ async function verifyBossOnly(page,dir){
     await page.reload();await page.locator('#selectMage:visible').waitFor();
     for(const [cls,variant] of [['Mage','Magische Hose der Mondfinsternis'],['Hunter','Stabile Lederhose der Sonnenfinsternis']]){
       await page.click('#select'+cls);await page.click('#characterOpen');
-      const family=cls==='Mage'?'Magierhose':'Lederverstärkte Beinkleider';
-      await page.locator('#characterInventory').getByRole('button',{name:family,exact:true}).click();
-      await page.locator('#gearVariantOptions').getByRole('button',{name:variant,exact:true}).click();
+      await page.locator('#gearPageNext').click();
+      await page.locator('#characterInventory').getByRole('button',{name:variant,exact:true}).click();
       assert(await page.locator('#characterEquipment').getByRole('button',{name:'Angelegt: '+variant}).isVisible());
       await page.getByRole('button',{name:'Tier 2 Gear'}).click();
       assert.equal(await page.locator('#characterInventory button').count(),cls==='Mage'?21:3);
@@ -573,7 +572,9 @@ async function verifyBossOnly(page,dir){
     for(const name of ['Elrue','Lix','Xir','Karis']){
       assert.equal(unlocked.materials[name],99);assert.equal(unlocked.materialsByTier['2'][name],99);
     }
-    await page.click('#forgeOpen');assert(await page.locator('#forgeBoard').isVisible());await page.keyboard.press('Escape');
+    await require('./forge-real-browser.cjs')(page);
+    if(!await page.locator('#devTools').evaluate(node=>node.open))await page.locator('#devTools summary').click();
+    await page.locator('#unlockAll').click();
     await require('./mine-browser.cjs')(page,dir);
     assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.deepEqual(gameRequests,[]);
     console.log("Folder selection, local conversion, gameplay, desktop and cache passed on a separate static host");

@@ -1,5 +1,12 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const forge=require('../forge'),config=require('../balancing');
+test('enhancing an owned unequipped weapon preserves equipped gear and individual ranks',()=>{
+ const p=forge.fresh();p.staffs.push('longstaff');p.staffUpgrades.longstaff=2;p.materials.Elrue=2;
+ assert.equal(forge.enhanceWeapon(p,'magicstaff',()=>.5),null);
+ assert.equal(forge.enhanceWeapon(p,'longstaff',()=>.5).after,3);
+ assert.equal(p.staff,'shortstaff');assert.equal(p.weapon,0);assert.equal(p.staffUpgrades.longstaff,3);
+ const restored=forge.restore(JSON.parse(JSON.stringify(p)));assert.equal(restored.staffUpgrades.longstaff,3);assert.equal(restored.staff,'shortstaff');
+});
 test('failure downgrades only on the conditional roll and consumes one matching stone',()=>{
  const rules=config.player.enhancement.tiers[1].weapon,old=structuredClone(rules),p=forge.fresh();try{
   rules.success_rate[4]=.4;rules.downgrade_rate[4]=.25;

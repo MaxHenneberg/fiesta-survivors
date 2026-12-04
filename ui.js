@@ -48,7 +48,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
     const baseWeapon=settings.weapon_power[hunter?"shortbow":"shortstaff"];
     const weapon=baseWeapon+forge.weaponBonus(profile,selectedClass);
     const modifier=hunter?settings.skills.hunter.basic_weapon_modifier:settings.skills.mage.power_weapon_modifier;
-    return {level:1,hp:maxHP,maxHP,damage:(settings.classes[selectedClass].power-baseWeapon+weapon*modifier)*(1+damage/100)};
+    return {level:1,hp:maxHP,maxHP,damage:weapon*modifier*(1+damage/100)};
   }
   const character=mountCharacter(profile,storeGear,()=>{const gear=forge.classGear(profile,selectedClass),bonus=forge.weaponBonus(profile,selectedClass);run.armorLevel=gear.equippedArmor;run.armorEquipment=gear.equippedArmorSlots;run.player.defense=forge.armorDefense(profile,selectedClass);run.weaponId=selectedClass==='hunter'?gear.bow:profile.staff;run.weaponType=gear.bow==='crossbow'?'crossbow':'bow';if(run.phase!=="ready"){run.player.power+=bonus-(run.weaponBonus||0);run.weaponBonus=bonus;run.weaponLevel=gear.weapon;run.setJewelry(forge.jewelryStats(profile,selectedClass));run.petSystem.start(run,profile.pet);}else if(selectedClass==='hunter')document.querySelector('.kit').textContent='Stufe 1 · '+forge.bows[gear.bow].name+' +'+gear.weapon;},FIESTA_ASSETS.character,FIESTA_ASSETS.forge.art.weapon,characterStats,()=>selectedClass,FIESTA_ASSETS);
   function bank(){if(run.bossOnly||settled||run.time<=0)return;settled=true;forge.collect(profile,run.materials);storeGear();}
@@ -85,7 +85,8 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
     const bags=[[1,run.materials],...Object.entries(run.materials.byTier||{})];
     return bags.flatMap(([tier,bag])=>forge.names.filter(n=>bag[n]>0).map(n=>bag[n]+" "+n+(tier>1?" T"+tier:""))).join(" · ")||"Keine Steine gesammelt";
   }
-  mountForge(FIESTA_ASSETS.forge,profile,storeGear,sound,()=>selectedClass,FIESTA_ASSETS.character?.bowIcon,FIESTA_ASSETS.dropIcons);
+  document.documentElement.style.setProperty('--fiesta-forge-icon',`url("${FIESTA_ASSETS.forge.art.weapon}")`);
+  mountForge(FIESTA_ASSETS.forge,profile,storeGear,sound,()=>selectedClass,FIESTA_ASSETS.character?.bowIcon,{...FIESTA_ASSETS.dropIcons,...FIESTA_ASSETS.armorIcons},character);
   const pressed=new Set();let last=0,lastPhase="",toastTime=0,muted=false,best=0,renderer;
   const clock=n=>Math.floor(n/60)+":"+String(Math.floor(n%60)).padStart(2,"0");
   try{best=Number(localStorage.getItem("fiesta-survivors.best.v2"))||0;muted=localStorage.getItem("fiesta-survivors.muted")==="1";}catch{}
@@ -167,7 +168,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
       if(phase==="upgrade")sound("upgrade");
       if(show){clearInput();dialog();}
       if(title){$("record").textContent=best?"Rekord: "+clock(best):"";$("forgeOpen").hidden=profile.runs===0&&!profile.shadowCleared;
-        document.querySelector(".kit").textContent=$("start").disabled?"Klicke auf Magier oder Jäger.":selectedClass==='hunter'?"Stufe 1 · "+forge.bows[profile.hunter.bow].name+" +"+profile.hunter.weapon:"Stufe 1 · "+forge.staffs[profile.staff].name+" +"+profile.weapon;$("forgeOpen").textContent=selectedClass==='hunter'?"Waffe verstärken":"Kurzstab verstärken";}
+        document.querySelector(".kit").textContent=$("start").disabled?"Klicke auf Magier oder Jäger.":selectedClass==='hunter'?"Stufe 1 · "+forge.bows[profile.hunter.bow].name+" +"+profile.hunter.weapon:"Stufe 1 · "+forge.staffs[profile.staff].name+" +"+profile.weapon;$("forgeOpen").textContent="Ausrüstung verstärken";}
       syncAudio();lastPhase=phase;
     }
   }
@@ -381,7 +382,7 @@ window.FiestaStart=(FIESTA_ASSETS,media) => {
     renderer.titleGear=id=>forge.classGear(profile,id);
     const select=id=>{selectedClass=id;renderer.selectedClass=id;const gear=forge.classGear(profile,id);run.armorLevel=gear.equippedArmor;run.armorEquipment=gear.equippedArmorSlots;run.weaponId=selectedClass==='hunter'?gear.bow:profile.staff;$("start").disabled=false;
       $("selectMage").setAttribute('aria-pressed',String(id==='mage'));$("selectHunter").setAttribute('aria-pressed',String(id==='hunter'));
-      $("className").textContent=id==='hunter'?'Jäger':'Magier';document.querySelector('.kit').textContent=id==='hunter'?'Stufe 1 · '+forge.bows[profile.hunter.bow].name+' +'+profile.hunter.weapon:'Stufe 1 · '+forge.staffs[profile.staff].name+' +'+profile.weapon;$("forgeOpen").textContent=id==='hunter'?'Waffe verstärken':'Kurzstab verstärken';
+      $("className").textContent=id==='hunter'?'Jäger':'Magier';document.querySelector('.kit').textContent=id==='hunter'?'Stufe 1 · '+forge.bows[profile.hunter.bow].name+' +'+profile.hunter.weapon:'Stufe 1 · '+forge.staffs[profile.staff].name+' +'+profile.weapon;$("forgeOpen").textContent="Ausrüstung verstärken";
       $("classDescription").textContent=id==='hunter'?'Der Jäger greift mit Pfeil und Bogen an und lernt weitere Fähigkeiten beim Stufenaufstieg.':'Der Magier wirkt Magiegeschosse und lernt weitere Zauber beim Stufenaufstieg.';};
     renderer.ready.then(()=>{$("selectMage").onclick=()=>select('mage');$("selectHunter").onclick=()=>select('hunter');requestAnimationFrame(frame);}).catch(failed);
   }catch(e){failed(e);}

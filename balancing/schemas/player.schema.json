@@ -5,114 +5,728 @@
   "description": "Spieler-, Kampf-, Fertigkeiten-, Ausrüstungs- und Verstärkungswerte. Zeiten in Sekunden, Distanzen in Welt-Einheiten, Chancen von 0 bis 1 und Modifier als Multiplikatoren.",
   "type": "object",
   "properties": {
-    "classes": {"type": "object", "description": "Klassen-Grundwerte.", "properties": {
-      "mage": {"$ref": "#/$defs/classStats", "description": "Werte des Magiers."},
-      "hunter": {"$ref": "#/$defs/classStats", "description": "Werte des Jägers."}
-    }, "required": ["mage", "hunter"], "additionalProperties": false},
-    "movement": {"type": "object", "description": "Normale Bewegung und Spurt.", "properties": {
-      "speed": {"type": "number", "exclusiveMinimum": 0, "description": "Normale Laufgeschwindigkeit."},
-      "dash_speed": {"type": "number", "exclusiveMinimum": 0, "description": "Geschwindigkeit während des Spurts."},
-      "dash_cooldown": {"type": "number", "minimum": 0, "description": "Wartezeit bis zum nächsten Spurt."},
-      "dash_duration": {"type": "number", "exclusiveMinimum": 0, "description": "Dauer eines Spurts."},
-      "dash_invulnerability": {"type": "number", "minimum": 0, "description": "Mindestdauer der Unverwundbarkeit zu Beginn eines Spurts."}
-    }, "required": ["speed", "dash_speed", "dash_cooldown", "dash_duration", "dash_invulnerability"], "additionalProperties": false},
-    "critical": {"type": "object", "description": "Kritische Treffer beider Klassen.", "properties": {
-      "base_chance": {"type": "number", "minimum": 0, "maximum": 1, "description": "Grundchance je Schadenstreffer."},
-      "weapon_level_bonus": {"type": "object", "description": "Additive Chance je Gegenstandsstufe der angelegten Waffe.", "patternProperties": {"^[0-9]+$": {"type": "number", "minimum": 0, "maximum": 1}}, "additionalProperties": false},
-      "multiplier": {"type": "number", "minimum": 1, "description": "Schadensfaktor bei kritischen Treffern."}
-    }, "required": ["base_chance", "weapon_level_bonus", "multiplier"], "additionalProperties": false},
-    "attack_interval": {"type": "number", "exclusiveMinimum": 0, "description": "Grundabstand zwischen automatischen Standardangriffen."},
-    "magnet_radius": {"type": "number", "minimum": 0, "description": "Radius, in dem Erfahrung und Beute vom Spieler angezogen werden."},
-    "enemy_damage_multiplier": {"type": "number", "minimum": 0, "description": "Multiplikator auf den Schaden gewöhnlicher Gegner vor der Verteidigungsberechnung."},
-    "defense_coefficient": {"type": "number", "minimum": 0, "description": "Gewichtung der Rüstungsverteidigung in der Schadensformel; ein höherer Wert reduziert eingehenden Schaden stärker."},
-    "invulnerability": {"type": "number", "minimum": 0, "description": "Unverwundbarkeitszeit nach einem erlittenen Treffer."},
-    "weapon_power": {"type": "object", "description": "Grundschaden jeder Waffen-ID vor Verstärkungsbonus und Fertigkeitseffekten.", "properties": {
-      "shortstaff": {"type": "number", "description": "Grundschaden Kurzstab."}, "longstaff": {"type": "number", "description": "Grundschaden Langstab."},
-      "magicstaff": {"type": "number", "description": "Grundschaden Magierstab."}, "roumenstaff": {"type": "number", "description": "Grundschaden Roumenstab."},
-      "shortbow": {"type": "number", "description": "Grundschaden Kurzbogen."}, "longbow": {"type": "number", "description": "Grundschaden Langbogen."},
-      "lightbow": {"type": "number", "description": "Grundschaden Leichter Bogen."}, "battlebow": {"type": "number", "description": "Grundschaden Kampfbogen."},
-      "crossbow": {"type": "number", "description": "Grundschaden Armbrust."}
-    }, "additionalProperties": {"type": "number", "description": "Grundschaden einer weiteren Waffen-ID."}},
-    "enhancement": {"$ref": "#/$defs/enhancement"},
-    "skills": {"$ref": "#/$defs/skills"},
-    "armor_defense": {"type": "object", "description": "Verteidigung nach interner Rüstungs-Item-ID. Angelegte Rüstungsteile werden addiert.", "patternProperties": {"^[0-9]+$": {"type": "number", "minimum": 0, "description": "Verteidigungswert dieses Rüstungsteils."}}, "additionalProperties": false},
-    "legacy_armor_defense_per_level": {"type": "number", "minimum": 0, "description": "Verteidigung je Stufe bei alten Profilen, die statt einzelner Slots eine globale Rüstungsstufe speichern."},
-    "boss_abilities": {"type": "object", "description": "Flugtempo der Spielergeschosse und Bewegung verlangsamter Gegner.", "properties": {
-      "slow_speed_modifier": {"type": "number", "description": "Geschwindigkeitsmultiplikator für verlangsamte Gegner."},
-      "projectile_speed": {"type": "number", "description": "Fluggeschwindigkeit der automatischen Spielergeschosse."}
-    }, "additionalProperties": {"type": "number", "description": "Numerischer Tuningwert einer Bossaktion."}},
-    "upgrade_max_ranks": {"type": "object", "description": "Maximalrang pro Upgrade-ID; am Maximalrang wird das Upgrade nicht mehr angeboten.", "patternProperties": {"^[a-z][a-z0-9_]*$": {"type": "integer", "minimum": 1, "description": "Maximal erreichbarer Rang dieses Upgrades."}}, "additionalProperties": false},
-    "upgrade_invulnerability": {"type": "number", "minimum": 0, "description": "Unverwundbarkeitsdauer nach einer Level-up-Auswahl."},
-    "enemy_detection_range": {"type": "number", "minimum": 0, "description": "Reichweite, in der der Spieler Gegner für automatische Angriffe erkennt."},
-    "initial_attack_delay": {"type": "number", "minimum": 0, "description": "Verzögerung bis zum ersten Standardangriff nach Run-Start."},
-    "initial_aura_delay": {"type": "number", "minimum": 0, "description": "Verzögerung bis zur ersten Magieexplosion des Magiers."},
-    "pickup_radius": {"type": "number", "minimum": 0, "description": "Direkter Einsammelradius für Erfahrung und Beute."},
-    "pickup_speed_base": {"type": "number", "minimum": 0, "description": "Grundgeschwindigkeit, mit der angezogene Beute zum Spieler fliegt."},
-    "pickup_speed_gain": {"type": "number", "minimum": 0, "description": "Zusätzlicher Anziehungs-Tempozuwachs abhängig von der Entfernung."},
-    "projectile_collision_radius": {"type": "number", "minimum": 0, "description": "Trefferradius von Spieler-Projektilen bei Gegnerkollisionen."},
-    "enemy_hit_radius": {"type": "number", "minimum": 0, "description": "Kontakt-Schadensradius gewöhnlicher Gegner."},
-    "slime_hit_radius": {"type": "number", "minimum": 0, "description": "Kontakt-Schadensradius von Schleimgegnern."},
-    "dodge_invulnerability": {"type": "number", "minimum": 0, "description": "Unverwundbarkeitsdauer, wenn der Jäger einem Treffer ausweicht."}
+    "classes": {
+      "type": "object",
+      "description": "Klassen-Grundwerte.",
+      "properties": {
+        "mage": {
+          "$ref": "#/$defs/classStats",
+          "description": "Werte des Magiers."
+        },
+        "hunter": {
+          "$ref": "#/$defs/classStats",
+          "description": "Werte des Jägers."
+        }
+      },
+      "required": [
+        "mage",
+        "hunter"
+      ],
+      "additionalProperties": false
+    },
+    "movement": {
+      "type": "object",
+      "description": "Normale Bewegung und Spurt.",
+      "properties": {
+        "speed": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Normale Laufgeschwindigkeit."
+        },
+        "dash_speed": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Geschwindigkeit während des Spurts."
+        },
+        "dash_cooldown": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Wartezeit bis zum nächsten Spurt."
+        },
+        "dash_duration": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Dauer eines Spurts."
+        },
+        "dash_invulnerability": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Mindestdauer der Unverwundbarkeit zu Beginn eines Spurts."
+        }
+      },
+      "required": [
+        "speed",
+        "dash_speed",
+        "dash_cooldown",
+        "dash_duration",
+        "dash_invulnerability"
+      ],
+      "additionalProperties": false
+    },
+    "critical": {
+      "type": "object",
+      "description": "Kritische Treffer beider Klassen.",
+      "properties": {
+        "base_chance": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Grundchance je Schadenstreffer."
+        },
+        "weapon_level_bonus": {
+          "type": "object",
+          "description": "Additive Chance je Gegenstandsstufe der angelegten Waffe.",
+          "patternProperties": {
+            "^[0-9]+$": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        "multiplier": {
+          "type": "number",
+          "minimum": 1,
+          "description": "Schadensfaktor bei kritischen Treffern."
+        }
+      },
+      "required": [
+        "base_chance",
+        "weapon_level_bonus",
+        "multiplier"
+      ],
+      "additionalProperties": false
+    },
+    "attack_interval": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "Grundabstand zwischen automatischen Standardangriffen."
+    },
+    "magnet_radius": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Radius, in dem Erfahrung und Beute vom Spieler angezogen werden."
+    },
+    "enemy_damage_multiplier": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Multiplikator auf den Schaden gewöhnlicher Gegner vor der Verteidigungsberechnung."
+    },
+    "defense_coefficient": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Gewichtung der Rüstungsverteidigung in der Schadensformel; ein höherer Wert reduziert eingehenden Schaden stärker."
+    },
+    "invulnerability": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Unverwundbarkeitszeit nach einem erlittenen Treffer."
+    },
+    "weapon_power": {
+      "type": "object",
+      "description": "Grundschaden jeder Waffen-ID vor Verstärkungsbonus und Fertigkeitseffekten.",
+      "properties": {
+        "shortstaff": {
+          "type": "number",
+          "description": "Grundschaden Kurzstab."
+        },
+        "longstaff": {
+          "type": "number",
+          "description": "Grundschaden Langstab."
+        },
+        "magicstaff": {
+          "type": "number",
+          "description": "Grundschaden Magierstab."
+        },
+        "roumenstaff": {
+          "type": "number",
+          "description": "Grundschaden Roumenstab."
+        },
+        "shortbow": {
+          "type": "number",
+          "description": "Grundschaden Kurzbogen."
+        },
+        "longbow": {
+          "type": "number",
+          "description": "Grundschaden Langbogen."
+        },
+        "lightbow": {
+          "type": "number",
+          "description": "Grundschaden Leichter Bogen."
+        },
+        "battlebow": {
+          "type": "number",
+          "description": "Grundschaden Kampfbogen."
+        },
+        "crossbow": {
+          "type": "number",
+          "description": "Grundschaden Armbrust."
+        }
+      },
+      "additionalProperties": {
+        "type": "number",
+        "description": "Grundschaden einer weiteren Waffen-ID."
+      }
+    },
+    "enhancement": {
+      "$ref": "#/$defs/enhancement"
+    },
+    "skills": {
+      "$ref": "#/$defs/skills"
+    },
+    "armor_defense": {
+      "type": "object",
+      "description": "Verteidigung nach interner Rüstungs-Item-ID. Angelegte Rüstungsteile werden addiert.",
+      "patternProperties": {
+        "^[0-9]+$": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Verteidigungswert dieses Rüstungsteils."
+        }
+      },
+      "additionalProperties": false
+    },
+    "legacy_armor_defense_per_level": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Verteidigung je Stufe bei alten Profilen, die statt einzelner Slots eine globale Rüstungsstufe speichern."
+    },
+    "boss_abilities": {
+      "type": "object",
+      "description": "Flugtempo der Spielergeschosse und Bewegung verlangsamter Gegner.",
+      "properties": {
+        "slow_speed_modifier": {
+          "type": "number",
+          "description": "Geschwindigkeitsmultiplikator für verlangsamte Gegner."
+        },
+        "projectile_speed": {
+          "type": "number",
+          "description": "Fluggeschwindigkeit der automatischen Spielergeschosse."
+        }
+      },
+      "additionalProperties": {
+        "type": "number",
+        "description": "Numerischer Tuningwert einer Bossaktion."
+      }
+    },
+    "upgrade_max_ranks": {
+      "type": "object",
+      "description": "Maximalrang pro Upgrade-ID; am Maximalrang wird das Upgrade nicht mehr angeboten.",
+      "patternProperties": {
+        "^[a-z][a-z0-9_]*$": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Maximal erreichbarer Rang dieses Upgrades."
+        }
+      },
+      "additionalProperties": false
+    },
+    "upgrade_invulnerability": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Unverwundbarkeitsdauer nach einer Level-up-Auswahl."
+    },
+    "enemy_detection_range": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Reichweite, in der der Spieler Gegner für automatische Angriffe erkennt."
+    },
+    "initial_attack_delay": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Verzögerung bis zum ersten Standardangriff nach Run-Start."
+    },
+    "initial_aura_delay": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Verzögerung bis zur ersten Magieexplosion des Magiers."
+    },
+    "pickup_radius": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Direkter Einsammelradius für Erfahrung und Beute."
+    },
+    "pickup_speed_base": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Grundgeschwindigkeit, mit der angezogene Beute zum Spieler fliegt."
+    },
+    "pickup_speed_gain": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Zusätzlicher Anziehungs-Tempozuwachs abhängig von der Entfernung."
+    },
+    "projectile_collision_radius": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Trefferradius von Spieler-Projektilen bei Gegnerkollisionen."
+    },
+    "enemy_hit_radius": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Kontakt-Schadensradius gewöhnlicher Gegner."
+    },
+    "slime_hit_radius": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Kontakt-Schadensradius von Schleimgegnern."
+    },
+    "dodge_invulnerability": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Unverwundbarkeitsdauer, wenn der Jäger einem Treffer ausweicht."
+    }
   },
-  "required": ["classes", "movement", "critical", "attack_interval", "magnet_radius", "enemy_damage_multiplier", "defense_coefficient", "invulnerability", "weapon_power", "enhancement", "skills", "armor_defense", "legacy_armor_defense_per_level", "boss_abilities", "upgrade_max_ranks", "upgrade_invulnerability", "enemy_detection_range", "initial_attack_delay", "initial_aura_delay", "pickup_radius", "pickup_speed_base", "pickup_speed_gain", "projectile_collision_radius", "enemy_hit_radius", "slime_hit_radius", "dodge_invulnerability"],
+  "required": [
+    "classes",
+    "movement",
+    "critical",
+    "attack_interval",
+    "magnet_radius",
+    "enemy_damage_multiplier",
+    "defense_coefficient",
+    "invulnerability",
+    "weapon_power",
+    "enhancement",
+    "skills",
+    "armor_defense",
+    "legacy_armor_defense_per_level",
+    "boss_abilities",
+    "upgrade_max_ranks",
+    "upgrade_invulnerability",
+    "enemy_detection_range",
+    "initial_attack_delay",
+    "initial_aura_delay",
+    "pickup_radius",
+    "pickup_speed_base",
+    "pickup_speed_gain",
+    "projectile_collision_radius",
+    "enemy_hit_radius",
+    "slime_hit_radius",
+    "dodge_invulnerability"
+  ],
   "additionalProperties": false,
   "$defs": {
-    "classStats": {"type": "object", "description": "Grundwerte einer Klasse.", "properties": {"hp_modifier": {"type": "number", "exclusiveMinimum": 0, "description": "Multiplikator auf character.json/hp."}, "power": {"type": "number", "description": "Grundangriffsschaden vor Waffenbonus."}}, "required": ["hp_modifier", "power"], "additionalProperties": false},
-    "enhancement": {"type": "object", "description": "Regeln für Waffenverstärkung.", "properties": {
-      "bonus_per_level": {"type": "number", "description": "Anteil des Waffengrundschadens, der pro Verstärkungsstufe addiert wird."},
-      "double_chance": {"type": "number", "minimum": 0, "maximum": 1, "description": "Chance auf zwei Verstärkungsstufen bei einem erfolgreichen Versuch."},
-      "maximum": {"type": "integer", "minimum": 0, "description": "Höchste erlaubte Verstärkungsstufe."},
-      "material_by_tier": {"type": "array", "items": {"type": "string", "description": "Materialname für die jeweilige Verstärkungsmaterial-Stufe."}, "description": "Materialien in Reihenfolge vom niedrigsten bis zum höchsten Rang."},
-      "material_levels_per_tier": {"type": "integer", "minimum": 1, "description": "Zahl der Verstärkungsstufen, für die ein Materialrang ausreicht."},
-      "initial_strength": {"type": "number", "description": "Referenz-Grundschaden bei der Berechnung des Verstärkungsbonus."},
-      "tiers": {"type":"object","description":"Item-Tier mit separaten Chancen für weapon und armor. Downgrade gilt bedingt bei Fehlschlag.","patternProperties":{"^[1-9][0-9]*$":{"type":"object","properties":{"weapon":{"type":"object","properties":{"success_rate":{"type":"array","items":{"type":"number","minimum":0,"maximum":1},"minItems":1},"downgrade_rate":{"type":"array","items":{"type":"number","minimum":0,"maximum":1},"minItems":1}},"required":["success_rate","downgrade_rate"],"additionalProperties":false},"armor":{"type":"object","properties":{"success_rate":{"type":"array","items":{"type":"number","minimum":0,"maximum":1},"minItems":1},"downgrade_rate":{"type":"array","items":{"type":"number","minimum":0,"maximum":1},"minItems":1}},"required":["success_rate","downgrade_rate"],"additionalProperties":false}},"required":["weapon","armor"],"additionalProperties":false}},"additionalProperties":false,"minProperties":1}
-    }, "required": ["bonus_per_level", "double_chance", "maximum", "material_by_tier", "material_levels_per_tier", "initial_strength", "tiers"], "additionalProperties": false},
-    "skill": {"type": "object", "description": "Tuningwerte der Fertigkeit.", "properties": {
-      "cooldown": {"type": "number", "exclusiveMinimum": 0, "description": "Zeit zwischen zwei Fertigkeitseinsätzen."},
-      "base_damage": {"type": "number", "description": "Schaden auf Grundrang."},
-      "rank_damage": {"type": "number", "description": "Zusätzlicher Schaden pro Fertigkeitsrang."},
-      "multiplier": {"type": "number", "description": "Multiplikator auf den waffenunabhängigen Grundschaden des Jägers."},
-      "weapon_modifier": {"type": "number", "minimum": 0, "description": "Anteil des Schadens der ausgerüsteten Waffe inklusive Verstärkung am direkten Fertigkeitsschaden."},
-      "dot_damage": {"type": "number", "description": "Schaden je Zeiteinheit während eines Schadens-über-Zeit-Effekts."},
-      "range": {"type": "number", "minimum": 0, "description": "Reichweite der Fertigkeitswirkung."},
-      "max_targets": {"type": "integer", "minimum": 1, "description": "Maximale Zahl getroffener Gegner."},
-      "splash_radius": {"type": "number", "minimum": 0, "description": "Flächenradius der Explosion."},
-      "splash_radius_rank": {"type": "number", "minimum": 0, "description": "Zusätzlicher Explosionsradius pro Rang."},
-      "splash_damage": {"type": "number", "minimum": 0, "description": "Schadensanteil der Explosion, der an weitere Gegner geht."},
-      "slow_duration": {"type": "number", "minimum": 0, "description": "Dauer der Verlangsamung."},
-      "slow_duration_rank": {"type": "number", "minimum": 0, "description": "Zusätzliche Verlangsamungsdauer pro Rang."},
-      "radius": {"type": "number", "minimum": 0, "description": "Wirkungsradius der Fertigkeit."},
-      "radius_rank": {"type": "number", "minimum": 0, "description": "Zusätzlicher Wirkungsradius pro Rang."}
-    }, "additionalProperties": false},
-    "skills": {"type": "object", "description": "Fertigkeitstuning nach Klasse.", "properties": {
-      "mage": {"type": "object", "description": "Magierfertigkeiten.", "properties": {
-        "power_weapon_modifier": {"type": "number", "minimum": 0, "description": "Waffenschadensanteil des Magiegeschosses."},
-        "power_increment": {"type": "number", "description": "Schadenszuwachs pro Rang des Magiegeschoss-Upgrades."},
-        "fire": {"$ref": "#/$defs/skill", "description": "Feuerblitz."}, "ice": {"$ref": "#/$defs/skill", "description": "Eisblitz."},
-        "lightning": {"$ref": "#/$defs/skill", "description": "Blitzschlag."}, "aura": {"$ref": "#/$defs/skill", "description": "Magieexplosion."}
-      }, "required": ["power_weapon_modifier", "power_increment", "fire", "ice", "lightning", "aura"], "additionalProperties": false},
-      "hunter": {"type": "object", "description": "Jägerfertigkeiten und gemeinsame Rangwerte.", "properties": {
-        "basic_weapon_modifier": {"type": "number", "minimum": 0, "description": "Waffenschadensanteil des Standardschusses."},
-        "aimed": {"$ref": "#/$defs/skill", "description": "Gezielter Schuss: Extra-Schuss und Schaden relativ zum Standardschuss."},
-        "power": {"$ref": "#/$defs/skill", "description": "Kraftschuss: Abklingzeit und Schadensmultiplikator."},
-        "poison": {"$ref": "#/$defs/skill", "description": "Giftiger Schuss: Abklingzeit, Sofortschaden-Multiplikator und Giftschaden."},
-        "bone": {"$ref": "#/$defs/skill", "description": "Knochenschuss: Abklingzeit, Sofortschaden-Multiplikator und Blutungsschaden."},
-        "multi": {"$ref": "#/$defs/skill", "description": "Mehrfachschuss: Abklingzeit, Schaden, Reichweite und Maximalziele."},
-        "aim": {"type":"object","properties":{"cooldown":{"type":"number","exclusiveMinimum":0},"duration":{"type":"number","exclusiveMinimum":0}},"required":["cooldown","duration"],"additionalProperties":false},
-        "cast_interval": {"type":"number","exclusiveMinimum":0,"description":"Zeitfenster für die vollständige Jäger-Fertigkeitsbewegung."},
-        "protection": {"type":"object","properties":{"cooldown":{"type":"number","exclusiveMinimum":0},"duration":{"type":"number","exclusiveMinimum":0}},"required":["cooldown","duration"],"additionalProperties":false},
-        "rank_damage": {"type": "number", "description": "Zusatzschaden pro Rang offensiver Jägerfertigkeiten."},
-        "dot_duration": {"type": "number", "exclusiveMinimum": 0, "description": "Dauer von Gift- und Blutungseffekten."},
-        "critical_chance": {"type": "number", "minimum": 0, "maximum": 1, "description": "Zusätzliche Pfeil-Krit-Chance auf Rang eins von Ziel der Natur."},
-        "critical_rank": {"type": "number", "minimum": 0, "description": "Zusätzliche kritische Chance je Rang von Ziel der Natur."},
-        "critical_max": {"type": "number", "minimum": 0, "maximum": 1, "description": "Obergrenze der kritischen Chance."},
-        "bow_first": {"type": "number", "description": "Erster zusätzlicher Bogenschaden durch Bogenbeherrschung."},
-        "bow_rank": {"type": "number", "description": "Zusätzlicher Bogenschaden pro weiterem Bogenbeherrschungsrang."},
-        "crossbow_rank": {"type": "number", "description": "Zusätzlicher Armbrustschaden pro Rang Armbrustbeherrschung."},
-        "dodge_increment": {"type": "number", "minimum": 0, "description": "Zusätzliche Ausweichchance pro Rang Ausweichen."},
-        "dodge_max": {"type": "number", "minimum": 0, "maximum": 1, "description": "Obergrenze der Ausweichchance."},
-        "protection_speed_modifier": {"type": "number", "minimum": 0, "description": "Geschwindigkeitsmultiplikator für Gegner unter Schutz der Natur."}
-      }, "required": ["basic_weapon_modifier", "aimed", "power", "poison", "bone", "multi", "aim", "cast_interval", "protection", "rank_damage", "dot_duration", "critical_chance", "critical_rank", "critical_max", "bow_first", "bow_rank", "crossbow_rank", "dodge_increment", "dodge_max", "protection_speed_modifier"], "additionalProperties": false}
-    }, "required": ["mage", "hunter"], "additionalProperties": false}
+    "classStats": {
+      "type": "object",
+      "description": "Grundwerte einer Klasse.",
+      "properties": {
+        "hp_modifier": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Multiplikator auf character.json/hp."
+        },
+        "power": {
+          "type": "number",
+          "description": "Grundangriffsschaden vor Waffenbonus."
+        }
+      },
+      "required": [
+        "hp_modifier",
+        "power"
+      ],
+      "additionalProperties": false
+    },
+    "enhancement": {
+      "type": "object",
+      "description": "Regeln für Waffenverstärkung.",
+      "properties": {
+        "bonus_per_level": {
+          "type": "number",
+          "description": "Anteil des Waffengrundschadens, der pro Verstärkungsstufe addiert wird."
+        },
+        "double_chance": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Chance auf zwei Verstärkungsstufen bei einem erfolgreichen Versuch."
+        },
+        "maximum": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Höchste erlaubte Verstärkungsstufe."
+        },
+        "material_by_tier": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "description": "Materialname für die jeweilige Verstärkungsmaterial-Stufe."
+          },
+          "description": "Materialien in Reihenfolge vom niedrigsten bis zum höchsten Rang."
+        },
+        "material_levels_per_tier": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Zahl der Verstärkungsstufen, für die ein Materialrang ausreicht."
+        },
+        "tiers": {
+          "type": "object",
+          "description": "Item-Tier mit separaten Chancen für weapon und armor. Downgrade gilt bedingt bei Fehlschlag.",
+          "patternProperties": {
+            "^[1-9][0-9]*$": {
+              "type": "object",
+              "properties": {
+                "weapon": {
+                  "type": "object",
+                  "properties": {
+                    "success_rate": {
+                      "type": "array",
+                      "items": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "minItems": 1
+                    },
+                    "downgrade_rate": {
+                      "type": "array",
+                      "items": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "minItems": 1
+                    }
+                  },
+                  "required": [
+                    "success_rate",
+                    "downgrade_rate"
+                  ],
+                  "additionalProperties": false
+                },
+                "armor": {
+                  "type": "object",
+                  "properties": {
+                    "success_rate": {
+                      "type": "array",
+                      "items": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "minItems": 1
+                    },
+                    "downgrade_rate": {
+                      "type": "array",
+                      "items": {
+                        "type": "number",
+                        "minimum": 0,
+                        "maximum": 1
+                      },
+                      "minItems": 1
+                    }
+                  },
+                  "required": [
+                    "success_rate",
+                    "downgrade_rate"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "weapon",
+                "armor"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "additionalProperties": false,
+          "minProperties": 1
+        },
+        "weapon_bonus_per_level": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "number",
+            "minimum": 0
+          },
+          "description": "Anteil des Waffengrundschadens je erreichter Verstärkungsstufe; die Anteile werden addiert."
+        }
+      },
+      "required": [
+        "bonus_per_level",
+        "double_chance",
+        "maximum",
+        "material_by_tier",
+        "material_levels_per_tier",
+        "tiers",
+        "weapon_bonus_per_level"
+      ],
+      "additionalProperties": false
+    },
+    "skill": {
+      "type": "object",
+      "description": "Tuningwerte der Fertigkeit.",
+      "properties": {
+        "cooldown": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Zeit zwischen zwei Fertigkeitseinsätzen."
+        },
+        "weapon_modifier": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Anteil des Schadens der ausgerüsteten Waffe inklusive Verstärkung am direkten Fertigkeitsschaden."
+        },
+        "range": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Reichweite der Fertigkeitswirkung."
+        },
+        "max_targets": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Maximale Zahl getroffener Gegner."
+        },
+        "splash_radius": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Flächenradius der Explosion."
+        },
+        "splash_radius_rank": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Zusätzlicher Explosionsradius pro Rang."
+        },
+        "splash_damage": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Schadensanteil der Explosion, der an weitere Gegner geht."
+        },
+        "slow_duration": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Dauer der Verlangsamung."
+        },
+        "slow_duration_rank": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Zusätzliche Verlangsamungsdauer pro Rang."
+        },
+        "radius": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Wirkungsradius der Fertigkeit."
+        },
+        "radius_rank": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Zusätzlicher Wirkungsradius pro Rang."
+        },
+        "rank_damage_modifier": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Relativer Schadenszuwachs je zusätzlichem Rang."
+        },
+        "dot_weapon_modifier": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Waffenschadensanteil pro Tick."
+        },
+        "cooldown_rank_reduction": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Reduktion der Abklingzeit in Sekunden je zusätzlichem Rang."
+        }
+      },
+      "additionalProperties": false
+    },
+    "skills": {
+      "type": "object",
+      "description": "Fertigkeitstuning nach Klasse.",
+      "properties": {
+        "mage": {
+          "type": "object",
+          "description": "Magierfertigkeiten.",
+          "properties": {
+            "power_weapon_modifier": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Waffenschadensanteil des Magiegeschosses."
+            },
+            "fire": {
+              "$ref": "#/$defs/skill",
+              "description": "Feuerblitz."
+            },
+            "ice": {
+              "$ref": "#/$defs/skill",
+              "description": "Eisblitz."
+            },
+            "lightning": {
+              "$ref": "#/$defs/skill",
+              "description": "Blitzschlag."
+            },
+            "aura": {
+              "$ref": "#/$defs/skill",
+              "description": "Magieexplosion."
+            },
+            "power_rank_modifier": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Relativer Schadenszuwachs des Magiegeschosses je Upgrade."
+            }
+          },
+          "required": [
+            "power_weapon_modifier",
+            "fire",
+            "ice",
+            "lightning",
+            "aura",
+            "power_rank_modifier"
+          ],
+          "additionalProperties": false
+        },
+        "hunter": {
+          "type": "object",
+          "description": "Jägerfertigkeiten und gemeinsame Rangwerte.",
+          "properties": {
+            "basic_weapon_modifier": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Waffenschadensanteil des Standardschusses."
+            },
+            "aimed": {
+              "$ref": "#/$defs/skill",
+              "description": "Gezielter Schuss: Extra-Schuss und Schaden relativ zum Standardschuss."
+            },
+            "power": {
+              "$ref": "#/$defs/skill",
+              "description": "Kraftschuss: Abklingzeit und Schadensmultiplikator."
+            },
+            "poison": {
+              "$ref": "#/$defs/skill",
+              "description": "Giftiger Schuss: Abklingzeit, Sofortschaden-Multiplikator und Giftschaden."
+            },
+            "bone": {
+              "$ref": "#/$defs/skill",
+              "description": "Knochenschuss: Abklingzeit, Sofortschaden-Multiplikator und Blutungsschaden."
+            },
+            "multi": {
+              "$ref": "#/$defs/skill",
+              "description": "Mehrfachschuss: Abklingzeit, Schaden, Reichweite und Maximalziele."
+            },
+            "aim": {
+              "type": "object",
+              "properties": {
+                "cooldown": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "duration": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "required": [
+                "cooldown",
+                "duration"
+              ],
+              "additionalProperties": false
+            },
+            "cast_interval": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Zeitfenster für die vollständige Jäger-Fertigkeitsbewegung."
+            },
+            "protection": {
+              "type": "object",
+              "properties": {
+                "cooldown": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "duration": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              },
+              "required": [
+                "cooldown",
+                "duration"
+              ],
+              "additionalProperties": false
+            },
+            "dot_duration": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Dauer von Gift- und Blutungseffekten."
+            },
+            "critical_chance": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Zusätzliche Pfeil-Krit-Chance auf Rang eins von Ziel der Natur."
+            },
+            "critical_rank": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Zusätzliche kritische Chance je Rang von Ziel der Natur."
+            },
+            "critical_max": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Obergrenze der kritischen Chance."
+            },
+            "bow_first": {
+              "type": "number",
+              "description": "Erster zusätzlicher Bogenschaden durch Bogenbeherrschung."
+            },
+            "bow_rank": {
+              "type": "number",
+              "description": "Zusätzlicher Bogenschaden pro weiterem Bogenbeherrschungsrang."
+            },
+            "crossbow_rank": {
+              "type": "number",
+              "description": "Zusätzlicher Armbrustschaden pro Rang Armbrustbeherrschung."
+            },
+            "dodge_increment": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Zusätzliche Ausweichchance pro Rang Ausweichen."
+            },
+            "dodge_max": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "description": "Obergrenze der Ausweichchance."
+            },
+            "protection_speed_modifier": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Geschwindigkeitsmultiplikator für Gegner unter Schutz der Natur."
+            }
+          },
+          "required": [
+            "basic_weapon_modifier",
+            "aimed",
+            "power",
+            "poison",
+            "bone",
+            "multi",
+            "aim",
+            "cast_interval",
+            "protection",
+            "dot_duration",
+            "critical_chance",
+            "critical_rank",
+            "critical_max",
+            "bow_first",
+            "bow_rank",
+            "crossbow_rank",
+            "dodge_increment",
+            "dodge_max",
+            "protection_speed_modifier"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "mage",
+        "hunter"
+      ],
+      "additionalProperties": false
+    }
   }
 }

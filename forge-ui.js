@@ -1,18 +1,19 @@
-window.mountForge = function mountForge(data, profile, storeGear, sound, getClass=()=>"mage", bowIcon=null, itemIcons={}) {
+window.mountForge = function mountForge(data, profile, storeGear, sound, getClass=()=>"mage", bowIcon=null, itemIcons={}, character=null) {
   const $ = id => document.getElementById(id);
   const dialog = $("forge"), board = $("forgeBoard"), canvas = $("forgeCanvas");
   const ctx = canvas.getContext("2d"), api = window.FiestaForge;
   const images = {}, tints = new Map(), stoneSlots = [];
-  let slot = 0, animation = 0, busy = false;
+  let slot = 0, animation = 0, busy = false, selected=null;
   for (const [key, uri] of Object.entries({...data.art,...data.sprites})) {
     images[key] = new Image();
     images[key].src = uri;
   }
   if(bowIcon){images.bow=new Image();images.bow.src=bowIcon;}
   const gear=()=>api.classGear(profile,getClass());
-  const weaponItem=()=>getClass()==="hunter"?api.bows[gear().bow]:api.staffs[gear().staff];
-  const tier=()=>api.itemTier(weaponItem());
-  const weaponName=()=>getClass()==="hunter"?api.bows[gear().bow].name:api.staffs[profile.staff].name;
+  const selectedItem=()=>selected.type==='weapon'?(getClass()==='hunter'?api.bows:api.staffs)[selected.id]:selected.type==='armor'?api.armorCatalog.items[selected.id]:api.jewelryItems()[selected.id];
+  const rank=()=>selected.type==='weapon'?(selected.id===(getClass()==='hunter'?gear().bow:profile.staff)?gear().weapon:(getClass()==='hunter'?gear().upgrades:profile.staffUpgrades)[selected.id]||0):selected.type==='armor'?(gear().armorUpgrades[selected.id]||0):(profile.jewelryUpgrades[selected.id]||0);
+  const tier=()=>api.itemTier(selectedItem());
+  const weaponName=()=>selectedItem().name+(selected.type==='armor'&&selectedItem().sourceName.startsWith('Tuto')?' (Tutorial)':'');
   board.style.backgroundImage = 'url("' + data.art.panel + '")';
   const [weaponX,weaponY]=data.slots[8],weaponSlot=$("forgeWeaponSlot");
   weaponSlot.style.left=(100*(weaponX-17)/253)+"%";
@@ -28,11 +29,11 @@ window.mountForge = function mountForge(data, profile, storeGear, sound, getClas
   }
   function drawBoard(active=-1, stamp=false) {
     ctx.clearRect(0,0,253,400);
-    const iconId=getClass()==="hunter"?gear().bow:profile.staff,src=itemIcons[iconId];
+    const iconId=selected.id,src=itemIcons[iconId];
     if(src&&(!images[iconId]||images[iconId].src!==src)){images[iconId]=new Image();images[iconId].src=src;images[iconId].onload=invalidation;}
     showSprite(images[iconId]?iconId:getClass()==="hunter"&&images.bow?"bow":"weapon",...data.slots[8]);
-    const material = api.stone(gear().weapon);
-    if (busy || (gear().weapon<api.maxUpgrade && api.materialBag(profile,tier())[material])) {
+    const material = api.stone(rank());
+    if (busy || (rank()<api.maxUpgrade && api.materialBag(profile,tier())[material])) {
       const [x,y]=data.slots[slot];
       showSprite(busy ? board.dataset.material : material,x,y,30);
       ctx.save();ctx.font="bold 11px sans-serif";ctx.textAlign="right";ctx.textBaseline="bottom";
@@ -42,16 +43,17 @@ window.mountForge = function mountForge(data, profile, storeGear, sound, getClas
     }
     if (active>=0) showSprite(stamp?"SlotBomb":"SlotOn",...data.slots[active],34);
   }
-  function refresh(n=gear().weapon) {
-    const material=api.stone(n), quantity=api.materialBag(profile,tier())[material], rules=api.rates("weapon",tier());
-    const hunter=getClass()==="hunter",base=hunter?api.bows[gear().bow].power:api.staffs[profile.staff].power;
+  function refresh(n=rank()) {
+    const type=selected.type==='weapon'?'weapon':'armor',material=api.stone(n), quantity=api.materialBag(profile,tier())[material], rules=api.rates(type,tier());
+    const hunter=getClass()==="hunter",item=selectedItem(),base=item.power||item.defense||0,bonus=selected.type==='weapon'?api.bonus(n,base):Math.round(base*n*FiestaBalance.player.enhancement.bonus_per_level),stat=selected.type==='weapon'?'Waffenschaden':selected.type==='armor'?'Verteidigung':item.stat==='hp'?'Lebenspunkte':'Schaden';
     $("forgeWeapon").textContent=weaponName()+" +"+n;
-    weaponSlot.setAttribute('aria-label',weaponName()+': Waffendetails anzeigen');
-    $("forgeStats").textContent=(base+api.bonus(n))+" Grundschaden"+(n<api.maxUpgrade?" · "+Math.round((rules?.success_rate[n]||0)*100)+" % Erfolg · "+Math.round((rules?.downgrade_rate[n]||0)*100)+" % Rückstufung bei Fehlschlag":"");
-    $("tooltipWeapon").textContent=weaponName()+(n?" +"+n:"");
-    $("tooltipDamage").previousElementSibling.textContent=hunter?(gear().bow==='crossbow'?"Waffe · Armbrust":"Waffe · Bogen"):"Waffe · Stab";
-    $("tooltipDamage").textContent="Waffenschaden: "+(base+api.bonus(n));
-    $("tooltipBonus").textContent="Verstärkung: +"+api.bonus(n)+(hunter?" Angriff":" Zauberstärke");
+    weaponSlot.setAttribute('aria-label',weaponName()+': Gegenstandsdetails anzeigen');
+    const value=selected.type==='jewelry'?api.jewelryValue(profile,selected.id):selected.type==='armor'?Math.round(base*(1+n*FiestaBalance.player.enhancement.bonus_per_level)):base+bonus;
+    $("forgeStats").textContent=value+(selected.type==='weapon'?" Grundschaden":" "+stat)+(n<api.maxUpgrade?" · "+Math.round((rules?.success_rate[n]||0)*100)+" % Erfolg · "+Math.round((rules?.downgrade_rate[n]||0)*100)+" % Rückstufung bei Fehlschlag":"");
+    const tip=$("weaponTooltip");tip.replaceChildren();
+    for(const [text,cls,key] of api.equipmentTooltip(profile,getClass(),selected.type,selected.id)){
+      const row=document.createElement('span');row.textContent=text;if(cls)row.className=cls;if(key)row.id=key;tip.append(row);
+    }
     $("forgeCost").textContent=n>=api.maxUpgrade?"Höchste Stufe erreicht":material+" T"+tier()+" × 1 · Vorrat "+quantity;
     $("enhance").disabled=busy || n>=api.maxUpgrade || !quantity || !rules;
     stoneSlots.forEach((b,i)=>{
@@ -72,17 +74,18 @@ window.mountForge = function mountForge(data, profile, storeGear, sound, getClas
   Object.values(images).forEach(image=>image.addEventListener("load",invalidation,{once:true}));
   function close() {
     cancelAnimationFrame(animation);busy=false;weaponSlot.classList.remove("show-tooltip");board.dataset.phase="idle";dialog.hidden=true;
+    character?.detachFromForge();
     $("forgeOpen").focus();
   }
   $("forgeOpen").onclick=()=>{
-    slot=0;board.dataset.phase="idle";$("forgeResult").textContent="";
-    dialog.hidden=false;refresh();($("enhance").disabled?$("forgeClose"):$("enhance")).focus();
+    selected={type:'weapon',id:getClass()==='hunter'?gear().bow:profile.staff};slot=0;board.dataset.phase="idle";$("forgeResult").textContent="";
+    dialog.hidden=false;character?.attachForForge($("forgeCharacter"),item=>{selected=item;$("forgeResult").textContent="";board.dataset.phase='idle';refresh();},()=>!busy);refresh();($("enhance").disabled?$("forgeClose"):$("enhance")).focus();
   };
   $("forgeClose").onclick=close;$("forgeCross").onclick=close;
   dialog.onkeydown=e=>{
-    if(e.key==="Escape"){e.stopPropagation();close();return;}
+    if(e.key==="Escape"){e.stopPropagation();if(!$("gearVariants").hidden){$("gearVariantsClose").click();return;}close();return;}
     if(e.key!=="Tab")return;
-    const nodes=[...board.querySelectorAll("button:enabled")];
+    const nodes=[...dialog.querySelectorAll("button:enabled")].filter(b=>b.getClientRects().length);
     const edge=e.shiftKey?nodes[0]:nodes[nodes.length-1];
     if(document.activeElement===edge){e.preventDefault();(e.shiftKey?nodes[nodes.length-1]:nodes[0]).focus();}
   };
@@ -137,8 +140,8 @@ window.mountForge = function mountForge(data, profile, storeGear, sound, getClas
   }
   $("enhance").onclick=()=>{
     if(busy)return;
-    const result=api.enhance(profile,Math.random,getClass());if(!result)return;
-    storeGear();busy=true;board.dataset.material=result.material;board.dataset.tier=result.tier;board.dataset.phase="rolling";
+    const result=selected.type==='weapon'?api.enhanceWeapon(profile,selected.id,Math.random,getClass()):selected.type==='armor'?api.enhanceArmor(profile,selected.id,Math.random,getClass()):api.enhanceJewelry(profile,selected.id,Math.random);if(!result)return;
+    storeGear();character?.refreshForForge();busy=true;board.dataset.material=result.material;board.dataset.tier=result.tier;board.dataset.phase="rolling";
     const effect=result.after>result.before+1?"double":result.after>result.before?"success":"failure";
     const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const list=reduced?[]:particles(data.effects[effect]);

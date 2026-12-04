@@ -3,6 +3,12 @@
   const assemble=items=>({character:items[0],player:items[1],jewelry:items[14],maps:{roumen:{mob:items[2],loot:items[3]},bay:{mob:items[4],loot:items[5]},specialization:{mob:items[6],loot:items[7]},moon:{mob:items[8],loot:items[9]},goblin:{mob:items[10],loot:items[11]},scaffold:{mob:items[12],loot:items[13]},mine:{mob:items[15],loot:items[16]}}});
   function validate(balance){
     if(!balance.character||!balance.player||!balance.maps)throw Error('Balancing-Dateien sind unvollständig.');
+    const enhancement=balance.player.enhancement;
+    if(!Number.isInteger(enhancement?.maximum)||enhancement.maximum<0||!Array.isArray(enhancement.weapon_bonus_per_level)||enhancement.weapon_bonus_per_level.length<enhancement.maximum||enhancement.weapon_bonus_per_level.some(value=>!Number.isFinite(value)||value<0))throw Error('Ungültige Waffenverstärkung pro Stufe.');
+    for(const tier of Object.values(enhancement.tiers||{}))for(const type of ['weapon','armor'])for(const rate of ['success_rate','downgrade_rate']){
+      const values=tier[type]?.[rate];
+      if(!Array.isArray(values)||values.length<enhancement.maximum||values.some(value=>!Number.isFinite(value)||value<0||value>1))throw Error('Ungültige Verstärkungschancen.');
+    }
     for(const [level,value] of Object.entries(balance.character))if(!Number.isFinite(value?.xp_needed)||value.xp_needed<=0||!Number.isFinite(value?.hp)||value.hp<=0)throw Error('Ungültiger Charakterwert auf Stufe '+level+'.');
     for(const area of ['roumen','bay','specialization','moon','goblin','scaffold','mine']){
       const map=balance.maps[area];
@@ -23,8 +29,11 @@
         !["ring1","ring2","amulet"].includes(item.slot)||item.tier!==2||!["hp","damage"].includes(item.stat)||
         !Number.isInteger(item.base)||item.base<=0||!Number.isInteger(item.per_level)||item.per_level<=0)||
       new Set(Object.values(items).map(item=>item.slot)).size!==3||
-      !Number.isFinite(jewelry.mage_cooldown_multiplier)||
-      !(jewelry.mage_cooldown_multiplier>0&&jewelry.mage_cooldown_multiplier<=1)||
+      !Number.isInteger(jewelry.lightning_set?.extra_jumps)||jewelry.lightning_set.extra_jumps<0||
+      !Number.isFinite(jewelry.lightning_set?.pulse_interval)||jewelry.lightning_set.pulse_interval<0.05||
+      !Number.isFinite(jewelry.lightning_set?.pulse_duration)||jewelry.lightning_set.pulse_duration<=0||
+      !Number.isFinite(jewelry.lightning_set?.pulse_radius)||jewelry.lightning_set.pulse_radius<0||
+      !Number.isFinite(jewelry.lightning_set?.pulse_damage_modifier)||jewelry.lightning_set.pulse_damage_modifier<0||
       ["mine_first","mine_final"].some(id=>{
         const encounter=jewelry.encounters?.[id];
         return !Number.isFinite(encounter?.chance)||encounter.chance<=0||encounter.chance>1||
