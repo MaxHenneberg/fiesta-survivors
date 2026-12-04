@@ -1141,7 +1141,7 @@
       }
       if(!next||!targets.length||this.time<(this.hunterCastUntil||0))return;
       const config=skills[next.slice(7)],target=targets[0].e;
-      this.spellClocks[next]=config.cooldown;
+      this.spellClocks[next]=config.cooldown*(["hunter_power","hunter_multi"].includes(next)?this.jewelry.mageCooldown:1);
       const clip=this.hunterClips?.[this.weaponType]?.[next];
       // Fit the complete native gesture into the survivor's attack cadence.
       const duration=Math.min(clip?.duration||skills.cast_interval,skills.cast_interval);

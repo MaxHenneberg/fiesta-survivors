@@ -49,7 +49,7 @@ window.mountForge = function mountForge(data, profile, storeGear, sound, getClas
     weaponSlot.setAttribute('aria-label',weaponName()+': Waffendetails anzeigen');
     $("forgeStats").textContent=(base+api.bonus(n))+" Grundschaden"+(n<api.maxUpgrade?" · "+Math.round((rules?.success_rate[n]||0)*100)+" % Erfolg · "+Math.round((rules?.downgrade_rate[n]||0)*100)+" % Rückstufung bei Fehlschlag":"");
     $("tooltipWeapon").textContent=weaponName()+(n?" +"+n:"");
-    $("tooltipDamage").previousElementSibling.textContent=hunter?(gear().bow==='crossbow'?"Waffe · Armbrust":"Waffe · Bogen"):"Waffe · Stab";
+    $("tooltipDamage").previousElementSibling.textContent=hunter?(FiestaForge.weaponType(gear().bow)==='crossbow'?"Waffe · Armbrust":"Waffe · Bogen"):"Waffe · Stab";
     $("tooltipDamage").textContent="Waffenschaden: "+(base+api.bonus(n));
     $("tooltipBonus").textContent="Verstärkung: +"+api.bonus(n)+(hunter?" Angriff":" Zauberstärke");
     $("forgeCost").textContent=n>=api.maxUpgrade?"Höchste Stufe erreicht":material+" T"+tier()+" × 1 · Vorrat "+quantity;

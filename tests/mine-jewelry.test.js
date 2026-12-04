@@ -35,7 +35,7 @@ test("jewelry uses only T2 stones and persists ranks and equipment for each clas
   assert.equal(profile.materials.Elrue,99);
   const loaded=forge.restore(JSON.parse(JSON.stringify(profile)));
   assert.deepEqual(forge.jewelryStats(loaded,"mage"),{hp:70,damage:6,pieces:3,mageCooldown:.8});
-  assert.deepEqual(forge.jewelryStats(loaded,"hunter"),{hp:70,damage:6,pieces:3,mageCooldown:1});
+  assert.deepEqual(forge.jewelryStats(loaded,"hunter"),{hp:70,damage:6,pieces:3,mageCooldown:.8});
   forge.toggleJewelry(loaded,"mage",ids[0]);
   assert.equal(forge.jewelryStats(loaded,"mage").mageCooldown,1);
   assert.equal(forge.jewelryStats(loaded,"mage").hp,40);
@@ -66,6 +66,17 @@ test("equipped jewelry increases run health, damage and the intended spell coold
   run.xp=run.need;
   run.levelUp();
   assert.equal(run.player.maxHP,balance.character[2].hp+60);
+});
+
+test("hunter set bonus reduces only its indicated cooldowns",()=>{
+  for(const [id,reduced] of [['hunter_power',true],['hunter_multi',true],['hunter_poison',false]]){
+    const nav=new Harbor({x:-30,y:-30,w:60,h:60,step:1,bits:Buffer.alloc(450).toString('base64'),spawn:{x:0,y:0}});
+    const run=new Run(nav,()=>.9);
+    run.start(0,0,0,'hunter','bow',{jewelry:{hp:0,damage:0,mageCooldown:.8}});
+    run.player[id]=1;
+    run.castHunter(0,[{e:{x:1,y:0,hp:100},dist:1}]);
+    assert.equal(run.spellClocks[id],balance.player.skills.hunter[id.slice(7)].cooldown*(reduced?.8:1));
+  }
 });
 
 test("encounter reward hooks fire once per defeated tagged enemy without ending a non-final encounter",()=>{

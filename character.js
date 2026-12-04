@@ -38,10 +38,11 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
     const value=forge.jewelryValue(profile,id);
     const stat=definition.stat==="hp"?`+${value} maximale Lebenspunkte`:`+${value} % Schaden`;
     const lines=[[`${definition.name} +${rank}`,"tip-name"],["Schmuck · Tier 2"],[stat]];
-    if(classId==="mage"){
+    if(classId==="mage"||classId==="hunter"){
       const pieces=forge.jewelryStats(profile,classId).pieces;
       const bonus=Math.round((1-FiestaBalance.jewelry.mage_cooldown_multiplier)*100);
-      lines.push([`Set ${pieces}/3 · −${bonus} % Abklingzeit für Feuerblitz und Magieexplosion`]);
+      const skills=classId==="mage"?"Feuerblitz und Magieexplosion":"Kraftschuss und Mehrfachschuss";
+      lines.push([`Set ${pieces}/3 · −${bonus} % Abklingzeit für ${skills}`]);
     }
     return lines;
   }
@@ -119,11 +120,11 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
       button.setAttribute("aria-expanded","false");
     }
   }
-  const mineArmor=new Set(["1516","1517","1518","1519"]);
+  const mineArmor=new Set(["1516","1517","1518","1519","1016","1017","1018","1019"]);
   function draw(){hideTip();equipment.replaceChildren();inventory.replaceChildren();const equip=art?.equipmentSlots||{},id=getClass(),gear=FiestaForge.classGear(profile,id),hunter=id==='hunter',armorName=hunter?'Jäger':'Magier',bow=hunter?FiestaForge.bows[gear.bow]:null;
     const weaponId=hunter?gear.bow:gear.staff;
     const weaponName=hunter?bow.name:FiestaForge.staffs[gear.staff].name,damage=getStats().damage;
-    item(equipment,equip['4']||[128,200],`${weaponName} +${gear.weapon}`,hunter?itemIcon(gear.bow):itemIcon(gear.staff)||itemIcon('staff'),[[`${weaponName} +${gear.weapon}`,"tip-name"],[hunter?(gear.bow==='crossbow'?"Waffe · Armbrust":"Waffe · Bogen"):"Waffe · Stab"],[`${hunter?'Schuss':'Magiegeschoss'}-Schaden: ${damage}`],[`Krit-Chance: ${Math.round((FiestaBalance.player.critical.base_chance+FiestaForge.weaponCritBonus(weaponId))*100)} % (Basis + Waffe)`],[`Verstärkung: +${FiestaForge.bonus(gear.weapon)} ${hunter?'Angriff':'Zauberstärke'}`]]);
+    item(equipment,equip['4']||[128,200],`${weaponName} +${gear.weapon}`,hunter?itemIcon(gear.bow):itemIcon(gear.staff)||itemIcon('staff'),[[`${weaponName} +${gear.weapon}`,"tip-name"],[hunter?(FiestaForge.weaponType(gear.bow)==='crossbow'?"Waffe · Armbrust":"Waffe · Bogen"):"Waffe · Stab"],[`${hunter?'Schuss':'Magiegeschoss'}-Schaden: ${damage}`],[`Krit-Chance: ${Math.round((FiestaBalance.player.critical.base_chance+FiestaForge.weaponCritBonus(weaponId))*100)} % (Basis + Waffe)`],[`Verstärkung: +${FiestaForge.bonus(gear.weapon)} ${hunter?'Angriff':'Zauberstärke'}`]]);
     for(const [slot,armorId] of Object.entries(gear.equippedArmorSlots||{})){
       const a=armorItem(armorId),xy=equip[armorSlots[slot]];
       if(!a||!xy)continue;
@@ -168,7 +169,7 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
     };
     const drawWeapon=(key,position,where)=>{
       const w=catalog[key],found=weaponList.includes(key),rank=upgrades[key]||0,wearing=weaponId===key;
-      const kind=hunter?(key==='crossbow'?'Waffe · Armbrust':'Waffe · Bogen'):'Waffe · Stab';
+      const kind=hunter?(FiestaForge.weaponType(key)==='crossbow'?'Waffe · Armbrust':'Waffe · Bogen'):'Waffe · Stab';
       const lines=found?[[w.name+' +'+rank,'tip-name'],[kind],...(w.tier>1?[[`Tier ${w.tier}`]]:[]),['Grundschaden: '+w.power],
         ['Krit-Bonus: +'+Math.round(FiestaForge.weaponCritBonus(key)*100)+' Prozentpunkte'],['Verstärkung: +'+FiestaForge.bonus(rank)],
         [wearing?'Angelegt':'Klicken zum Anlegen']]:[[w.name,'tip-name'],['Noch nicht gefunden'],[where]];
@@ -183,10 +184,21 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
       if(sprite)bag.style.backgroundImage='url("'+sprite[selected?'on':'off']+'")';
     }
     $("characterEmpty").hidden=true;
-    $("characterHelp").textContent=tier===2?"Grau: noch nicht gefunden · Schmuck und Seelenteile für Optionen anklicken":"Grau: noch nicht gefunden · Anklicken: anlegen";
+    $("characterHelp").textContent=tier===2?"Grau: noch nicht gefunden · Ausrüstung für Optionen anklicken":"Grau: noch nicht gefunden · Anklicken: anlegen";
     if(tier===2){
       const drawAccessories=()=>Object.keys(FiestaForge.jewelryItems()).forEach((key,i)=>drawJewelry(inventory,slots[18+i],key,id));
-      if(hunter){drawAccessories();return;}
+      if(hunter){
+        ['1009','1011','1010','1008'].forEach((key,i)=>drawArmor(key,i,'Mondscheingrab'));
+        drawWeapon('closebow',4,'Fundort: Mondscheingrab · Zombiekönig');
+        drawWeapon('zombiecrossbow',5,'Fundort: Mondscheingrab · Zombiekönig');
+        ['1013','1015','1014','1012'].forEach((key,i)=>drawArmor(key,6+i,'Goblinlager'));
+        drawWeapon('heavycrossbow',10,'Fundort: Goblinlager · Goblinkönig');
+        drawWeapon('goblinbow',11,'Fundort: Goblinlager · Goblinkönig');
+        ['1017','1019','1018','1016'].forEach((key,i)=>drawArmor(key,12+i,'Schafottplatz'));
+        drawWeapon('compositbow',16,'Fundort: Schafottplatz · Folterkönig');
+        drawWeapon('torturercrossbow',17,'Fundort: Schafottplatz · Folterkönig');
+        drawAccessories();return;
+      }
       ['1509','1511','1510','1508'].forEach((key,i)=>drawArmor(key,i,'Mondscheingrab'));
       drawWeapon('zeststaff',4,'Fundort: Mondscheingrab · Zombiekönig');
       drawWeapon('powerwand',5,'Fundort: Mondscheingrab · Zombiekönig');

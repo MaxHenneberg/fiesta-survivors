@@ -32,7 +32,10 @@ test("Teufelsmine requires the Mage's equipped Schafottplatz gear at +6",()=>{
     profile.armorUpgrades[id]=6;
   }
   assert.equal(forge.mineAccess(profile,"mage"),"");
-  assert.match(forge.mineAccess(profile,"hunter"),/Magier/);
+  assert.match(forge.mineAccess(profile,"hunter"),/Räuberteile/);
+  forge.selectBow(profile,"compositbow");profile.hunter.weapon=6;
+  for(const id of ["1016","1017","1018","1019"]){forge.equipArmor(profile,"hunter",id);profile.hunter.armorUpgrades[id]=6;}
+  assert.equal(forge.mineAccess(profile,"hunter"),"");
   delete profile.armorUpgrades["1517"];
   assert.match(forge.mineAccess(profile,"mage"),/\+6/);
 });

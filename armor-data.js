@@ -481,6 +481,18 @@
   }
 };
  Object.assign(items,{
+  "1008":{"id":"1008","classId":"hunter","tier":2,"slot":"feet","requiredLevel":20,"name":"Stiefel der Tarnung","texture":"disguiseboots.dds","icon":"1008","iconFile":"ItemEqu000","iconIndex":57,"sourceName":"DisguiseBoots","dropEligible":true},
+  "1009":{"id":"1009","classId":"hunter","tier":2,"slot":"head","requiredLevel":20,"name":"Kappe der Tarnung","texture":null,"icon":"1009","iconFile":"ItemEqu000","iconIndex":56,"sourceName":"DisguiseHat","dropEligible":true},
+  "1010":{"id":"1010","classId":"hunter","tier":2,"slot":"legs","requiredLevel":20,"name":"Beinkleider der Tarnung","texture":"disguisepants.dds","icon":"1010","iconFile":"ItemEqu000","iconIndex":58,"sourceName":"DisguisePants","dropEligible":true},
+  "1011":{"id":"1011","classId":"hunter","tier":2,"slot":"body","requiredLevel":30,"name":"Mantel der Tarnung","texture":"disguisearmor.dds","icon":"1011","iconFile":"ItemEqu000","iconIndex":59,"sourceName":"DisguiseArmor","dropEligible":true},
+  "1012":{"id":"1012","classId":"hunter","tier":2,"slot":"feet","requiredLevel":30,"name":"Stiefel des Schleichens","texture":"sneakboots.dds","icon":"1012","iconFile":"ItemEqu001","iconIndex":24,"sourceName":"SneakBoots","dropEligible":true},
+  "1013":{"id":"1013","classId":"hunter","tier":2,"slot":"head","requiredLevel":30,"name":"Kappe des Schleichens","texture":null,"icon":"1013","iconFile":"ItemEqu001","iconIndex":25,"sourceName":"SneakHat","dropEligible":true},
+  "1014":{"id":"1014","classId":"hunter","tier":2,"slot":"legs","requiredLevel":30,"name":"Beinkleider des Schleichens","texture":"sneakpants.dds","icon":"1014","iconFile":"ItemEqu001","iconIndex":26,"sourceName":"SneakPants","dropEligible":true},
+  "1015":{"id":"1015","classId":"hunter","tier":2,"slot":"body","requiredLevel":40,"name":"Mantel des Schleichens","texture":"sneakarmor.dds","icon":"1015","iconFile":"ItemEqu001","iconIndex":27,"sourceName":"SneakArmor","dropEligible":true},
+  "1016":{"id":"1016","classId":"hunter","tier":2,"slot":"feet","requiredLevel":44,"name":"Räuberstiefel","texture":"robberboots.dds","icon":"1016","iconFile":"ItemEqu001","iconIndex":28,"sourceName":"RobberBoots","dropEligible":true},
+  "1017":{"id":"1017","classId":"hunter","tier":2,"slot":"head","requiredLevel":46,"name":"Räuberkappe","texture":null,"icon":"1017","iconFile":"ItemEqu001","iconIndex":29,"sourceName":"RobberHat","dropEligible":true},
+  "1018":{"id":"1018","classId":"hunter","tier":2,"slot":"legs","requiredLevel":48,"name":"Räuberhose","texture":"robberpants.dds","icon":"1018","iconFile":"ItemEqu001","iconIndex":30,"sourceName":"RobberPants","dropEligible":true},
+  "1019":{"id":"1019","classId":"hunter","tier":2,"slot":"body","requiredLevel":50,"name":"Räuberhemd","texture":"robberarmor.dds","icon":"1019","iconFile":"ItemEqu001","iconIndex":31,"sourceName":"RobberArmor","dropEligible":true},
   "1512":{"id": "1512", "classId": "mage", "tier": 2, "slot": "feet", "requiredLevel": 30, "name": "Seidene Schuhe", "texture": "silkboots.dds", "icon": "1512", "iconFile": "ItemEqu001", "iconIndex": 36, "sourceName": "SilkBoots", "dropEligible": true},
   "1513":{"id": "1513", "classId": "mage", "tier": 2, "slot": "head", "requiredLevel": 30, "name": "Seidener Hut", "texture": null, "icon": "1513", "iconFile": "ItemEqu001", "iconIndex": 37, "sourceName": "SilkHat", "dropEligible": true},
   "1514":{"id": "1514", "classId": "mage", "tier": 2, "slot": "legs", "requiredLevel": 30, "name": "Seidene Hose", "texture": "silkpants.dds", "icon": "1514", "iconFile": "ItemEqu001", "iconIndex": 38, "sourceName": "SilkPants", "dropEligible": true},

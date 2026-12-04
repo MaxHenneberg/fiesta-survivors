@@ -44,7 +44,13 @@
     "powerstaff": 60,
     "spiritwand": 65,
     "spiritstaff": 70,
-    "fairywand": 75
+    "fairywand": 75,
+    "closebow": 32,
+    "zombiecrossbow": 38,
+    "heavycrossbow": 60,
+    "goblinbow": 65,
+    "compositbow": 70,
+    "torturercrossbow": 75
   },
   "enhancement": {
     "bonus_per_level": 0.08,
@@ -310,7 +316,19 @@
     "1516": 28,
     "1517": 33,
     "1518": 39,
-    "1519": 50
+    "1519": 50,
+    "1008": 13,
+    "1009": 17,
+    "1010": 21,
+    "1011": 29,
+    "1012": 23,
+    "1013": 27,
+    "1014": 33,
+    "1015": 42,
+    "1016": 32,
+    "1017": 37,
+    "1018": 44,
+    "1019": 56
   },
   "legacy_armor_defense_per_level": 2,
   "boss_abilities": {

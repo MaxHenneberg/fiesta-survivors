@@ -9,9 +9,11 @@ ITEMS.extend([("1508","mage","delightboots.dds",61), ("1509","mage",None,60),
               ("1510","mage","delightpants.dds",62), ("1511","mage","delightshirt.dds",63)])
 ITEMS.extend([(str(i),"mage",tex,i-1476) for i,tex in [(1512,"silkboots.dds"),(1513,None),(1514,"silkpants.dds"),(1515,"silkshirt.dds"),(1516,"mentalboots.dds"),(1517,None),(1518,"mentalpants.dds"),(1519,"mentalshirt.dds")]])
 
+ITEMS.extend([("1008","hunter","disguiseboots.dds",57),("1009","hunter",None,56),("1010","hunter","disguisepants.dds",58),("1011","hunter","disguisearmor.dds",59),("1012","hunter","sneakboots.dds",24),("1013","hunter",None,25),("1014","hunter","sneakpants.dds",26),("1015","hunter","sneakarmor.dds",27),("1016","hunter","robberboots.dds",28),("1017","hunter",None,29),("1018","hunter","robberpants.dds",30),("1019","hunter","robberarmor.dds",31)])
+
 def armor_art():
     icons = {}
-    for atlas_name, selected in [('ItemEqu000', [x for x in ITEMS if int(x[0]) < 1512 or int(x[0]) > 1519]), ('ItemEqu001', [x for x in ITEMS if 1512 <= int(x[0]) <= 1519])]:
+    for atlas_name, selected in [('ItemEqu000', [x for x in ITEMS if not (1512 <= int(x[0]) <= 1519 or 1012 <= int(x[0]) <= 1019)]), ('ItemEqu001', [x for x in ITEMS if 1512 <= int(x[0]) <= 1519 or 1012 <= int(x[0]) <= 1019])]:
       atlas_path = game.CLIENT / 'resmenu/Icon' / (atlas_name+'.dds')
       game.sources.add(atlas_path.relative_to(game.CLIENT).as_posix())
       with Image.open(atlas_path) as source:
@@ -47,6 +49,9 @@ def drop_icons():
         'lightbow': ('ItemEqu000', 42),
         'battlebow': ('ItemEqu002', 49),
         'crossbow': ('ItemEqu002', 58),
+        'closebow': ('ItemEqu002',16), 'zombiecrossbow': ('ItemEqu002',20),
+        'heavycrossbow': ('ItemEqu002',21), 'goblinbow': ('ItemEqu002',17),
+        'compositbow': ('ItemEqu002',18), 'torturercrossbow': ('ItemEqu002',22),
         'honeying': ('MiniMonster000', 1),
         'puppet': ('MiniMonster002', 52),
     }

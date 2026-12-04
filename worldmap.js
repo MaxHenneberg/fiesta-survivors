@@ -25,8 +25,8 @@ window.FiestaWorldMap={create({assets,onSelect,moonAccess=()=>null,mineAccess=()
     mine.setAttribute('aria-disabled',String(Boolean(mineLock)));mine.title=mineLock||'Teufelsmine';mine.setAttribute('aria-pressed','false');
     mine.setAttribute('aria-label',mineLock?'Teufelsmine gesperrt: '+mineLock:'Teufelsmine auswählen');
     moon.hidden=lock==='hunter';moon.disabled=!!lock;
-    for(const id of ['goblin','scaffold']){const button=layer.querySelector('#'+id+'Select');button.hidden=lock==='hunter';button.disabled=!!lock;button.title=lock==='locked'?'Besiege das Spiegelbild im Schattenverlies mit dem Magier.':names[id];button.setAttribute('aria-label',names[id]+(lock==='locked'?' gesperrt':' auswählen'));button.setAttribute('aria-pressed','false');}
+    for(const id of ['goblin','scaffold']){const button=layer.querySelector('#'+id+'Select');button.hidden=lock==='hunter';button.disabled=!!lock;button.title=lock==='locked'?'Besiege das Spiegelbild im Schattenverlies mit dieser Klasse.':names[id];button.setAttribute('aria-label',names[id]+(lock==='locked'?' gesperrt':' auswählen'));button.setAttribute('aria-pressed','false');}
     moon.setAttribute('aria-label',lock==='locked'?'Mondscheingrab gesperrt':'Mondscheingrab auswählen');
-    moon.title=lock==='locked'?'Besiege das Spiegelbild im Schattenverlies mit dem Magier.':'Mondscheingrab';
+    moon.title=lock==='locked'?'Besiege das Spiegelbild im Schattenverlies mit dieser Klasse.':'Mondscheingrab';
     shadow.setAttribute('aria-pressed','false');label.textContent=lock==='locked'?'Mondscheingrab öffnet sich nach dem Sieg im Schattenverlies.':'Wähle ein Gebiet auf der Karte.';for(const b of layer.querySelectorAll('.worldmap-marker'))b.setAttribute('aria-pressed','false');layer.hidden=false;closeButton.focus();},close};
 }};

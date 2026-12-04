@@ -293,7 +293,7 @@
       return [this.w*.5+(dx*ca+dy*sa)*px,this.h*.5-((-dx*sa+dy*ca)*sin+(z-c.z)*cos)*px];
     }
     actor(key,x,y,z,height,angle,phase,idle=false,hit=0,seated=false,cast=null,selectionFrame=null){
-      const cross=key==='hunter'&&!seated&&this.currentWeapon==='crossbow';
+      const cross=key==='hunter'&&!seated&&(globalThis.FiestaForge?.weaponType(this.currentWeapon)||this.currentWeapon)==='crossbow';
       const count=idle||seated?6:10,base=seated?16:cross?(idle?44:34):idle?10:0,f=((phase%1)+1)%1*count;
       const frame=selectionFrame||[base+Math.floor(f),base+(Math.floor(f)+1)%count,f%1];
       if(cast){
@@ -605,7 +605,7 @@
       const {skill,start,impact,end}=actor.cast;
       if(time<start)return null;
       const hunter=actor.type==="mirror"&&actor.classId==="hunter";
-      const weapon=this.currentWeapon==="crossbow"?"crossbow":"bow";
+      const weapon=(globalThis.FiestaForge?.weaponType(this.currentWeapon)||this.currentWeapon)==="crossbow"?"crossbow":"bow";
       const clip=hunter?this.assets.hunterAttack?.skills?.[weapon]?.[skill.id]:
         actor.type==="mirror"?this.assets.spells[skill.id]:this.assets.bossAttacks?.[skill.id];
       if(!clip)return null;

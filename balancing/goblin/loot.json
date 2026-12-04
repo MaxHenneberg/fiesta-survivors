@@ -97,5 +97,46 @@
     "category": "weapon",
     "class": "mage",
     "boss_weapon": true
+  },
+  "1012": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "hunter",
+    "group": "armor"
+  },
+  "1013": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "hunter",
+    "group": "armor"
+  },
+  "1014": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "hunter",
+    "group": "armor"
+  },
+  "1015": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "hunter",
+    "group": "armor"
+  },
+  "heavycrossbow": {
+    "base_chance": 1,
+    "boss_only": true,
+    "category": "weapon",
+    "class": "hunter"
+  },
+  "goblinbow": {
+    "base_chance": 0.1,
+    "boss_only": true,
+    "category": "weapon",
+    "class": "hunter",
+    "boss_weapon": true
   }
 }
