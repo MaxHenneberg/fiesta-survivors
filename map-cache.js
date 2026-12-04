@@ -68,7 +68,8 @@ const FiestaMapCache = (() => {
   async function readPack(db,id,group) {
     const fields=await get(db,packKey(id,group));
     if(!fields)return null;
-    return assemble(db,fields);
+    // Previous map-pack-v1 workers emitted no row for an empty split dictionary.
+    return {actors:{},textures:{},spellEffects:{},...await assemble(db,fields)};
   }
   async function assemble(db,fields) {
     const pack={};

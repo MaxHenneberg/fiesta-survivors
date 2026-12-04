@@ -64,7 +64,7 @@ pack = export_fiesta.convert() if group == "all" else export_fiesta.convert_part
       try{
         py.runPython('pack.pop("sources",None) and None');
         async function* parts(){
-          const rows=JSON.parse(py.runPython(`json.dumps([(field,key) for field,value in pack.items() for key in (value.keys() if field in ("actors","textures","field","spellEffects") else [None])])`));
+          const rows=JSON.parse(py.runPython(`json.dumps([(field,key) for field,value in pack.items() for key in (value.keys() if value and field in ("actors","textures","field","spellEffects") else [None])])`));
           for(const [field,key] of rows){
             py.globals.set("field",field);py.globals.set("part_key",key??"");
             const json=py.runPython(key===null?'json.dumps(pack.pop(field),separators=(",",":"))':'json.dumps(pack[field].pop(part_key),separators=(",",":"))');

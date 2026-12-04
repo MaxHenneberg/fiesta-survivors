@@ -40,7 +40,7 @@ const client=process.env.FIESTA_CLIENT_DIR||"C:/Program Files (x86)/Glyph/Games/
    const mage=page.locator("#selectMage:visible");await mage.waitFor({timeout:600000});await activate(mage);
  }
  async function entry(page,id){
-   await activate(page.locator("#start"));await activate(page.locator('[data-area="'+id+'"]'));await activate(page.locator("#worldmapGo"));
+   await activate(page.locator("#start"));const selector={specialization:"#shadowSelect",mine:"#mineSelect"}[id]||'[data-area="'+id+'"]';await activate(page.locator(selector));await activate(page.locator("#worldmapGo"));
    console.log("Entering",id);await page.locator("#mapLoading").waitFor();await page.waitForFunction(()=>{const img=document.querySelector("#mapLoadingImage");return !img.hidden&&img.naturalWidth>100;});
  }
  async function done(page){
@@ -92,6 +92,22 @@ const client=process.env.FIESTA_CLIENT_DIR||"C:/Program Files (x86)/Glyph/Games/
    assert.deepEqual(await page.evaluate(()=>[buffers,textures]),warmBaseline,"Map textures and buffers must return to the same baseline");
    await entry(page,"roumen");await done(page);
    assert.deepEqual(await page.evaluate(()=>groups),["roumen","roumen","bay"]);
+   if(process.env.TEST_ALL_MAPS==="1"){
+     await page.evaluate(()=>{
+       const profile=FiestaForge.fresh();FiestaForge.unlockAll(profile);
+       FiestaForge.clearShadow(profile,"mage");FiestaForge.selectStaff(profile,"fairywand");profile.weapon=6;
+       for(const id of ["1516","1517","1518","1519"]){FiestaForge.equipArmor(profile,"mage",id);profile.armorUpgrades[id]=6;}
+       localStorage.setItem("fiesta-survivors.gear.v2",JSON.stringify(profile));
+     });
+     await page.reload();await title(page);
+     const extra=["specialization","moon","goblin","scaffold","mine"];
+     for(const area of extra){
+       await entry(page,area);await done(page);
+       assert.deepEqual(await page.evaluate(()=>[buffers,textures]),warmBaseline,area+" release");
+       await entry(page,area);await done(page);
+     }
+     assert.deepEqual(await page.evaluate(()=>groups),extra);
+   }
    await activate(page.locator("#reimport"));await page.locator("#welcome:visible").waitFor();
    await page.locator("#folderInput").setInputFiles(folder+"-removed");
    await page.waitForFunction(()=>document.querySelector("#importStatus").textContent.includes("sichern"));

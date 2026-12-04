@@ -65,3 +65,21 @@ test("cancelling after a local write committed tolerates its pending completion 
   await write;
   assert.equal(onAbort,null);
 });
+
+test("cached areas from an earlier split catalog restore empty dictionaries", async () => {
+  const scope={};
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,"..","map-cache.js"),"utf8")+";this.cache=FiestaMapCache;",scope);
+  const fields=[["field","scene","scene"],["field","nav","nav"],["bossProps",null,"props"]];
+  const values=new Map([["source/map-pack-v1/specialization",fields],["scene",[]],["nav",{}],["props",{}]]);
+  const db={transaction(){
+    const tx={objectStore(){return {get(key){return {result:values.get(key)};}};}};
+    queueMicrotask(()=>tx.oncomplete());
+    return tx;
+  }};
+  const pack=await scope.cache.readPack(db,"source","specialization");
+  assert.deepEqual(Object.keys(pack.actors),[]);
+  assert.deepEqual(Object.keys(pack.textures),[]);
+  assert.deepEqual(Object.keys(pack.spellEffects),[]);
+  assert.deepEqual(Object.keys(pack.bossProps),[]);
+  assert.deepEqual(Object.keys(pack.field),["scene","nav"]);
+});
