@@ -93,7 +93,11 @@
           const layers=clip.layers.map(layer=>{
             const indices=decode(layer.i,Uint16Array);
             const groundRune=stage==="cast"&&layer.textures[0]==="magicjin.dds";
-            return {...layer,groundRune,p:renderer.buffer(decode(layer.p,Float32Array)),uv:renderer.buffer(decode(layer.uv,Float32Array)),
+            // Previously cached +11 maces/staves used an unscoped Ball.dds from another
+            // NIF. The bundled +11 bow clip already carries the identical original bitmap.
+            const textures=clip.source==="ItemEffect026"&&renderer.assets.textures?.["ItemEffect046/ball.dds"]
+              ?layer.textures.map(t=>t==="ball.dds"?"ItemEffect046/ball.dds":t):layer.textures;
+            return {...layer,textures,groundRune,p:renderer.buffer(decode(layer.p,Float32Array)),uv:renderer.buffer(decode(layer.uv,Float32Array)),
               i:renderer.buffer(indices,gl.ELEMENT_ARRAY_BUFFER),count:indices.length,m:decode(layer.m,Float32Array)};
           });
           const particles=clip.particles.map(emitter=>{

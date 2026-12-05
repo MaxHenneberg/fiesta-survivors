@@ -154,7 +154,12 @@ def native_effect(name, directory="reseffect", scoped=False, sequence_name=None)
             continue
         if name == "LightningBoltLEA1_CS" and (not isinstance(node, N.NiParticleSystem) or node.name not in (b"SuperSpray06", b"SuperSpray05")):
             continue
-        tex=game.texture(src, name if scoped else None)
+        namespace=name if scoped else None
+        # ItemEffect026 embeds the same translucent 256px Ball.dds as ItemEffect046.
+        # Other NIFs also call an unrelated opaque red 64px texture "Ball.dds".
+        if name=="ItemEffect026" and src.file_name.lower()==b"ball.dds":
+            namespace="ItemEffect046"
+        tex=game.texture(src,namespace)
         if isinstance(node,N.NiParticleSystem):
             mods={type(m).__name__:m for m in node.modifiers}
             emitter=next((m for k,m in mods.items() if k.endswith("Emitter")),None)

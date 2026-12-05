@@ -491,6 +491,7 @@ async function verifyBossOnly(page,dir){
     await page.keyboard.press("Space");await page.waitForFunction(()=>document.querySelector("#dash").disabled);
     await page.locator("#pause").click();assert.equal(await page.locator("#dialogTitle").innerText(),"Pause");
     await require("./hunter-effects-browser.cjs")(page);
+    await require("./weapon-effects-browser.cjs")(page);
     await require("./melee-effects-browser.cjs")(page);
     await require("./skill-motion-browser.cjs")(page);
     await require("./spell-browser.cjs")(page,dir);

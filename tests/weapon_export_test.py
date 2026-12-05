@@ -27,6 +27,26 @@ class WeaponExportTest(unittest.TestCase):
             posed = np.frombuffer(base64.b64decode(frame), dtype="<i2").reshape(-1, 3) / 4096
             np.testing.assert_allclose(posed[tip].mean(axis=0), anchor, atol=.0002)
 
+    def test_plus11_uses_its_embedded_ball_even_if_another_effect_exported_an_opaque_namesake(self):
+        from export_spells import native_effect
+        import io
+        from PIL import Image
+        exporter.textures.clear()
+        exporter.save_texture("ball.dds", Image.new("RGBA",(64,64),(82,4,0,255)))
+        clip=native_effect("ItemEffect026")
+        balls=[layer for layer in clip["layers"] if layer["textures"]==["ItemEffect046/ball.dds"]]
+        self.assertEqual(len(balls),8)
+        texture=exporter.textures["ItemEffect046/ball.dds"]
+        saved=Image.open(io.BytesIO(base64.b64decode(texture.split(",")[1]))).convert("RGBA")
+        for source in ("ItemEffect026","ItemEffect046"):
+            nif=exporter.read(exporter.CLIENT/"reseffect"/(source+".nif"))
+            ball=next(b for b in nif.blocks if isinstance(b,exporter.N.NiSourceTexture) and b.file_name.lower()==b"ball.dds")
+            original=exporter.embedded_image(ball).convert("RGBA")
+            self.assertEqual(saved.size,(256,256))
+            self.assertEqual(saved.getpixel((0,0))[3],0)
+            self.assertEqual(saved.tobytes(),original.tobytes())
+        self.assertTrue(all(layer["blend"]==[6,0] for layer in balls))
+
     def test_staff_art_by_level(self):
         exporter.sources.clear()
         exporter.textures.clear()
