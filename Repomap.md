@@ -4,6 +4,8 @@ Fiesta Survivors ist ein WebGL-Spiel für Desktop-Browser. Der Spieler wählt se
 
 Diese Karte wird bei jedem erfolgreichen Aufgabenabschluss gemeinsam mit [AGENTS.md](AGENTS.md) abgeglichen und bei Änderungen an Struktur, Einstiegspunkten oder Abläufen aktualisiert.
 
+Neue lokale Quellenarchive speichern ihre Quellengruppen zusammen mit der Bibliotheks-ID. Ältere Archive ohne konvertierte Charakterauswahl können die damals vorhandenen Ressourcen über `boot.js` und `import-worker.js` beim nächsten Start nachträglich konvertieren.
+
 ## Vom Start bis zum Spiel
 
 | Einstieg | Zuständigkeit |

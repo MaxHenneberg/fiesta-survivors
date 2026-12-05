@@ -21,7 +21,15 @@
       async group(name,signal,progress){
         const cached=await cache.readPack(db,record.id,name);
         if(cached)return cached;
-        const paths=groups[name];
+        let paths=groups[name];
+        if(name==='shared'&&!record.groups){
+          // A pre-shout archive can survive a restart before its first conversion.
+          const pose='reschar/Fighter-m/Fig-m_Bip01_S_MoraleDecrease.kf';
+          if(!await cache.get(db,cache.sourceKey(record.id,pose))){
+            const added=[pose,'reseffect/MoraleDecrease.nif','reseffect/MoraleDecreaseTarget.nif'];
+            paths=paths.filter(path=>!added.includes(path));
+          }
+        }
         const files=await cache.readFiles(db,record.id,paths);
         signal.throwIfAborted();
         await FiestaImport.convert(name,paths,files,signal,progress,record.id);
@@ -84,7 +92,7 @@
       }
       if(!selected.kind)$("folderInput").value="";
       pending=crypto.randomUUID();
-      const record={id:pending,media:Object.keys(media).filter(k=>files.has(media[k].toLowerCase()))};
+      const record={id:pending,groups,media:Object.keys(media).filter(k=>files.has(media[k].toLowerCase()))};
       await cache.archive(db,pending,files,signal,f=>status("Spieldateien lokal sichern …",2+f*20));
       files.clear();selected=null;
       const library=diskLibrary(record,groups);
@@ -141,7 +149,7 @@
       const old=existing?null:await cache.get(db,cache.oldKey);
       if(job||(!existing&&!old?.fields))return;
       controller=new AbortController();busy(true);status("Charakterauswahl laden …",5);
-      const library=existing?diskLibrary(existing,await manifest(controller.signal)):legacyLibrary(db,old);
+      const library=existing?diskLibrary(existing,existing.groups||await manifest(controller.signal)):legacyLibrary(db,old);
       await open(library,controller.signal);
     }catch(e){if(!job)error(e);}
   })();

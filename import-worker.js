@@ -56,6 +56,11 @@ self.onmessage = async ({data: {group, sources, files, libraryId}}) => {
     await py.runPythonAsync(`import sys, json, setuptools
 sys.path[:0]=["/lib/fiesta", "/client/project/tools"]
 import export_fiesta
+if group == "shared" and not (export_fiesta.CLIENT / "reschar/Fighter-m/Fig-m_Bip01_S_MoraleDecrease.kf").exists():
+    # An archived previous shared group may be converted for the first time.
+    import export_melee, export_spells
+    del export_melee.SKILLS["fighter"]["fighter_shout"]
+    del export_spells.FILES["fighter_shout"]
 pack = export_fiesta.convert() if group == "all" else export_fiesta.convert_part(group)
 `);
     if(libraryId){
