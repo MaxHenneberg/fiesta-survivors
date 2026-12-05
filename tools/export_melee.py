@@ -8,7 +8,8 @@ CLASS_DATA = {
 }
 SKILLS = {
     'fighter': {'fighter_triple':'TripleHit','fighter_sever':'SeverBone_One',
-                'fighter_red':'RedSlash','fighter_stun':'BattleBlow','fighter_taunt':'SnearKick'},
+                'fighter_red':'RedSlash','fighter_stun':'BattleBlow','fighter_taunt':'SnearKick',
+                'fighter_shout':'MoraleDecrease'},
     'cleric': {'cleric_wield':'Wield','cleric_heal':'Heal',
                'cleric_blessing':'Blessing','cleric_mental':'MentalShout'},
 }

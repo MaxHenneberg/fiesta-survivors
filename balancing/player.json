@@ -334,7 +334,8 @@
         "cooldown": 5,
         "weapon_modifier": 1.5,
         "rank_damage_modifier": 0.2,
-        "cooldown_rank_reduction": 0
+        "cooldown_rank_reduction": 0,
+        "life_steal": 0.2
       },
       "sever": {
         "cooldown": 15,
@@ -364,6 +365,16 @@
         "weapon_modifier": 0,
         "rank_damage_modifier": 0.2,
         "cooldown_rank_reduction": 0
+      },
+      "shout": {
+        "cooldown": 12,
+        "weapon_modifier": 1.5,
+        "rank_damage_modifier": 0.2,
+        "cooldown_rank_reduction": 0,
+        "radius": 8,
+        "max_targets": 10,
+        "status_duration": 5,
+        "damage_reduction": 0.2
       }
     },
     "cleric": {
@@ -388,14 +399,19 @@
         "damage_bonus": 0.15,
         "defense_bonus": 0.15,
         "rank_damage_modifier": 0.2,
-        "cooldown_rank_reduction": 0
+        "cooldown_rank_reduction": 0,
+        "weapon_modifier": 0.5,
+        "radius": 3,
+        "pulse_interval": 2
       },
       "mental": {
         "cooldown": 20,
         "duration": 12,
         "defense_bonus": 0.2,
         "rank_damage_modifier": 0.2,
-        "cooldown_rank_reduction": 0
+        "cooldown_rank_reduction": 0,
+        "weapon_modifier": 0.25,
+        "defense_modifier": 0.75
       }
     }
   },
@@ -532,7 +548,8 @@
     "cleric_wield": 5,
     "cleric_heal": 5,
     "cleric_blessing": 5,
-    "cleric_mental": 5
+    "cleric_mental": 5,
+    "fighter_shout": 1
   },
   "upgrade_invulnerability": 0.8,
   "enemy_detection_range": 10.2,

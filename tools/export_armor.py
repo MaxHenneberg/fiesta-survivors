@@ -88,7 +88,7 @@ def skill_art():
     }
     groups.update({key:('ActiveSkillView',prefix) for key,prefix in {
         'fighter_triple':'TripleHit','fighter_sever':'SeverBone','fighter_red':'RedSlash',
-        'fighter_stun':'BattleBlow','fighter_taunt':'SnearKick','cleric_wield':'Wield',
+        'fighter_stun':'BattleBlow','fighter_taunt':'SnearKick','fighter_shout':'MoraleDecrease','cleric_wield':'Wield',
         'cleric_heal':'Heal','cleric_blessing':'Blessing','cleric_mental':'MentalShout'
     }.items()})
     result = {key:[] for key in groups}

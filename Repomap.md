@@ -19,6 +19,8 @@ Diese Karte wird bei jedem erfolgreichen Aufgabenabschluss gemeinsam mit [AGENTS
 
 Die Minimap verwendet Originalrahmen und Gebietskarten aus dem lokalen Client. Die Fähigkeitenleiste zeigt gelernte Fähigkeiten und bestehende Abklingzeiten aus dem Run an.
 
+Auf Run-Stufe 20 lernt der Krieger den Demoralisierenden Schrei. `tools/export_melee.py`, `tools/export_spells.py` und `tools/export_armor.py` lesen die zugehörige MoraleDecrease-Animation, Zauber- und Zielgrafik sowie das Originalsymbol. Bereits konvertierte Bibliotheken zeigen den Schallring und verwenden die vorhandene Spottpose, Spottgrafik und das Spottsymbol. Dreifachschlag heilt bei Treffern, Segnung erzeugt Schadenspulse und Standhalten wirft Dornen auf Angreifer zurück. Die Formeln stehen in [balancing/README.md](balancing/README.md). `tests/melee-buffs.test.js` prüft Stufenfreigabe, Zielgrenzen, Lebensraub, Auratakt, Reflexion und Ausrüstungsskalierung.
+
 Der Wellentimer rechts im HUD verwendet die vom Menü-Exporter aus `QuestTime.nif` gelesene Grafik. Wellenanzahl und Restzeit stammen aus `wave_scaling` in der `mob.json` des aktiven Gebiets. Der Boss erscheint nach Ablauf der letzten Welle; im Schattenverlies zählt die Dauer des letzten Raums.
 
 Mit dem Bossauftritt enden die regulären Spawns, auch im Tick des Erscheinens. Lebende Gegner bleiben aktiv. Boss-Timer und Bodenmarkierungen verwenden dieselben Simulationszeitpunkte. Der Boss-Timer zeigt die native `CastingBar.nif` in einer eigenen Zeile unter den Beschriftungen. Der Renderer projiziert den eingebetteten NPC-Auswahlring aus `CharSelectMark.nif` als schmale Kontur der tatsächlichen Trefferzonen. Beim Aufprall verschwindet die Kontur. Die sichtbare Schleimwelle ist auf den Trefferzeitpunkt ausgerichtet.

@@ -36,6 +36,7 @@ FILES = {
     "fighter_red": ("RedSlash", None, None),
     "fighter_stun": ("BattleBlow", None, None),
     "fighter_taunt": ("SnearKick", None, None),
+    "fighter_shout": ("MoraleDecrease", None, "MoraleDecreaseTarget"),
     "cleric_wield": ("WieldSw1_Ex1", None, None),
     "cleric_heal": ("HealingStart", None, None),
     "cleric_blessing": ("BlessingStart", None, None),

@@ -40,9 +40,9 @@ module.exports=async function verifyMeleeSkillEffects(page){
     }
     return rows;
   });
-  assert.equal(results.length,18);
+  assert.equal(results.length,20);
   for(const row of results){
     assert.equal(row.cast,row.id);assert.equal(row.error,0);assert(row.changed>=20,JSON.stringify(row));
   }
-  console.log("All nine fighter and cleric skills visibly changed the WebGL framebuffer with starter and endgame weapon models.");
+  console.log("All ten fighter and cleric skills visibly changed the WebGL framebuffer with starter and endgame weapon models.");
 };

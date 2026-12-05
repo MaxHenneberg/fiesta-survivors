@@ -352,7 +352,8 @@
       const count=idle||seated?6:10,base=seated?16:cross?(idle?44:34):idle?10:0,f=((phase%1)+1)%1*count;
       const frame=selectionFrame||[base+Math.floor(f),base+(Math.floor(f)+1)%count,f%1];
       if(cast){
-        const melee=this.assets.meleeAttack?.[key],skill=key==='hunter'?this.assets.hunterAttack?.skills?.[cross?'crossbow':'bow']?.[cast.kind]:melee?.skills?.[cast.kind];
+        const melee=this.assets.meleeAttack?.[key],skill=key==='hunter'?this.assets.hunterAttack?.skills?.[cross?'crossbow':'bow']?.[cast.kind]:
+          melee?.skills?.[cast.kind]||(cast.kind==='fighter_shout'?melee?.skills?.fighter_taunt:null);
         let elapsed=cast.elapsed,phase;
         if(skill){
           elapsed*=skill.duration/cast.duration;
@@ -888,7 +889,21 @@
       c.save();c.globalCompositeOperation="lighter";
       for(const f of run.effects){if(f.type==="spell"||f.type==="damage")continue;const age=1-f.life/f.max;c.globalAlpha=Math.max(0,1-age);
         if(f.type==="ring"){ring(f.x,f.y,.12,Math.max(.05,f.size*age),f.color,2.2);continue;}
-        const [x,y]=this.screen(f.x,f.y,.68);c.strokeStyle=f.color;c.lineWidth=f.type==="spark"?2.4:1.9;
+        const [x,y]=this.screen(f.x,f.y,.68);
+        if(f.type==="thorns"){
+          const [tx,ty]=this.screen(f.toX,f.toY,.8),a=Math.atan2(ty-y,tx-x);
+          c.save();c.strokeStyle="#baf58a";c.fillStyle="#e1ffc8";c.lineWidth=2;
+          c.beginPath();c.moveTo(x,y);c.lineTo(tx,ty);c.stroke();
+          c.translate(tx,ty);c.rotate(a);const length=scale*(.27+.25*age);
+          c.beginPath();c.moveTo(length,0);c.lineTo(-length,-length*.32);c.lineTo(-length,length*.32);c.closePath();c.fill();
+          c.restore();continue;
+        }
+        if(f.type==="heal"){
+          const size=scale*.18,top=y-scale*(.55+age);
+          c.strokeStyle=f.color;c.lineWidth=Math.max(2,size*.5);c.beginPath();
+          c.moveTo(x-size,top);c.lineTo(x+size,top);c.moveTo(x,top-size);c.lineTo(x,top+size);c.stroke();continue;
+        }
+        c.strokeStyle=f.color;c.lineWidth=f.type==="spark"?2.4:1.9;
         for(let i=0;i<6;i++){const a=i*Math.PI/3+.4,r=(.17+age*.65)*f.size*scale;
           c.beginPath();c.moveTo(x+Math.cos(a)*r*.45,y+Math.sin(a)*r*.45);c.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r);c.stroke();}
       }c.restore();
