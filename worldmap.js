@@ -1,13 +1,83 @@
-/* Blue pins and their metallic rims are painted into the original 1024 × 768 panel.
-   These are pixel centres in the artwork, which differ slightly from NIF hit targets. */
+/* Each native disk is part of the 1024 × 768 map painting. The first pair is
+   its pixel centre. The second pair offsets a small sample of nearby terrain
+   chosen to continue that particular shoreline, forest, building or cloud. */
 const paintedWorldMapPins = [
-  [489,71], [245,111], [568,116], [211,180], [378,198], [462,176], [605,201],
-  [765,215], [873,262,'bay'], [514,248,'goblin'], [598,266], [287,302],
-  [427,310], [578,310,'moon'], [505,340], [561,331], [685,349], [964,349],
-  [973,385,'roumen'], [909,394], [830,390], [247,363], [221,420], [325,417],
-  [313,457], [375,497], [278,516], [395,563], [500,612], [232,685], [407,725],
-  [625,677], [835,631], [904,638], [830,712], [918,440], [610,479,'scaffold'], [625,413]
+  [489,71,-38,18],
+  [245,111,-25,29],
+  [568,116,8,26],
+  [211,180,-3,22],
+  [378,198,37,-4],
+  [462,176,-24,5],
+  [605,201,-39,-39],
+  [765,215,-24,0],
+  [873,262,-13,34,'bay'],
+  [514,248,23,8,'goblin'],
+  [598,266,-34,1],
+  [287,302,14,27],
+  [427,310,9,36],
+  [578,310,34,23,'moon'],
+  [505,340,1,22],
+  [561,331,36,2],
+  [685,349,35,-38],
+  [964,349,40,37],
+  [973,385,-40,14,'roumen'],
+  [909,394,32,-1],
+  [830,390,40,-30],
+  [247,363,-39,-40],
+  [221,420,14,40],
+  [325,417,-36,-5],
+  [313,457,-26,-2],
+  [375,497,-17,-9],
+  [278,516,-33,-12],
+  [395,563,28,27],
+  [500,612,-16,9],
+  [232,685,38,-12,null,14],
+  [407,725,-25,-30],
+  [625,677,-23,-6],
+  [835,631,0,-30,null,14],
+  [904,638,26,27],
+  [830,712,23,16],
+  [918,440,-28,5],
+  [610,479,-21,-15,'scaffold'],
+  [625,413,-33,40]
 ];
+
+function terrainPatch(ctx,x,y,dx,dy,radius){
+  const size=2*radius+1;
+  const original=ctx.getImageData(x,y,size,size);
+  const donor=ctx.getImageData(x+dx,y+dy,size,size);
+  const filled=ctx.createImageData(size,size);
+  filled.data.set(original.data);
+
+  // Match the sample's colours to the intact terrain around the disk. Keep
+  // its detail in the interior, then feather the outer two pixels into place.
+  const boundary=[];
+  for(let i=0;i<32;i++){
+    const angle=i*2*Math.PI/32;
+    const px=Math.round(radius*Math.cos(angle)),py=Math.round(radius*Math.sin(angle));
+    const offset=4*((py+radius)*size+px+radius);
+    boundary.push({px,py,delta:[0,1,2].map(c=>original.data[offset+c]-donor.data[offset+c])});
+  }
+  for(let py=-radius;py<=radius;py++){
+    for(let px=-radius;px<=radius;px++){
+      const opacity=Math.min(1,(radius-Math.hypot(px,py))/2);
+      if(opacity<=0)continue;
+      let total=0;
+      const correction=[0,0,0];
+      for(const sample of boundary){
+        const weight=1/Math.max(1,(px-sample.px)**2+(py-sample.py)**2);
+        total+=weight;
+        for(let c=0;c<3;c++)correction[c]+=sample.delta[c]*weight;
+      }
+      const offset=4*((py+radius)*size+px+radius);
+      for(let c=0;c<3;c++){
+        const matched=Math.max(0,Math.min(255,donor.data[offset+c]+correction[c]/total));
+        filled.data[offset+c]=original.data[offset+c]*(1-opacity)+matched*opacity;
+      }
+    }
+  }
+  return {original,filled};
+}
 
 function prepareWorldMapPanel(image) {
   const panel=document.createElement('canvas');
@@ -15,42 +85,15 @@ function prepareWorldMapPanel(image) {
   panel.height=image.naturalHeight;
   const ctx=panel.getContext('2d',{willReadFrequently:true});
   ctx.drawImage(image,0,0);
-  // Fill each disk from its surrounding terrain. Inverse squared distance on a
-  // sampling circle gives a smooth fill that meets the original edge colours.
-  const radius=10, size=radius*2+1;
-  const weights=[];
-  for(let dy=-radius;dy<=radius;dy++)for(let dx=-radius;dx<=radius;dx++){
-    if(Math.hypot(dx,dy)>=radius)continue;
-    const samples=[];
-    let sum=0;
-    for(let i=0;i<48;i++){
-      const angle=i*2*Math.PI/48;
-      const x=Math.round(radius*Math.cos(angle)),y=Math.round(radius*Math.sin(angle));
-      const weight=1/Math.max(.25,(dx-x)**2+(dy-y)**2);
-      samples.push([4*((y+radius)*size+x+radius),weight]);
-      sum+=weight;
-    }
-    weights.push([4*((dy+radius)*size+dx+radius),samples.map(([p,w])=>[p,w/sum])]);
-  }
-  const patches=paintedWorldMapPins.map(([cx,cy,area])=>{
-    const x=cx-radius,y=cy-radius,original=ctx.getImageData(x,y,size,size);
-    const filled=ctx.createImageData(size,size);
-    filled.data.set(original.data);
-    for(const [offset,samples] of weights){
-      for(let channel=0;channel<3;channel++){
-        let value=0;
-        for(const [p,w] of samples)value+=original.data[p+channel]*w;
-        filled.data[offset+channel]=value;
-      }
-    }
-    return {x,y,area,original,filled};
+  const patches=paintedWorldMapPins.map(([cx,cy,dx,dy,area,radius=12])=>{
+    const x=cx-radius,y=cy-radius;
+    return {x,y,area,...terrainPatch(ctx,x,y,dx,dy,radius)};
   });
   return {panel,draw(available){
     for(const {x,y,area,original,filled} of patches)
       ctx.putImageData(available.has(area)?original:filled,x,y);
   }};
 }
-
 /* Original world-map artwork and marker coordinates are exported from worldmap.nif. */
 window.FiestaWorldMap={create({assets,onSelect,moonAccess=()=>null,mineAccess=()=>null}){
   const layer=document.createElement('section');layer.id='worldmap';layer.hidden=true;
@@ -74,7 +117,7 @@ window.FiestaWorldMap={create({assets,onSelect,moonAccess=()=>null,mineAccess=()
   shadow.onclick=()=>choose('specialization');mine.onclick=()=>choose('mine');
   for(const marker of layer.querySelectorAll('.worldmap-marker')){
     // Stored panels can predate an area's exported NIF hit target.
-    const [x,y]=paintedWorldMapPins.find(([, ,area])=>area===marker.dataset.area);
+    const [x,y]=paintedWorldMapPins.find(([, , , ,area])=>area===marker.dataset.area);
     const pin=assets.pins[marker.dataset.area]||{x,y};
     marker.style.left=(100*pin.x/1024)+'%';marker.style.top=(100*pin.y/768)+'%';
     marker.onclick=()=>choose(marker.dataset.area);

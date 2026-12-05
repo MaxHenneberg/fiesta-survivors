@@ -25,6 +25,13 @@ const root=path.resolve(__dirname,'..'),read=p=>fs.readFileSync(path.join(root,p
         });
       },assets.panel);
       assert.deepEqual(matches,[...['roumen','bay','moon','goblin','scaffold'].map(id=>available.includes(id)),false,false,false]);
+      const cloud=await canvas.evaluate(node=>{
+        const {data}=node.getContext('2d').getImageData(228,679,12,16);
+        let darkest=255;
+        for(let i=0;i<data.length;i+=4)darkest=Math.min(darkest,Math.max(data[i],data[i+1],data[i+2]));
+        return darkest;
+      });
+      assert(cloud>160,'terrain above Reich der Götter should contain cloud colours without dark pin rims or stray lettering');
     };
     await verifyPins(['roumen','bay']);
     assert(await page.locator('#moonSelect').isDisabled());
