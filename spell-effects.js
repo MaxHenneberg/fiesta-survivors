@@ -172,9 +172,15 @@
           if(f.stage==="cast")this.clip(f.kind,"cast",run.player.x,run.player.y,.09,run.player.angle,age,.043,0,true);
           continue;
         }
-        // Keep the character readable: cast cues use only their native ground rune.
+        // Mage casts use the ground-rune pass. The other classes also have native foreground cues.
         if(f.stage==="cast"){
           if(f.kind==="iceMeteor")this.clip(f.kind,"cast",f.x,f.y,.65,f.angle||0,age,.026);
+          if(f.kind.startsWith("fighter_")||f.kind.startsWith("cleric_")){
+            const anchor=f.target||(f.height!==undefined?f:run.player);
+            if(f.target?.hp<=0)continue;
+            const height=f.target?(FiestaGame.creatures[f.target.type]?.size||1)+(f.target.type==="bat"?.68:0):f.height??.09;
+            this.clip(f.kind,"cast",anchor.x,anchor.y,height,(f.angle??run.player.angle)-r.cam.angle,age,.022);
+          }
           if(f.kind.startsWith("hunter_")){
             const kind=f.kind==="hunter_poison"&&run.weaponType==="crossbow"?"hunter_poison_crossbow":f.kind;
             this.clip(kind,"cast",run.player.x,run.player.y,.09,(run.player.cast?.angle||0)-r.cam.angle,age,.035);

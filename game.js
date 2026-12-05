@@ -1125,10 +1125,16 @@
       if(mirrorAttacks[this.classId]?.[kind])this.lastEcho={id:kind,x:p.x,y:p.y};
       if(kind==="hunter_arrow" && previous && this.time<previous.start+previous.duration)return;
       if(kind==='melee_basic' && previous && this.time<previous.start+(previous.duration||0))return;
-      this.spellEffect(kind,"cast",p,{delay});
+      const angle=target?Math.atan2(target.x-p.x,p.y-target.y):p.angle;
+      const cue={delay,angle};
+      // Native AE00433 is a stationary chest-to-chest burst. AE00379 stays on the opponent.
+      if(kind==="cleric_wield"&&target){
+        cue.x=(p.x+target.x)/2;cue.y=(p.y+target.y)/2;
+        cue.height=(2.18+(creatures[target.type]?.size||1))*.3+(target.type==="bat"?.34:0);
+      }else if(kind==="fighter_taunt")cue.target=target;
+      this.spellEffect(kind,"cast",p,cue);
       // A simultaneous basic shot must leave the rarer elemental gesture visible.
       if(previous && previous.kind!=="bolt" && this.time-previous.start<.32 && kind==="bolt")return;
-      const angle=target?Math.atan2(target.x-p.x,p.y-target.y):p.angle;
       p.cast={kind,start:this.time,angle};
     }
     castSpells(dt,nearby){
