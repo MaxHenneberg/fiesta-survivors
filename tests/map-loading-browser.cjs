@@ -95,8 +95,9 @@ const client=process.env.FIESTA_CLIENT_DIR||"C:/Program Files (x86)/Glyph/Games/
    if(process.env.TEST_ALL_MAPS==="1"){
      await page.evaluate(()=>{
        const profile=FiestaForge.fresh();FiestaForge.unlockAll(profile);
-       FiestaForge.clearShadow(profile,"mage");FiestaForge.selectStaff(profile,"fairywand");profile.weapon=6;
+       FiestaForge.clearShadow(profile,"mage");profile.staffUpgrades.fairywand=6;FiestaForge.selectStaff(profile,"fairywand");
        for(const id of ["1516","1517","1518","1519"]){FiestaForge.equipArmor(profile,"mage",id);profile.armorUpgrades[id]=6;}
+       const reason=FiestaForge.mineAccess(FiestaForge.restore(profile),"mage");if(reason)throw Error(reason);
        localStorage.setItem("fiesta-survivors.gear.v2",JSON.stringify(profile));
      });
      await page.reload();await title(page);
