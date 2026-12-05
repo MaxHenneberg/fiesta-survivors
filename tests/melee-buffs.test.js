@@ -37,17 +37,40 @@ test('Dreifachschlag restores actual main-target HP removed, with no overkill he
     assert.equal(r.player.hp,Math.min(r.player.maxHP,Math.round(hp+.8)));assert.equal(r.effects.some(f=>f.type==='heal'),missing>0);
   }
 });
-test('blessing pulses scale with weapon and rank, ignore defense, and stop on expiry',()=>{
-  for(const [weapon,defense,rank] of [[0,0,1],[30,0,1],[0,30,1],[0,0,3]]){
-    const r=setup('cleric',weapon,defense);r.player.cleric_blessing=rank;const e=foe(r,2.5),outside=foe(r,4);
-    r.tick(.02);
-    const expected=Math.round(.5*r.weaponDamage()*(1+.2*(rank-1))*1.15);
-    assert.equal(r.damageMeter.totals.cleric_blessing,expected);
-    assert.equal(e.hp,2000-expected);assert.equal(outside.hp,2000);
-    r.tick(1.9);assert.equal(e.hp,2000-expected);
-    r.tick(.11);assert.equal(e.hp,2000-2*expected);
-    r.player.cleric_blessingUntil=r.time;r.player.blessingPulseAt=r.time;
-    r.tick(.02);assert.equal(e.hp,2000-2*expected);
+test('24 half-second blessing ticks preserve six rounded full hits with weapon, rank and critical bonuses',()=>{
+  for(const [weapon,defense,rank,crit] of [[0,0,1,false],[30,0,1,false],[0,30,1,false],[0,0,3,false],[30,40,3,true]]){
+    const r=setup('cleric',weapon,defense),p=r.player,e=foe(r,2.5),outside=foe(r,4);
+    e.fighter_exposedUntil=30;r.setJewelry({...r.jewelry,damage:13});
+    p.cleric_blessing=rank;r.castMelee(0,[]);let rolls=0;
+    r.random=()=>{rolls++;return crit?0:.99;};
+    const expected=Math.round(.5*r.weaponDamage()*(1+.2*(rank-1))*1.15*(1+balance.player.skills.fighter.red.damage_bonus)*1.13*(crit?balance.player.critical.multiplier:1));
+    for(let i=0;i<24;i++){
+      r.time=i*.5;r.tickBlessing([{e},{e:outside}]);
+      assert.equal(2000-e.hp,Math.floor((i+1)/4)*expected+Math.round(((i+1)%4)*expected/4));
+    }
+    assert.equal(r.damageMeter.totals.cleric_blessing,6*expected);assert.equal(outside.hp,2000);assert.equal(rolls,6);
+    r.time=12;r.tickBlessing([{e}]);assert.equal(r.blessingAura,null);assert.equal(2000-e.hp,6*expected);
+  }
+});
+test('aura tracks entry and exit without paying missed ticks; refresh retains cadence and later casts start fresh',()=>{
+  const r=setup('cleric'),p=r.player,e=foe(r,4);p.cleric_blessing=1;
+  r.skillDamage=()=>1;r.castMelee(0,[]);const targets=[{e}];
+  r.tickBlessing(targets);e.x=p.x+1;r.time=.50;r.tickBlessing(targets);
+  assert.equal(e.hp,2000); // First quarter of one HP.
+  e.x=p.x+4;r.time=1;r.tickBlessing(targets);assert.equal(e.hp,2000);
+  e.x=p.x+1;r.time=1.5;r.tickBlessing(targets);assert.equal(e.hp,1999);
+  const old=r.blessingAura;r.time=1.6;r.spellClocks.cleric_blessing=0;r.castMelee(0,[]);
+  assert.equal(r.blessingAura,old);r.tickBlessing(targets);assert.equal(e.hp,1999);
+  r.time=3.51;r.tickBlessing(targets);assert.equal(e.hp,1998);
+  r.time=14;r.tickBlessing([]);assert.equal(r.blessingAura,null);
+  r.spellClocks.cleric_blessing=0;r.castMelee(0,[]);assert.equal(r.blessingAura.tick,0);
+  r.tickBlessing(targets);assert.equal(e.hp,1998);r.time+=.5;r.tickBlessing(targets);assert.equal(e.hp,1997);
+});
+test('ordinary simulation distributes the first full blessing hit over four scheduled ticks',()=>{
+  const r=setup('cleric'),p=r.player,e=foe(r,2.5);p.cleric_blessing=1;
+  const full=Math.round(.5*r.weaponDamage()*1.15);
+  for(const [i,dt] of [.02,.5,.5,.5].entries()){
+    r.tick(dt);assert.equal(2000-e.hp,Math.round((i+1)*full/4));
   }
 });
 test('thorns use live defense and weapon independently and only respond to damaging attacks',()=>{

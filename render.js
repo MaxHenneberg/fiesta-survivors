@@ -872,18 +872,37 @@
       }
       c.restore();
     }
-    blessingRing(x,y,radius,phase,opacity,pulse){
-      const c=this.ctx,[cx,cy]=this.screen(x,y,.13),r=radius*this.px;
-      c.save();c.translate(cx,cy);c.scale(1,this.sin);c.globalAlpha=opacity;
-      c.beginPath();c.arc(0,0,r,0,Math.PI*2);
-      c.strokeStyle="#644214";c.lineWidth=pulse?5:3;c.stroke();
-      c.strokeStyle="#ffd064";c.lineWidth=pulse?3.2:1.6;c.stroke();
-      const count=pulse?12:6;
-      for(let i=0;i<count;i++){
-        const a=i*Math.PI*2/count+phase;c.save();c.rotate(a);
-        c.beginPath();c.moveTo(r,0);c.lineTo(r-Math.min(11,r*.22),3.2);
-        c.lineTo(r-Math.min(16,r*.33),0);c.lineTo(r-Math.min(11,r*.22),-3.2);c.closePath();
-        c.fillStyle="#fff6c1";c.fill();c.restore();
+    drawBlessingAura(run){
+      const p=run.player,skill=FiestaBalance.player.skills.cleric.blessing;
+      const c=this.ctx,[cx,cy]=this.screen(p.x,p.y,.13),radius=skill.radius*this.px;
+      if(radius<=0)return;
+      const t=run.time-(run.blessingAura?.start??0),turn=Math.PI*2;
+      c.save();c.translate(cx,cy);c.scale(1,this.sin);
+      const veil=c.createRadialGradient(0,0,0,0,0,radius);
+      veil.addColorStop(0,"rgba(255,244,179,.07)");veil.addColorStop(.58,"rgba(255,193,68,.13)");
+      veil.addColorStop(.91,"rgba(255,210,90,.23)");veil.addColorStop(1,"rgba(255,233,152,.35)");
+      c.fillStyle=veil;c.beginPath();c.arc(0,0,radius,0,turn);c.fill();
+      // The boundary stays at the actual damage radius while two overlapping bands
+      // run outward through the entire field. Each follows the cleric while moving.
+      for(let band=0;band<2;band++){
+        const phase=(t/(2*skill.pulse_interval)+band*.5)%1;
+        const alpha=Math.sin(Math.PI*phase);
+        const mid=radius*(.12+.78*phase),width=radius*(.045+.035*phase);
+        c.beginPath();
+        for(const side of [1,-1])for(let i=0;i<=64;i++){
+          const a=turn*(side===1?i:64-i)/64;
+          const ripple=radius*.025*Math.sin(a*4-t*3+band);
+          const r=mid+ripple+side*width;
+          const x=r*Math.cos(a),y=r*Math.sin(a);
+          if(side===1&&i===0)c.moveTo(x,y);else c.lineTo(x,y);
+        }
+        c.closePath();c.fillStyle="rgba(255,227,130,"+(.48*alpha)+")";c.fill();
+      }
+      c.beginPath();c.arc(0,0,radius,0,turn);c.lineWidth=3.5;c.strokeStyle="rgba(108,69,18,.64)";c.stroke();
+      c.lineWidth=1.8;c.strokeStyle="#ffe19a";c.stroke();
+      for(let i=0;i<8;i++){
+        const a=t*.55+i*turn/8;
+        c.beginPath();c.arc(0,0,radius*.98,a-.10,a+.10);c.lineWidth=3;c.strokeStyle="#fff6c9";c.stroke();
       }
       c.restore();
     }
@@ -924,7 +943,7 @@
       const ring=(x,y,z,r,color,width=1.5)=>{const a=this.screen(x,y,z);
         c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.ellipse(a[0],a[1],r*scale,r*scale*this.sin,0,0,Math.PI*2);c.stroke();};
       this.drawBossMechanics(run,ring);
-      if(p.cleric_blessingUntil>run.time)this.blessingRing(p.x,p.y,.88,run.time*.8,.85,false);
+      if(p.cleric_blessingUntil>run.time)this.drawBlessingAura(run);
       if(run.area==="mine")this.drawMineObjective(run);
       ring(p.x,p.y,.08,.54,p.inv>0?"#fff2a5":"rgba(137,255,224,.82)");
       for(const g of run.gems){
@@ -936,9 +955,6 @@
       }
       c.save();c.globalCompositeOperation="lighter";
       for(const f of run.effects){if(f.type==="spell"||f.type==="damage")continue;const age=1-f.life/f.max;c.globalAlpha=Math.max(0,1-age);
-        if(f.type==="blessingPulse"){
-          this.blessingRing(f.x,f.y,f.size*Math.min(1,.12+age*1.18),age*.42,Math.min(1,(1-age)*4),true);continue;
-        }
         if(f.type==="ring"){ring(f.x,f.y,.12,Math.max(.05,f.size*age),f.color,2.2);continue;}
         const [x,y]=this.screen(f.x,f.y,.68);
         if(f.type==="thorns"){

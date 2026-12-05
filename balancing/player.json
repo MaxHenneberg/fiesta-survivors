@@ -402,7 +402,8 @@
         "cooldown_rank_reduction": 0,
         "weapon_modifier": 0.5,
         "radius": 3,
-        "pulse_interval": 2
+        "pulse_interval": 0.5,
+        "ticks_per_roll": 4
       },
       "mental": {
         "cooldown": 20,

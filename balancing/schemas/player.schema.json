@@ -1086,7 +1086,7 @@
                 "weapon_modifier": {
                   "type": "number",
                   "minimum": 0,
-                  "description": "Waffenschadensanteil pro Aurapuls."
+                  "description": "Waffenschadensanteil pro vollständiger Treffergruppe."
                 },
                 "radius": {
                   "type": "number",
@@ -1096,7 +1096,12 @@
                 "pulse_interval": {
                   "type": "number",
                   "minimum": 0.05,
-                  "description": "Sekunden zwischen zwei Aurapulsen."
+                  "description": "Sekunden zwischen zwei Schadensanteilen."
+                },
+                "ticks_per_roll": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "Anzahl Ticks, auf die ein gerundeter Treffer mit gemeinsamem Kritwurf verteilt wird."
                 }
               },
               "required": [
@@ -1108,7 +1113,8 @@
                 "cooldown_rank_reduction",
                 "weapon_modifier",
                 "radius",
-                "pulse_interval"
+                "pulse_interval",
+                "ticks_per_roll"
               ],
               "additionalProperties": false
             },

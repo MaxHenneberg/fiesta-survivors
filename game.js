@@ -225,7 +225,7 @@
         player:{...point,angle:0,move:false,hp:maxHealth(1,"mage"),maxHP:maxHealth(1,"mage"),power:balance().player.classes.mage.power,interval:balance().player.attack_interval,bolts:1,fire:0,ice:0,lightning:0,
           aura:0,magnet:balance().player.magnet_radius,speed:balance().player.movement.speed,inv:0,dash:0,dashMax:balance().player.movement.dash_cooldown,dashTime:0,dx:0,dy:-1},
         enemies:[],shots:[],enemyShots:[],meleeActions:[],gems:[],materials:{Elrue:0,Lix:0,Xir:0,Karis:0},effects:[],events:[],ranks:{},choices:[],nextId:0,
-        damageMeter:{startedAt:0,totals:{}},spawnClock:0,hunterCastUntil:0,meleeCastUntil:0,attackClock:balance().player.initial_attack_delay,pulseClock:balance().player.initial_aura_delay,spellClocks:{fire:0,ice:0,lightning:0},bossRewards:[],jewelry:{hp:0,damage:0,lightningJumps:false,lightningPulse:false},bossOnly:false,bossSent:false,boss:null,lastEcho:null,routeClock:0});
+        blessingAura:null,damageMeter:{startedAt:0,totals:{}},spawnClock:0,hunterCastUntil:0,meleeCastUntil:0,attackClock:balance().player.initial_attack_delay,pulseClock:balance().player.initial_aura_delay,spellClocks:{fire:0,ice:0,lightning:0},bossRewards:[],jewelry:{hp:0,damage:0,lightningJumps:false,lightningPulse:false},bossOnly:false,bossSent:false,boss:null,lastEcho:null,routeClock:0});
       this.dungeon=null;
       if(['specialization','mine'].includes(this.area)&&this.nav?.rooms){
         this.dungeon={room:0,elapsed:0,cleared:[],crossing:false,darkness:0,poisonDamage:0};
@@ -1036,12 +1036,21 @@
       const set=balance().jewelry.lightning_set;
       enemy.lightningPulse={nextAt:this.time+set.pulse_interval,expiresAt:this.time+set.pulse_duration,damage:damage*set.pulse_damage_modifier};
     }
-    hit(e,baseDamage,arrow=false,source=null,from=this.player){
+    hit(e,baseDamage,arrow=false,source=null,from=this.player,share=null){
       if(e.hp<=0||baseDamage<=0||e.maraPuzzle||this.gateBetween(from,e))return false;
-      const critical=this.random()<this.criticalChance(arrow);
-      const blessing=this.player.cleric_blessingUntil>this.time?1+balance().player.skills.cleric.blessing.damage_bonus:1;
-      const exposure=e.fighter_exposedUntil>this.time?1+balance().player.skills.fighter.red.damage_bonus:1;
-      const damage=Math.max(0,Math.round(baseDamage*blessing*exposure*(1+this.jewelry.damage/100)*(critical?balance().player.critical.multiplier:1)));
+      const critical=share?.critical??(this.random()<this.criticalChance(arrow));
+      const time=share?.time??this.time;
+      const blessing=this.player.cleric_blessingUntil>time?1+balance().player.skills.cleric.blessing.damage_bonus:1;
+      const exposure=e.fighter_exposedUntil>time?1+balance().player.skills.fighter.red.damage_bonus:1;
+      let damage=Math.max(0,Math.round(baseDamage*blessing*exposure*(1+this.jewelry.damage/100)*(critical?balance().player.critical.multiplier:1)));
+      if(share){
+        // Round the accrued share of full-strength integer hits. Four equal exposures
+        // sum exactly to the former two-second hit, including very small crits.
+        share.critical=critical;share.accrued+=damage;
+        const total=Math.round(share.accrued/share.divisor);
+        damage=total-share.applied;share.applied=total;
+        if(!damage)return false;
+      }
       if(source)this.damageMeter.totals[source]=(this.damageMeter.totals[source]||0)+damage;
       const life=critical?.95:.8;
       const rows=e.damageRows??=[];
@@ -1237,8 +1246,8 @@
       const action=()=>{
         if(key==='heal'){p.hp=hpValue(p.hp+p.maxHP*config.heal_fraction*(1+(p[next]-1)*.2),p.maxHP);return;}
         if(key==='blessing'||key==='mental'){
+          if(key==='blessing'&&!(p.cleric_blessingUntil>this.time))this.blessingAura={start:this.time,tick:0};
           p[next+'Until']=this.time+config.duration;
-          if(key==='blessing')p.blessingPulseAt=this.time;
           return;
         }
         if(key==='shout'){
@@ -1273,6 +1282,24 @@
       };
       if(hitTimes)for(const hit of hitTimes)this.meleeActions.push({at:this.time+hit*rate,action});
       else if(release>0)this.meleeActions.push({at:this.time+release,action});else action();
+    }
+    tickBlessing(nearby){
+      const aura=this.blessingAura,p=this.player,skill=balance().player.skills.cleric.blessing;
+      const divisor=skill.ticks_per_roll,expires=p.cleric_blessingUntil;
+      let at=aura.start+aura.tick*skill.pulse_interval;
+      while(at<=this.time+1e-8&&at<expires-1e-8){
+        if(aura.tick%divisor===0)aura.targets=new WeakMap();
+        const base=this.skillDamage(skill,p.cleric_blessing);
+        for(const {e} of nearby){
+          if(e.hp<=0||separation(p,e)>skill.radius)continue;
+          let share=aura.targets.get(e);
+          if(!share){share={divisor,accrued:0,applied:0};aura.targets.set(e,share);}
+          share.time=at;
+          this.hit(e,base,false,"cleric_blessing",p,share);
+        }
+        at=aura.start+(++aura.tick)*skill.pulse_interval;
+      }
+      if(this.time>=expires)this.blessingAura=null;
     }
     tick(dt,input={x:0,y:0}){
       if(this.phase!=="playing")return;
@@ -1393,13 +1420,7 @@
       this.attackClock-=dt;
       nearby.sort((a,b)=>a.dist-b.dist);
       if(this.classId==="hunter")this.castHunter(dt,nearby);else if(meleeUpgrades[this.classId])this.castMelee(dt,nearby);else this.castSpells(dt,nearby);
-      if(p.cleric_blessingUntil>this.time && this.time>=p.blessingPulseAt){
-        const skill=balance().player.skills.cleric.blessing;
-        p.blessingPulseAt=this.time+skill.pulse_interval;
-        this.fx("blessingPulse",p.x,p.y,"#ffe7a0",.72,skill.radius);
-        for(const {e} of nearby)if(e.hp>0&&separation(p,e)<=skill.radius)
-          this.hit(e,this.skillDamage(skill,p.cleric_blessing),false,"cleric_blessing");
-      }
+      if(this.blessingAura)this.tickBlessing(nearby);
       const basicTargets=meleeUpgrades[this.classId]?nearby.filter(n=>n.dist<=balance().player.skills[this.classId].range):nearby;
       if(this.attackClock<=0&&basicTargets.length&&(!meleeUpgrades[this.classId]||this.time>=this.meleeCastUntil)){
         this.attackClock=p.interval;

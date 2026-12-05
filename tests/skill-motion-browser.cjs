@@ -12,7 +12,7 @@ module.exports=async function verifySkillMotion(page){
     const proto=FiestaRenderer.prototype,frame=proto.frame;
     const [r,active]=await new Promise(resolve=>{proto.frame=function(run,...args){proto.frame=frame;frame.call(this,run,...args);resolve([this,run]);};});
     if(legacy)delete r.spellEffects.clips.cleric_heal.impact;
-    const names=["fighter_triple","cleric_heal","blessingPulse","thorns"];
+    const names=["fighter_triple","cleric_heal","blessingAura","thorns"];
     const cases=names.map((id,i)=>{
       const run=new FiestaGame.Run(active.nav,()=>.9);
       run.area=active.area;run.start(0,0,0,i===0?"fighter":"cleric");run.meleeClips=r.assets.meleeAttack;
@@ -20,10 +20,10 @@ module.exports=async function verifySkillMotion(page){
       const foes=[[1.2,-.25],[-1.4,.4],[.9,1.8],[-.65,-1.7],[2.5,1.1]].map(([x,y])=>run.spawn("slime",0,0,[p.x+x,p.y+y]));
       const target=foes[0];target.hp=target.maxHP=500;run.effects=[];
       if(i<2){p[id]=1;run.castMelee(0,[{e:target,dist:1.2}]);}
-      else if(i===2){p.cleric_blessingUntil=12;p.cleric_blessing=1;p.blessingPulseAt=0;run.attackClock=run.spawnClock=100;run.spellClocks.cleric_blessing=100;run.tick(.005);}
+      else if(i===2){p.cleric_blessing=1;run.castMelee(0,[]);run.time=1;for(const action of run.meleeActions)action.action();}
       else{p.cleric_mentalUntil=12;target.x=p.x+.09;target.y=p.y;p.inv=0;run.damagePlayer(2,false,0,false,target);}
       const effects=run.effects.filter(e=>e.kind===id||e.type===id);
-      if(!effects.length)throw Error("Missing skill event "+id);
+      if(!effects.length&&!(i===2&&run.blessingAura))throw Error("Missing skill event "+id);
       return {id,run,effects,start:run.time};
     });
     const w=336,h=256,make=(width,height)=>{const canvas=document.createElement("canvas");canvas.width=width;canvas.height=height;return canvas;};
@@ -32,7 +32,7 @@ module.exports=async function verifySkillMotion(page){
       const {id,run,effects,start}=scene;
       run.time=start+t;run.effects=withFx?effects.filter(e=>e.type==="spell"||t<e.max):[];
       for(const e of run.effects)if(e.max)e.life=e.max-t;
-      if(id==="blessingPulse")run.player.cleric_blessingUntil=withFx?12:0;
+      if(id==="blessingAura")run.player.cleric_blessingUntil=withFx?start+12:0;
       r.forceCamera=true;r.frame(run,false,0);
       const [x,y]=r.screen(run.player.x,run.player.y,1);
       const crop=[(x-w/2)*r.dpr,(y-h/2)*r.dpr,w*r.dpr,h*r.dpr,0,0,w,h];
@@ -40,7 +40,7 @@ module.exports=async function verifySkillMotion(page){
     }
     const metric={};
     for(const scene of cases){
-      const times=scene.id==="cleric_heal"?[.62,.72,.90,1.20,1.52,1.80,2.15,2.48,2.73]:scene.id==="fighter_triple"?[.29,.37,.45,.57,.67,.79,.91,1.05]:scene.id==="thorns"?[.05,.12,.19,.26,.33,.41,.47]:[.07,.15,.23,.32,.43,.53,.62];
+      const times=scene.id==="cleric_heal"?[.62,.72,.90,1.20,1.52,1.80,2.15,2.48,2.73]:scene.id==="fighter_triple"?[.29,.37,.45,.57,.67,.79,.91,1.05]:scene.id==="thorns"?[.05,.12,.19,.26,.33,.41,.47]:[.05,.20,.38,.50,.70,.90,1.25,4.50,9.40,11.76];
       const frames=times.map(t=>{
         render(scene,t,false);const off=ctx.getImageData(0,0,w,h).data;
         render(scene,t,true);const on=ctx.getImageData(0,0,w,h).data;
