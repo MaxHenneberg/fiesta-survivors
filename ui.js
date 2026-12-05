@@ -43,7 +43,7 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
     if(run.phase!=="ready")return {level:run.level,hp:run.player.hp,maxHP:run.player.maxHP,damage:run.basicDamage()*(1+run.jewelry.damage/100)};
     const {damage,hp}=forge.jewelryStats(profile,selectedClass);
     const settings=FiestaBalance.player,hunter=selectedClass==="hunter";
-    const maxHP=FiestaBalance.character[1].hp*settings.classes[selectedClass].hp_modifier+hp;
+    const maxHP=FiestaGame.maxHealth(1,selectedClass,hp);
     const baseWeapon=settings.weapon_power[{mage:'shortstaff',hunter:'shortbow',fighter:'shortsword',cleric:'shortmace'}[selectedClass]];
     const weapon=baseWeapon+forge.weaponBonus(profile,selectedClass);
     const modifier=selectedClass==='mage'?settings.skills.mage.power_weapon_modifier:settings.skills[selectedClass].basic_weapon_modifier;
@@ -280,9 +280,9 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
     const mobs = FiestaBalance.maps[run.area || 'roumen'].mob;
     return mobs[run.boss?.type || mobs.spawn.boss];
   };
-  const hpFormat = new Intl.NumberFormat('de-DE', {maximumFractionDigits:2, useGrouping:false});
+  const hpFormat = new Intl.NumberFormat('de-DE', {maximumFractionDigits:0, useGrouping:false});
   function displayHealth(progress, label, hp, maxHP){
-    const current = Number(clamp(hp, 0, maxHP).toFixed(2)), total = Number(maxHP.toFixed(2));
+    const current = FiestaGame.hpValue(hp,Math.round(maxHP)), total = Math.round(maxHP);
     const nowText = hpFormat.format(current), maxText = hpFormat.format(total);
     label.textContent = nowText + ' / ' + maxText;
     progress.setAttribute('aria-valuenow', current);

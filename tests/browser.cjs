@@ -409,7 +409,7 @@ async function verifyBossOnly(page,dir){
       await verifyBossCasts(page,dir,type,cls,type==='kingslime'&&cls==='mage');
       await page.evaluate(()=>{const r=window.__testRun;r.hurt(r.boss,r.boss.maxHP/2);});
       await page.waitForFunction(max=>document.querySelector('#bossProgress').getAttribute('aria-valuenow')===String(Math.ceil(max/2)),result.maxHP);
-      assert.equal(await page.locator('#bossProgress #bossHealthText').textContent(),result.maxHP/2+' / '+result.maxHP);
+      assert.equal(await page.locator('#bossProgress #bossHealthText').textContent(),Math.round(result.maxHP/2)+' / '+result.maxHP);
       if(cls==='mage') await target.screenshot({path:path.join(dir,'boss-'+type+'.png')});
       const profile=await page.evaluate(()=>{const r=window.__testRun;r.hurt(r.boss,r.boss.hp);return JSON.parse(localStorage.getItem('fiesta-survivors.gear.v2'));});
       await target.waitFor({state:'hidden'});
@@ -437,8 +437,8 @@ async function verifyBossOnly(page,dir){
     assert.equal(await page.locator('#bossProgress').getAttribute('aria-valuemax'),'1777');
     assert.equal(await page.locator('#bossHealthText').textContent(),'1777 / 1777');
     await page.evaluate(()=>{const r=window.__testRun;r.player.maxHP=120.1+0.2;r.player.hp=30.1+0.2;});
-    await page.waitForFunction(()=>document.querySelector('#hpText').textContent==='30,3 / 120,3');
-    assert.equal(await page.locator('#hpProgress').getAttribute('aria-valuetext'),'30,3 von 120,3 Lebenspunkten');
+    await page.waitForFunction(()=>document.querySelector('#hpText').textContent==='30 / 120');
+    assert.equal(await page.locator('#hpProgress').getAttribute('aria-valuetext'),'30 von 120 Lebenspunkten');
     assert(await page.locator('#bossSprite').evaluate(e=>e.src===window.__testAssets.menu.mobPortraitBat));
     for(const viewport of [{width:1440,height:900},{width:1100,height:720}]){
       await page.setViewportSize(viewport);
@@ -492,6 +492,7 @@ async function verifyBossOnly(page,dir){
     await page.locator("#pause").click();assert.equal(await page.locator("#dialogTitle").innerText(),"Pause");
     await require("./hunter-effects-browser.cjs")(page);
     await require("./melee-effects-browser.cjs")(page);
+    await require("./skill-motion-browser.cjs")(page);
     await require("./spell-browser.cjs")(page,dir);
     await require("./enemy-effects-browser.cjs")(page,dir);
     await require("./forge-browser.cjs")(page,dir);

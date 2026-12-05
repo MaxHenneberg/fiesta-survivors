@@ -49,7 +49,7 @@ const FiestaMapCache = (() => {
       return [p,r.result];
     }));
   }
-  const packKey=(id,group)=>id+"/"+version+"/"+group;
+  const packKey=(id,group)=>id+"/"+(group==="shared"?"shared-cues-v2":version)+"/"+group;
   async function saveParts(db,id,group,parts,signal) {
     const prefix=packKey(id,group),generation=crypto.randomUUID(),fields=[];
     // Publish only the final catalog. Concurrent tabs never mix or expose partial sections.

@@ -38,7 +38,7 @@ FILES = {
     "fighter_taunt": ("SnearKick", None, None),
     "fighter_shout": ("MoraleDecrease", None, "MoraleDecreaseTarget"),
     "cleric_wield": ("WieldSw1_Ex1", None, None),
-    "cleric_heal": ("HealingStart", None, None),
+    "cleric_heal": ("HealingStart", None, "HealingSw1_CS"),
     "cleric_blessing": ("BlessingStart", None, None),
     "cleric_mental": ("MentalShoutStart", None, None),
     "bolt": ("MagicMissileReady_CS", "MagicMissileShot", "MagicMissileDem"),
@@ -241,9 +241,27 @@ def native_effect(name, directory="reseffect", scoped=False, sequence_name=None)
         layer=dict(p=game.pack(verts[:,:3],"<f4"),uv=game.pack(uv,"<f4"),i=game.pack(idx,"<u2"),
                    textures=art,blend=blend(node),tint=tint,billboard=billboard,frames=frames,m=game.pack(matrices,"<f4"))
         operations=[uv_tracks.get((node.name,name)) for name in (b"TT_SCALE_U",b"TT_SCALE_V",b"TT_TRANSLATE_U",b"TT_TRANSLATE_V")]
+        # These NIFs animate the base texture directly on its texturing property.
+        defaults=(1,1,0,0)
+        if name in ("TriPleHitSw1","HealingSw1_CS") and tp:
+            texdesc=tp.base_texture
+            direct={c.operation:c.interpolator for c in tp.get_controllers()
+                    if isinstance(c,N.NiTextureTransformController) and c.texture_slot==0}
+            operations=[direct.get(op) for op in (3,4,0,1)]
+            layer["uvClamp"]=[int(not(texdesc.clamp_mode&2)),int(not(texdesc.clamp_mode&1))]
+            if texdesc.has_texture_transform:
+                defaults=(*texdesc.tiling.as_list(),*texdesc.translation.as_list())
+                center=np.array(texdesc.center_offset.as_list())
+                # Gamebryo MAX transforms rotate and scale about the authored texture pivot.
+                angle=texdesc.w_rotation
+                rotate=np.array([[math.cos(angle),math.sin(angle)],[-math.sin(angle),math.cos(angle)]])
+                layer["uv"]=game.pack((uv-center)@rotate,"<f4")
+                layer["uvCenter"]=center.tolist()
         if any(operations):
             layer["uvMotion"]=[[round(float(channel(track,t,default)),5)
-                                for track,default in zip(operations,(1,1,0,0))] for t in times]
+                                for track,default in zip(operations,defaults)] for t in times]
+        elif defaults!=(1,1,0,0):
+            layer["uvMotion"]=[defaults]*len(times)
         layers.append(layer)
     world.cache_clear();shown.cache_clear()
     clip = dict(source=name,duration=duration,count=len(times),layers=layers,particles=particles)

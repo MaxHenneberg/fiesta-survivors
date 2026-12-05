@@ -82,7 +82,7 @@ const client=process.env.FIESTA_CLIENT_DIR||"C:/Program Files (x86)/Glyph/Games/
        delete library.groups;
        await new Promise((ok,fail)=>{
          const tx=db.transaction("data","readwrite"),store=tx.objectStore("data");store.put(library,c.pointer);
-         for(const path of ["reschar/Fighter-m/Fig-m_Bip01_S_MoraleDecrease.kf","reseffect/MoraleDecrease.nif","reseffect/MoraleDecreaseTarget.nif"])
+         for(const path of ["reschar/Fighter-m/Fig-m_Bip01_S_MoraleDecrease.kf","reseffect/MoraleDecrease.nif","reseffect/MoraleDecreaseTarget.nif","reseffect/HealingSw1_CS.nif"])
            store.delete(c.sourceKey(library.id,path));
          tx.oncomplete=ok;tx.onabort=()=>fail(tx.error);
        });

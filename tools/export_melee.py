@@ -41,6 +41,10 @@ def melee_actor(class_id):
         phase=dict(start=len(clips),count=count,duration=duration)
         clips.extend(game.poses(data,seq,count,loop=False))
         attack['skills'][skill]=dict(phases=[phase],duration=duration,release=release,castTime=cue)
+        if skill=='fighter_triple':
+            attack['skills'][skill]['hitTimes']=[k.time for k in seq.text_keys.text_keys if k.value.lower()==b'hit']
+        if skill=='cleric_heal':
+            attack['skills'][skill]['targetCue']=next(k.time for k in seq.text_keys.text_keys if k.value==b'AE00717')
     chunks = []
     armor_parts = {}
     for g in data.blocks:

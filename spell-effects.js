@@ -41,10 +41,12 @@
   const fragment = `
     precision highp float;
     uniform sampler2D uTex;
+    uniform vec2 uClamp;
     uniform vec3 uStyle;
     varying vec2 vUV; varying vec4 vColor;
     void main(){
-      vec4 t=texture2D(uTex,uStyle.x>.5&&uStyle.x<1.5?gl_PointCoord:vUV);
+      vec2 uv=mix(vUV,clamp(vUV,.0001,.9999),uClamp);
+      vec4 t=texture2D(uTex,uStyle.x>.5&&uStyle.x<1.5?gl_PointCoord:uv);
       vec4 c=t*vColor;
       if(c.a<.002)discard;
       if(uStyle.y>.5)c.rgb*=vColor.a;
@@ -75,7 +77,7 @@
       gl.linkProgram(program);
       if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
       this.loc={};
-      for(const key of ["uNode","uBasis","uObject","uOrigin","uPitch","uView","uStyle","uTrail","uUV"])
+      for(const key of ["uNode","uBasis","uObject","uOrigin","uPitch","uView","uStyle","uTrail","uUV","uClamp"])
         this.loc[key]=gl.getUniformLocation(program,key);
       for(const key of ["aPosition","aUV","aColor","aRadius","aAge"])
         this.loc[key]=gl.getAttribLocation(program,key);
@@ -137,7 +139,11 @@
         const alignBillboard=kind==="enemy_karatempler"&&stage==="flight"&&part.billboard;
         this.style(ground?3:part.billboard?2:0,part.blend,part.textures[texture],alignBillboard);
         gl.uniform4f(l.uObject,co,si,scale,alpha*opacity);
-        if(part.uvMotion)gl.uniform4fv(l.uUV,part.uvMotion[frame]);
+        gl.uniform2f(l.uClamp,...(part.uvClamp||[0,0]));
+        if(part.uvMotion){
+          const [sx,sy,du,dv]=part.uvMotion[frame],center=part.uvCenter||[0,0];
+          gl.uniform4f(l.uUV,sx,sy,du+center[0],dv+center[1]);
+        }
         else gl.uniform4f(l.uUV,1,1,0,0);
         const off=part.m.length===16?0:frame*16;
         gl.uniformMatrix4fv(l.uNode,false,part.m.subarray(off,off+16));
@@ -181,11 +187,27 @@
             const height=f.target?(FiestaGame.creatures[f.target.type]?.size||1)+(f.target.type==="bat"?.68:0):f.height??.09;
             // Older local libraries already contain the fighter's native taunt cue.
             const kind=f.kind==="fighter_shout"&&!this.clips.fighter_shout?"fighter_taunt":f.kind;
-            this.clip(kind,"cast",anchor.x,anchor.y,height,(f.angle??run.player.angle)-r.cam.angle,age,.022);
+            this.clip(kind,"cast",anchor.x,anchor.y,height,(f.angle??run.player.angle)-r.cam.angle,age,kind==="cleric_heal"?.031:kind==="fighter_triple"?.033:.022);
           }
           if(f.kind.startsWith("hunter_")){
             const kind=f.kind==="hunter_poison"&&run.weaponType==="crossbow"?"hunter_poison_crossbow":f.kind;
             this.clip(kind,"cast",run.player.x,run.player.y,.09,(run.player.cast?.angle||0)-r.cam.angle,age,.035);
+          }
+          continue;
+        }
+        if(f.kind==="cleric_heal"&&f.stage==="impact"){
+          // AE00717 is Op_World: Heal always targets the cleric in this game.
+          // Archives predating its NIF still have the animated HealingStart rings.
+          const complete=Boolean(this.clips.cleric_heal?.impact);
+          if(complete)this.clip(f.kind,"impact",run.player.x,run.player.y,.09,0,age,.030);
+          else{
+            // The old archive retains the native flare and expanding ring meshes at NIF Z=75.
+            // Raise two waves of that local artwork from the healed character's feet to head.
+            for(const delay of [0,.28]){
+              const t=(age-delay)/1.20;if(t<0||t>=1)continue;
+              const scale=.029,base=.1+2.35*t-75*scale;
+              this.clip(f.kind,"cast",run.player.x,run.player.y,base,0,1.30+.37*t,scale,0,false,identityBasis,Math.min(1,t*8,(1-t)*6));
+            }
           }
           continue;
         }

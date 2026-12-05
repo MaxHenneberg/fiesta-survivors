@@ -61,6 +61,9 @@ if group == "shared" and not (export_fiesta.CLIENT / "reschar/Fighter-m/Fig-m_Bi
     import export_melee, export_spells
     del export_melee.SKILLS["fighter"]["fighter_shout"]
     del export_spells.FILES["fighter_shout"]
+if group == "shared" and not (export_fiesta.CLIENT / "reseffect/HealingSw1_CS.nif").exists():
+    import export_spells
+    export_spells.FILES["cleric_heal"]=("HealingStart",None,None)
 pack = export_fiesta.convert() if group == "all" else export_fiesta.convert_part(group)
 `);
     if(libraryId){

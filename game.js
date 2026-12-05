@@ -2,6 +2,8 @@
 (() => {
   "use strict";
   const balance=()=>typeof module!=="undefined"?require("./balancing.js"):window.FiestaBalance;
+  const hpValue=(value,max=Infinity)=>Math.min(max,Math.max(0,Math.round(value)));
+  const maxHealth=(level,classId,jewelry=0)=>Math.max(1,hpValue(balance().character[level].hp*balance().player.classes[classId].hp_modifier+jewelry));
   const mapOf=area=>balance().maps[area||"roumen"];
   const mobOf=(area,type)=>mapOf(area).mob[type]||Object.values(balance().maps).map(m=>m.mob[type]).find(Boolean);
   function waveAt(area,time){const waves=mapOf(area).mob.wave_scaling;let remaining=Math.max(0,time),index=0;while(index<waves.length-1&&remaining>=waves[index].duration){remaining-=waves[index].duration;index++;}const w=waves[index],previous=waves[index-1],t=Math.max(0,Math.min(1,remaining/w.duration)),interpolate=(key,initial)=>{const from=previous?.[key]??initial,to=w[key]??from;return from+(to-from)*t;};return {index:index+1,total:waves.length,secondsLeft:Math.max(0,w.duration-remaining),hp:interpolate('hp_modifer_end',1),dmg:interpolate('dmg_modifer_end',1),loot:interpolate('loot_modifier_end',1),lootProgress:interpolate('loot_progress_end',0),speed:w.speed_modifier??1};}
@@ -220,7 +222,7 @@
     reset(){
       const point=this.nav?this.nav.point(this.nav.origin):{x:0,y:0};
       Object.assign(this,{phase:"ready",time:0,kills:0,level:1,xp:0,need:balance().character[1].xp_needed,wave:1,
-        player:{...point,angle:0,move:false,hp:balance().character[1].hp,maxHP:balance().character[1].hp,power:balance().player.classes.mage.power,interval:balance().player.attack_interval,bolts:1,fire:0,ice:0,lightning:0,
+        player:{...point,angle:0,move:false,hp:maxHealth(1,"mage"),maxHP:maxHealth(1,"mage"),power:balance().player.classes.mage.power,interval:balance().player.attack_interval,bolts:1,fire:0,ice:0,lightning:0,
           aura:0,magnet:balance().player.magnet_radius,speed:balance().player.movement.speed,inv:0,dash:0,dashMax:balance().player.movement.dash_cooldown,dashTime:0,dx:0,dy:-1},
         enemies:[],shots:[],enemyShots:[],meleeActions:[],gems:[],materials:{Elrue:0,Lix:0,Xir:0,Karis:0},effects:[],events:[],ranks:{},choices:[],nextId:0,
         damageMeter:{startedAt:0,totals:{}},spawnClock:0,hunterCastUntil:0,meleeCastUntil:0,attackClock:balance().player.initial_attack_delay,pulseClock:balance().player.initial_aura_delay,spellClocks:{fire:0,ice:0,lightning:0},bossRewards:[],jewelry:{hp:0,damage:0,lightningJumps:false,lightningPulse:false},bossOnly:false,bossSent:false,boss:null,lastEcho:null,routeClock:0});
@@ -240,13 +242,11 @@
       this.bossOnly=bossOnly;this.player.defense=Math.max(0,defense);this.player.power+=weaponBonus;
       if(this.classId==="hunter"){
         const {mage,hunter}=balance().player.classes;
-        this.player.hp=this.player.maxHP=this.player.maxHP*hunter.hp_modifier;
         this.player.power+=hunter.power-mage.power;
         Object.assign(this.player,{hunter_aimed:0,hunter_power:0,hunter_bow:0,hunter_crossbow:0,hunter_dodge:0,
           hunter_poison:0,hunter_bone:0,hunter_multi:0,hunter_aim:0,hunter_protection:0});
       }else if(meleeUpgrades[this.classId]){
         const stats=balance().player.classes[this.classId];
-        this.player.hp=this.player.maxHP=this.player.maxHP*stats.hp_modifier;
         this.player.power+=stats.power-balance().player.classes.mage.power;
         for(const {id} of meleeUpgrades[this.classId])this.player[id]=0;
       }else this.ranks.power=1;
@@ -262,8 +262,8 @@
     }
     setJewelry(stats,fill=false){
       const player=this.player;
-      player.maxHP+=stats.hp-this.jewelry.hp;
-      player.hp=fill?player.maxHP:Math.min(player.hp,player.maxHP);
+      player.maxHP=maxHealth(this.level,this.classId,stats.hp);
+      player.hp=fill?player.maxHP:hpValue(player.hp,player.maxHP);
       this.jewelry=stats;
       if(!stats.lightningPulse)for(const e of this.enemies)delete e.lightningPulse;
     }
@@ -271,7 +271,7 @@
       this.level=20;
       const stats=balance().character[this.level];
       this.need=stats.xp_needed;
-      this.player.hp=this.player.maxHP=stats.hp*balance().player.classes[this.classId].hp_modifier+this.jewelry.hp;
+      this.player.hp=this.player.maxHP=maxHealth(this.level,this.classId,this.jewelry.hp);
       const abilities=this.classId==="hunter"?hunterUpgrades:meleeUpgrades[this.classId]||upgrades;
       for(const ability of abilities){
         const ranks=ability.id==="fighter_shout"?ability.max:5;
@@ -608,7 +608,7 @@
       const wave=waveAt(this.area,this.combatTime());
       const boss=type===mapOf(this.area).mob.spawn.boss||(this.area==="mine"&&type==="icecitra");
       const strength=boss?1:wave.hp,damageStrength=boss?1:wave.dmg;
-      const e={...nav.point(choice),type,hp:Math.round(stats.base_hp*strength),maxHP:Math.round(stats.base_hp*strength),strength:damageStrength,angle:0,hit:0,
+      const e={...nav.point(choice),type,hp:Math.max(1,Math.round(stats.base_hp*strength)),maxHP:Math.max(1,Math.round(stats.base_hp*strength)),strength:damageStrength,angle:0,hit:0,
         seed:this.random()*10,id:++this.nextId};
       this.enemies.push(e);return e;
     }
@@ -620,7 +620,7 @@
       const mental=rangedHit&&p.cleric_mentalUntil>this.time?1-config.skills.cleric.mental.defense_bonus:1;
       const morale=attacker?.demoralizedUntil>this.time?1-config.skills.fighter.shout.damage_reduction:1;
       const mitigated=damage*morale*blessing*mental*100/(100+(p.defense||0)*config.defense_coefficient);
-      p.hp=Math.max(0,p.hp-Math.max(1,Math.ceil(mitigated),Math.ceil(p.maxHP*minimumFraction)));
+      p.hp=hpValue(p.hp-Math.max(1,mitigated,Math.ceil(p.maxHP*minimumFraction)),p.maxHP);
       p.inv=config.invulnerability;
       this.events.push("hurt");
       this.fx("ring",p.x,p.y,"#ff907e",.4,1.2);
@@ -628,7 +628,7 @@
       else if(attacker?.hp>0&&p.cleric_mentalUntil>this.time){
         const skill=config.skills.cleric.mental;
         const thorns=this.skillDamage(skill,p.cleric_mental)+(p.defense||0)*skill.defense_modifier;
-        if(this.hit(attacker,thorns,false,"cleric_mental"))this.effects.push({type:"thorns",x:p.x,y:p.y,toX:attacker.x,toY:attacker.y,life:.36,max:.36});
+        if(this.hit(attacker,thorns,false,"cleric_mental"))this.effects.push({type:"thorns",x:p.x,y:p.y,toX:attacker.x,toY:attacker.y,target:attacker,angle:attacker.angle||0,life:.56,max:.56});
       }
       return true;
     }
@@ -919,7 +919,7 @@
         }else if(this.time>=drain.next){
           drain.next+=1;
           if(this.damagePlayer(stats.base_dmg*(.33+.10*drain.power),false,0,false,boss)&&boss.hp>0){
-            boss.hp=Math.min(boss.maxHP,boss.hp+Math.ceil(boss.maxHP*(.013+.007*drain.power)));
+            boss.hp=hpValue(boss.hp+boss.maxHP*(.013+.007*drain.power),boss.maxHP);
           }
         }
       }
@@ -1055,7 +1055,7 @@
     }
     hurt(e,damage){
       if(e.hp<=0||e.maraPuzzle)return;
-      e.hp-=damage;e.hit=.14;
+      e.hp=hpValue(e.hp-damage,e.maxHP);e.hit=.14;
       if(e.hp>0)return;
       this.enemyShots=this.enemyShots.filter(shot=>shot.owner!==e);
       this.fx("burst",e.x,e.y,creatures[e.type].color,.40,1.2);
@@ -1110,7 +1110,7 @@
     levelUp(){
       if(this.level>=Object.keys(balance().character).length)return;
       this.xp-=this.need;this.level++;this.need=balance().character[this.level].xp_needed;
-      const max=balance().character[this.level].hp*balance().player.classes[this.classId].hp_modifier+this.jewelry.hp;this.player.hp=Math.min(max,this.player.hp+max-this.player.maxHP);this.player.maxHP=max;
+      const max=maxHealth(this.level,this.classId,this.jewelry.hp);this.player.hp=hpValue(this.player.hp+max-this.player.maxHP,max);this.player.maxHP=max;
       if(this.classId==="fighter"&&this.level===20){this.ranks.fighter_shout=1;this.player.fighter_shout=1;this.events.push("learned-shout");}
       this.phase="upgrade";
       const options=(this.classId==="hunter"?hunterUpgrades:meleeUpgrades[this.classId]||upgrades).filter(u=>u.id!=="fighter_shout"&&(this.ranks[u.id]||0)<u.max);
@@ -1136,6 +1136,7 @@
       if(kind==='melee_basic' && previous && this.time<previous.start+(previous.duration||0))return;
       const angle=target?Math.atan2(target.x-p.x,p.y-target.y):p.angle;
       const cue={delay,angle};
+      if(kind==="fighter_triple")cue.height=.09;
       // Native AE00433 is a stationary chest-to-chest burst. AE00379 stays on the opponent.
       if(kind==="cleric_wield"&&target){
         cue.x=(p.x+target.x)/2;cue.y=(p.y+target.y)/2;
@@ -1225,11 +1226,16 @@
       const key=next.slice(classId.length+1),config=skills[key],clips=this.meleeClips?.[classId]?.skills;
       const clip=clips?.[next]||(key==='shout'?clips?.fighter_taunt:null);
       this.spellClocks[next]=this.skillCooldown(config,p[next]);
-      const duration=Math.min(clip?.duration||skills.cast_interval,skills.cast_interval);
+      // v49 kept the first KF hit only. The original TripleHit sequence is 1 s long.
+      const legacyTriple=key==='triple'&&clip&&Math.abs(clip.release-.1)<.001;
+      const hitTimes=key==='triple'?(clip?.hitTimes||(legacyTriple?[clip.release,.4,2/3]:null)):null;
+      const duration=clip&&(hitTimes||key==='heal')?clip.duration:Math.min(clip?.duration||skills.cast_interval,skills.cast_interval);
       const rate=clip?duration/clip.duration:1,release=(clip?.release||0)*rate;
       this.animateCast(next,target,(clip?.castTime||0)*rate);p.cast.duration=duration;this.meleeCastUntil=this.time+duration;
+      if(key==='heal')this.spellEffect(next,"impact",p,{delay:(clip?.targetCue??.533333)*rate,followPlayer:true});
+      let totalDrain=0,awardedDrain=0;
       const action=()=>{
-        if(key==='heal'){p.hp=Math.min(p.maxHP,p.hp+p.maxHP*config.heal_fraction*(1+(p[next]-1)*.2));return;}
+        if(key==='heal'){p.hp=hpValue(p.hp+p.maxHP*config.heal_fraction*(1+(p[next]-1)*.2),p.maxHP);return;}
         if(key==='blessing'||key==='mental'){
           p[next+'Until']=this.time+config.duration;
           if(key==='blessing')p.blessingPulseAt=this.time;
@@ -1247,24 +1253,26 @@
         }
         if(!target||target.hp<=0||(release>0&&(!this.enemies.includes(target)||Math.hypot(target.x-p.x,target.y-p.y)>skills.range+.5)))return;
         if(key==='taunt'){target.tauntedUntil=this.time+3;return;}
-        const hits=key==='triple'?3:key==='wield'?2:1,damage=this.skillDamage(config,p[next])/hits,trigger=key==='triple'||key==='wield';
+        const totalHits=key==='triple'?3:key==='wield'?2:1,hits=hitTimes?1:totalHits,damage=this.skillDamage(config,p[next])/totalHits,trigger=key==='triple'||key==='wield';
         const extra=trigger&&this.jewelry.lightningJumps?nearby.filter(n=>n.e!==target&&n.e.hp>0&&Math.hypot(n.e.x-target.x,n.e.y-target.y)<balance().player.skills.mage.lightning.range).slice(0,balance().jewelry.lightning_set.extra_jumps).map(n=>n.e):[];
         for(const enemy of [target,...extra]){
           if(release>0&&!this.enemies.includes(enemy))continue;
           const before=enemy.hp;
           let landed=false;for(let i=0;i<hits&&enemy.hp>0;i++)landed=this.hit(enemy,damage,false,next)||landed;
           if(key==='triple'&&enemy===target&&landed&&p.hp<p.maxHP){
-            const drained=(before-Math.max(0,enemy.hp))*config.life_steal;
-            p.hp=Math.min(p.maxHP,p.hp+drained);
+            totalDrain+=(before-enemy.hp)*config.life_steal;
+            const rounded=hpValue(totalDrain);
+            p.hp=hpValue(p.hp+rounded-awardedDrain,p.maxHP);awardedDrain=rounded;
             this.fx("heal",p.x,p.y,"#87efa4",.65,1);
           }
-          if(trigger&&landed)this.setLightningPulse(enemy,damage*hits);
+          if(trigger&&landed)this.setLightningPulse(enemy,damage*totalHits);
         }
         if(target.hp>0&&key==='sever')target.fighter_weakenedUntil=this.time+config.status_duration;
         if(target.hp>0&&key==='red')target.fighter_exposedUntil=this.time+config.status_duration;
         if(target.hp>0&&key==='stun')this.stun(target,config.status_duration);
       };
-      if(release>0)this.meleeActions.push({at:this.time+release,action});else action();
+      if(hitTimes)for(const hit of hitTimes)this.meleeActions.push({at:this.time+hit*rate,action});
+      else if(release>0)this.meleeActions.push({at:this.time+release,action});else action();
     }
     tick(dt,input={x:0,y:0}){
       if(this.phase!=="playing")return;
@@ -1388,7 +1396,7 @@
       if(p.cleric_blessingUntil>this.time && this.time>=p.blessingPulseAt){
         const skill=balance().player.skills.cleric.blessing;
         p.blessingPulseAt=this.time+skill.pulse_interval;
-        this.fx("ring",p.x,p.y,"#ffe7a0",.55,skill.radius);
+        this.fx("blessingPulse",p.x,p.y,"#ffe7a0",.72,skill.radius);
         for(const {e} of nearby)if(e.hp>0&&separation(p,e)<=skill.radius)
           this.hit(e,this.skillDamage(skill,p.cleric_blessing),false,"cleric_blessing");
       }
@@ -1456,6 +1464,6 @@
       if(this.phase==="playing"&&(this.level<Object.keys(balance().character).length)&&this.xp>=this.need)this.levelUp();
     }
   }
-  const api={Run,Harbor,creatures,upgrades,hunterUpgrades,meleeUpgrades,clamp};
+  const api={Run,Harbor,creatures,upgrades,hunterUpgrades,meleeUpgrades,clamp,hpValue,maxHealth};
   if(typeof module!=="undefined")module.exports=api;else window.FiestaGame=api;
 })();

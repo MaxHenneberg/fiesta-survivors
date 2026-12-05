@@ -34,7 +34,7 @@ test('Dreifachschlag restores actual main-target HP removed, with no overkill he
   for(const missing of [20,.4,0]){
     const r=setup('fighter');r.player.fighter_triple=1;r.player.hp-=missing;
     const e=foe(r);e.hp=4;const hp=r.player.hp;r.castMelee(0,[{e,dist:1}]);
-    assert.equal(r.player.hp,Math.min(r.player.maxHP,hp+.8));assert.equal(r.effects.some(f=>f.type==='heal'),missing>0);
+    assert.equal(r.player.hp,Math.min(r.player.maxHP,Math.round(hp+.8)));assert.equal(r.effects.some(f=>f.type==='heal'),missing>0);
   }
 });
 test('blessing pulses scale with weapon and rank, ignore defense, and stop on expiry',()=>{
@@ -65,3 +65,44 @@ test('thorns use live defense and weapon independently and only respond to damag
   }
 });
 
+
+test('integer HP at half boundaries, with class scaling, jewelry changes, levels and boss practice',()=>{
+  const {hpValue,maxHealth}=require('../game');
+  assert.deepEqual([.49,.5,1.49,1.5,2.99,-1].map(n=>hpValue(n)),[0,1,1,2,3,0]);
+  for(const cls of ['mage','hunter','fighter','cleric']){
+    const r=setup(cls),gear={...r.jewelry,hp:3.5};
+    r.setJewelry(gear,true);assert.equal(r.player.hp,maxHealth(1,cls,3.5));
+    r.player.hp-=10;r.xp=r.need;r.levelUp();
+    assert.equal(r.player.maxHP,maxHealth(2,cls,3.5));
+    assert.equal(r.player.hp,r.player.maxHP-10);
+    r.setJewelry({...gear,hp:.25});assert.equal(r.player.maxHP,maxHealth(2,cls,.25));assert(Number.isInteger(r.player.hp));
+    r.start(0,0,0,cls,'sword',{bossOnly:true,jewelry:gear});
+    assert.equal(r.player.hp,maxHealth(20,cls,3.5));assert.equal(r.player.maxHP,r.player.hp);
+  }
+  const r=setup('cleric');r.player.maxHP=105;r.player.hp=50;r.player.cleric_heal=1;
+  r.castMelee(0,[]);assert.equal(r.player.hp,61);
+  const target=foe(r);target.hp=101;r.hurt(target,3.5);assert.equal(target.hp,98);
+  r.hurt(target,150);assert.equal(target.hp,0);
+  for(const [damage,want] of [[2.49,98],[2.5,98],[2.51,97]]){
+    r.player.hp=100;r.player.inv=0;r.damagePlayer(damage);assert.equal(r.player.hp,want);
+  }
+});
+
+test('native TripleHit cues deliver three separate hits and cumulative integer life steal',()=>{
+  for(const native of [true,false]){
+    const r=setup('fighter'),p=r.player,e=foe(r);p.fighter_triple=1;p.hp=10;
+    const clip={duration:1,release:.1,castTime:.10001};if(native)clip.hitTimes=[.1,.4,2/3];
+    r.meleeClips={fighter:{skills:{fighter_triple:clip}}};
+    const skill=balance.player.skills.fighter.triple,pulse=balance.jewelry.lightning_set.pulse_damage_modifier;
+    r.setJewelry({...r.jewelry,lightningPulse:true});
+    const damage=r.skillDamage(skill,1);r.castMelee(0,[{e,dist:1}]);
+    for(const [i,t] of [.1,.4,2/3].entries()){
+      const when=r.meleeActions[0].at;assert(Math.abs(when-t)<1e-6);
+      r.time=t;r.meleeActions.shift().action();
+      const lost=2000-e.hp;
+      assert.equal(lost,(i+1)*Math.round(damage/3));assert.equal(p.hp,10+Math.round(lost*skill.life_steal));
+      assert.equal(e.lightningPulse.damage,damage*pulse);
+    }
+    assert.equal(r.meleeActions.length,0);
+  }
+});

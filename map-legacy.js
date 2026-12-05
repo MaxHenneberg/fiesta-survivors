@@ -44,12 +44,35 @@ function legacyLibrary(db, record) {
     visit(pack);
     return (await cache.assemble(db,[...wanted].filter(id=>!sharedTextures?.has(id)).map(id=>textures.get(id)))).textures||{};
   }
+  // The v49 pack kept TriPleHitSw1's nine meshes and textures, but omitted their
+  // UV controllers. Restore the original 30 fps controller intervals on those meshes.
+  function restoreSlash(clip){
+    if(clip?.source!=="TriPleHitSw1"||clip.layers.length!==9||clip.layers.some(l=>l.uvMotion))return;
+    const intervals=[[23,45,30,-1],[3,31,11,-1],[23,45,30,-1],[3,31,11,-1],
+      [13,23,1.3],[20,30,1.3],[16,41,23,1],[16,41,23,1],[5,15,1.4]];
+    for(const [i,layer] of clip.layers.entries()){
+      const [start,end,third,direction]=intervals[i];
+      const uv=new Float32Array(Uint8Array.from(atob(layer.uv),c=>c.charCodeAt(0)).buffer);
+      for(let j=0;j<uv.length;j+=2){
+        const x=uv[j]-.5,y=uv[j+1]-.5;
+        uv[j]=direction===undefined?-y:x;uv[j+1]=direction===undefined?x:y;
+      }
+      layer.uv=btoa(String.fromCharCode(...new Uint8Array(uv.buffer)));
+      layer.uvCenter=[.5,.5];layer.uvClamp=[1,1];
+      layer.uvMotion=Array.from({length:clip.count},(_,f)=>{
+        const t=f*clip.duration*30/(clip.count-1);
+        const progress=stop=>Math.min(1,Math.max(0,(t-start)/(stop-start)));
+        return direction===undefined?[1,.5,third*(2*progress(end)-1),0]:
+          [4-3.5*progress(end),1,0,direction*(1-progress(third))];
+      });
+    }
+  }
   async function group(id) {
     if(id==="shared"){
       const fields=catalog.filter(([name,key])=>!["textures","scene","nav","maps","sources","bossProps","bossAttacks","enemyAttacks","spellEffects","menu"].includes(name)&&(name!=="actors"||actors.shared.includes(key)));
       const pack=await cache.assemble(db,fields);
       worldmap=pack.worldmap.panel;pack.menu=await section("menu",id);
-      pack.spellEffects=await section("spellEffects",id);
+      pack.spellEffects=await section("spellEffects",id);restoreSlash(pack.spellEffects.fighter_triple?.cast);
       pack.textures=await materials(pack);sharedTextures=new Set(Object.keys(pack.textures));return pack;
     }
     const pack=await cache.assemble(db,catalog.filter(([name,key])=>name==="actors"&&actors[id].includes(key)||name==="maps"&&key===id||id==="roumen"&&["nav","scene"].includes(name)));

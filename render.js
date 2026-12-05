@@ -872,11 +872,59 @@
       }
       c.restore();
     }
+    blessingRing(x,y,radius,phase,opacity,pulse){
+      const c=this.ctx,[cx,cy]=this.screen(x,y,.13),r=radius*this.px;
+      c.save();c.translate(cx,cy);c.scale(1,this.sin);c.globalAlpha=opacity;
+      c.beginPath();c.arc(0,0,r,0,Math.PI*2);
+      c.strokeStyle="#644214";c.lineWidth=pulse?5:3;c.stroke();
+      c.strokeStyle="#ffd064";c.lineWidth=pulse?3.2:1.6;c.stroke();
+      const count=pulse?12:6;
+      for(let i=0;i<count;i++){
+        const a=i*Math.PI*2/count+phase;c.save();c.rotate(a);
+        c.beginPath();c.moveTo(r,0);c.lineTo(r-Math.min(11,r*.22),3.2);
+        c.lineTo(r-Math.min(16,r*.33),0);c.lineTo(r-Math.min(11,r*.22),-3.2);c.closePath();
+        c.fillStyle="#fff6c1";c.fill();c.restore();
+      }
+      c.restore();
+    }
+    thornRetaliation(f,age){
+      const c=this.ctx,[sx,sy]=this.screen(f.x,f.y,.8);
+      const [tx,ty]=this.screen(f.target?.x??f.toX,f.target?.y??f.toY,.8);
+      const dx=tx-sx,dy=ty-sy,span=Math.hypot(dx,dy),size=this.px;
+      // The curved return path stays visible above both silhouettes at contact range.
+      const bend=(span<2?Math.cos(f.angle):dy/span)*size*.62;
+      const mx=(sx+tx)/2+bend,my=Math.min(sy,ty)-size*1.8;
+      const point=t=>[(1-t)*(1-t)*sx+2*(1-t)*t*mx+t*t*tx,(1-t)*(1-t)*sy+2*(1-t)*t*my+t*t*ty];
+      c.save();c.globalAlpha=Math.min(1,(1-age)*5);
+      const head=Math.min(1,age/.68),tail=Math.max(0,(age-.20)/.68);
+      for(const [color,width] of [["#263c31",6],["#a3eb70",3]]){
+        c.beginPath();c.moveTo(...point(tail));
+        for(let i=1;i<=12;i++)c.lineTo(...point(tail+(head-tail)*i/12));
+        c.strokeStyle=color;c.lineWidth=width;c.stroke();
+      }
+      const thorn=(x,y,a,len)=>{
+        c.save();c.translate(x,y);c.rotate(a);c.beginPath();c.moveTo(len,0);
+        c.lineTo(-len*.48,-len*.30);c.lineTo(-len*.22,0);c.lineTo(-len*.48,len*.30);c.closePath();
+        c.strokeStyle="#284b37";c.lineWidth=2;c.stroke();c.fillStyle="#d9ffa0";c.fill();c.restore();
+      };
+      for(let i=0;i<3;i++){
+        const t=head-i*.10;if(t<=tail||t>=1)continue;
+        const [x,y]=point(t),[ax,ay]=point(t+.012);
+        thorn(x,y,Math.atan2(ay-y,ax-x),size*(i===0?.34:.24));
+      }
+      if(age>.60){
+        const bloom=Math.min(1,(age-.60)/.4);
+        for(let i=0;i<6;i++){const a=i*Math.PI/3-.6,r=size*(.10+.47*bloom);
+          thorn(tx+Math.cos(a)*r,ty+Math.sin(a)*r,a,size*.23);}
+      }
+      c.restore();
+    }
     effects(run){
       const c=this.ctx,scale=this.px,p=run.player;
       const ring=(x,y,z,r,color,width=1.5)=>{const a=this.screen(x,y,z);
         c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.ellipse(a[0],a[1],r*scale,r*scale*this.sin,0,0,Math.PI*2);c.stroke();};
       this.drawBossMechanics(run,ring);
+      if(p.cleric_blessingUntil>run.time)this.blessingRing(p.x,p.y,.88,run.time*.8,.85,false);
       if(run.area==="mine")this.drawMineObjective(run);
       ring(p.x,p.y,.08,.54,p.inv>0?"#fff2a5":"rgba(137,255,224,.82)");
       for(const g of run.gems){
@@ -888,15 +936,13 @@
       }
       c.save();c.globalCompositeOperation="lighter";
       for(const f of run.effects){if(f.type==="spell"||f.type==="damage")continue;const age=1-f.life/f.max;c.globalAlpha=Math.max(0,1-age);
+        if(f.type==="blessingPulse"){
+          this.blessingRing(f.x,f.y,f.size*Math.min(1,.12+age*1.18),age*.42,Math.min(1,(1-age)*4),true);continue;
+        }
         if(f.type==="ring"){ring(f.x,f.y,.12,Math.max(.05,f.size*age),f.color,2.2);continue;}
         const [x,y]=this.screen(f.x,f.y,.68);
         if(f.type==="thorns"){
-          const [tx,ty]=this.screen(f.toX,f.toY,.8),a=Math.atan2(ty-y,tx-x);
-          c.save();c.strokeStyle="#baf58a";c.fillStyle="#e1ffc8";c.lineWidth=2;
-          c.beginPath();c.moveTo(x,y);c.lineTo(tx,ty);c.stroke();
-          c.translate(tx,ty);c.rotate(a);const length=scale*(.27+.25*age);
-          c.beginPath();c.moveTo(length,0);c.lineTo(-length,-length*.32);c.lineTo(-length,length*.32);c.closePath();c.fill();
-          c.restore();continue;
+          this.thornRetaliation(f,age);continue;
         }
         if(f.type==="heal"){
           const size=scale*.18,top=y-scale*(.55+age);
