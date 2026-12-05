@@ -170,13 +170,13 @@ async function verifyBossOnly(page,dir){
   let server,browser;
   try{
     fs.mkdirSync(site,{recursive:true});
-    for(const name of ["balancing","balancing.js","index.html","armor-data.js","style.css","welcome.css","character.css","character.js","worldmap.css","worldmap.js","pets.js","game.js","spell-effects.js","render.js","ui.js","boot.js","forge.js","forge-ui.js","forge.css","import-worker.js","import-loader.js","import-files.json","tools","vendor","server.cjs"]){
+    for(const name of ["balancing","balancing.js","index.html","armor-data.js","style.css","welcome.css","character.css","character.js","worldmap.css","worldmap.js","pets.js","game.js","spell-effects.js","render.js","ui.js","boot.js","forge.js","forge-ui.js","forge.css","import-worker.js","import-loader.js","map-cache.js","map-legacy.js","import-files.json","tools","vendor","server.cjs"]){
       fs.cpSync(path.join(app,name),path.join(site,name),{recursive:true});
     }
+    fs.copyFileSync(path.join(app,'assets','roumen.js'),path.join(site,'qa-full-fixture.js'));
+    const serverPath=path.join(site,'server.cjs');
+    fs.writeFileSync(serverPath,fs.readFileSync(serverPath,'utf8').replace('const port=',"top.add('qa-full-fixture.js');\nconst port="));
     server=spawn(process.execPath,[path.join(site,"server.cjs")],{env:{...process.env,FIESTA_PORT:String(port)},windowsHide:true});
-    for(const rel of [...Object.values(require("../import-files.json")).flat(),...media]){
-      const destination=path.join(folder,rel);fs.mkdirSync(path.dirname(destination),{recursive:true});fs.copyFileSync(path.join(client,rel),destination);
-    }
     browser=await chromium.launch({channel:"chrome",headless:true,args:["--use-angle=swiftshader","--enable-unsafe-swiftshader"]});
     const page=await browser.newPage({viewport:{width:1100,height:720}}),errors=[],external=[],gameRequests=[];
     await page.addInitScript(()=>{if(!localStorage.getItem('test.seeded')){localStorage.setItem('test.seeded','1');localStorage.setItem('fiesta-survivors.gear.v1',JSON.stringify({staff:'longstaff',staffs:['shortstaff','longstaff'],weapon:4,runs:9,materials:{Elrue:30},pets:['honeying'],pet:'honeying'}));localStorage.setItem('fiesta-survivors.best','250');localStorage.setItem('fiesta-survivors.muted','1');}});
@@ -196,60 +196,15 @@ async function verifyBossOnly(page,dir){
       if(r.method()!=="GET"||/\/(?:api|reschar|resmap|ressound|assets)\//i.test(r.url()))gameRequests.push(r.url());
     });
     const dir=path.join(__dirname,".screens");fs.mkdirSync(dir,{recursive:true});
-    // A real Windows client requires the classic directory picker for RouCos03.ini.
-    if (process.platform === "win32") await page.addInitScript(() => {
-      window.showDirectoryPicker = () => { throw Error("Unexpected native picker on Windows"); };
-    });
-    await page.goto("http://127.0.0.1:"+port);
-    assert(await page.locator("#chooseFolder").isVisible());
-    await page.screenshot({path:path.join(dir,"welcome.jpg")});
-    const selectFolder=async directory=>{
-      const chosen=page.waitForEvent("filechooser");
-      await page.locator("#chooseFolder").click();
-      await (await chosen).setFiles(directory);
-    };
-    const wrong=path.join(temp,"wrong");
-    fs.mkdirSync(wrong);fs.writeFileSync(path.join(wrong,"readme.txt"),"");
-    if (process.platform === "win32") await selectFolder(wrong);
-    else await page.locator("#folderInput").setInputFiles(wrong);
-    await page.getByText(/Datei fehlt:/).waitFor();
-    if (process.platform === "win32") {
-      await selectFolder(folder);
-    } else {
-      // Give the native picker path an actual browser directory handle backed by the fixture.
-      await page.evaluate(() => {
-        const input = document.createElement("input");
-        input.type = "file"; input.webkitdirectory = true; input.id = "clientFixture"; input.hidden = true;
-        document.body.append(input);
-      });
-      await page.locator("#clientFixture").setInputFiles(folder);
-      await page.evaluate(async () => {
-        const input = document.querySelector("#clientFixture");
-        const root = await navigator.storage.getDirectory();
-        for (const file of input.files) {
-          const parts = file.webkitRelativePath.split("/").slice(1);
-          let dir = root;
-          for (const part of parts.slice(0,-1)) dir = await dir.getDirectoryHandle(part, {create: true});
-          const handle = await dir.getFileHandle(parts.at(-1), {create: true});
-          const stream = await handle.createWritable();
-          await stream.write(file); await stream.close();
-        }
-        input.remove();
-        Object.defineProperty(window, "showDirectoryPicker", {value: async ({mode}) => {
-          if (mode !== "read") throw Error("Import requested write access");
-          return root;
-        }});
-      });
-      await page.locator("#chooseFolder").click();
-    }
-    let last="";
-    for(let i=0;i<250;i++){
-      await page.waitForTimeout(1000);const status=await page.locator("#importStatus").innerText();
-      if(status!==last){console.log(i+"s "+status);last=status;}
-      if(await page.locator("#title").isVisible())break;
-      if(await page.locator("#chooseFolder").isEnabled())throw Error(status);
-    }
-    await page.locator("#title:visible").waitFor({timeout:1000});
+    // The following tests deliberately transplant real actors, bosses and nav masks
+    // across maps in a single frame. Give that simulation fixture the complete
+    // locally exported pack. The production folder/import/restart path is covered
+    // separately by map-loading-browser.cjs without an all-map fixture.
+    await page.route('**/boot.js',route=>route.fulfill({contentType:'text/javascript',body:
+      "(async()=>{await FiestaBalanceReady;const script=document.createElement('script');script.src='qa-full-fixture.js';await new Promise((ok,fail)=>{script.onload=ok;script.onerror=fail;document.head.append(script)});const media={};for(const key of ['music','mineMusic','moonMusic','goblinMusic','mineDoor','start','upgrade','won','lost'])media[key]=URL.createObjectURL(await (await fetch('qa-audio-'+key)).blob());document.querySelector('#welcome').hidden=true;document.body.dataset.mode='title';document.querySelector('#audio').hidden=false;FiestaStart(FIESTA_ASSETS,media)})().catch(console.error);"}));
+    const fixtureMedia={music:media[0],moonMusic:media[1],goblinMusic:media[2],mineMusic:media[3],mineDoor:media[4],start:media[5],upgrade:media[6],won:media[7],lost:media[8]};
+    await page.route('**/qa-audio-*',route=>route.fulfill({path:path.join(client,fixtureMedia[route.request().url().split('qa-audio-')[1]])}));
+    await page.goto("http://127.0.0.1:"+port);await page.locator("#selectMage:visible").waitFor({timeout:120000});
     const coast=await page.evaluate(()=>{
       const map=window.__testAssets.maps.bay, nav=new FiestaGame.Harbor(map.nav);
       const approaches=[{x:30.9,y:14.5,dx:13,dy:10},{x:-1.5,y:-26.3,dx:0,dy:-15}];
@@ -454,7 +409,7 @@ async function verifyBossOnly(page,dir){
       await verifyBossCasts(page,dir,type,cls,type==='kingslime'&&cls==='mage');
       await page.evaluate(()=>{const r=window.__testRun;r.hurt(r.boss,r.boss.maxHP/2);});
       await page.waitForFunction(max=>document.querySelector('#bossProgress').getAttribute('aria-valuenow')===String(Math.ceil(max/2)),result.maxHP);
-      assert.equal(await page.locator('#bossProgress #bossHealthText').textContent(),result.maxHP/2+' / '+result.maxHP);
+      assert.equal(await page.locator('#bossProgress #bossHealthText').textContent(),Math.round(result.maxHP/2)+' / '+result.maxHP);
       if(cls==='mage') await target.screenshot({path:path.join(dir,'boss-'+type+'.png')});
       const profile=await page.evaluate(()=>{const r=window.__testRun;r.hurt(r.boss,r.boss.hp);return JSON.parse(localStorage.getItem('fiesta-survivors.gear.v2'));});
       await target.waitFor({state:'hidden'});
@@ -482,8 +437,8 @@ async function verifyBossOnly(page,dir){
     assert.equal(await page.locator('#bossProgress').getAttribute('aria-valuemax'),'1777');
     assert.equal(await page.locator('#bossHealthText').textContent(),'1777 / 1777');
     await page.evaluate(()=>{const r=window.__testRun;r.player.maxHP=120.1+0.2;r.player.hp=30.1+0.2;});
-    await page.waitForFunction(()=>document.querySelector('#hpText').textContent==='30,3 / 120,3');
-    assert.equal(await page.locator('#hpProgress').getAttribute('aria-valuetext'),'30,3 von 120,3 Lebenspunkten');
+    await page.waitForFunction(()=>document.querySelector('#hpText').textContent==='30 / 120');
+    assert.equal(await page.locator('#hpProgress').getAttribute('aria-valuetext'),'30 von 120 Lebenspunkten');
     assert(await page.locator('#bossSprite').evaluate(e=>e.src===window.__testAssets.menu.mobPortraitBat));
     for(const viewport of [{width:1440,height:900},{width:1100,height:720}]){
       await page.setViewportSize(viewport);
@@ -502,7 +457,7 @@ async function verifyBossOnly(page,dir){
     await page.locator("#dash").click();await page.waitForFunction(()=>document.querySelector("#dash").disabled);
     await page.waitForFunction(()=>Number(document.querySelector("#kills").textContent)>0);
     await page.keyboard.press("Escape");assert.equal(await page.locator("#dialogTitle").innerText(),"Pause");
-    await page.reload();await page.locator("#selectMage:visible").waitFor();console.log("Reload from IndexedDB passed");
+    await page.reload();await page.locator("#selectMage:visible").waitFor();console.log("Reload with saved player progress passed");
     assert((await page.evaluate(()=>window.__testProfile.staffs)).includes('roumenstaff'),'new progress must survive reload');assert.equal(await page.evaluate(()=>localStorage.getItem('fiesta-survivors.muted')),'1');
     await page.click('#selectMage');await page.click('#start');await page.click('#moonSelect');await page.click('#worldmapGo');
     assert.equal(await page.locator('.mini span').innerText(),'MONDSCHEINGRAB');
@@ -536,6 +491,8 @@ async function verifyBossOnly(page,dir){
     await page.keyboard.press("Space");await page.waitForFunction(()=>document.querySelector("#dash").disabled);
     await page.locator("#pause").click();assert.equal(await page.locator("#dialogTitle").innerText(),"Pause");
     await require("./hunter-effects-browser.cjs")(page);
+    await require("./melee-effects-browser.cjs")(page);
+    await require("./skill-motion-browser.cjs")(page);
     await require("./spell-browser.cjs")(page,dir);
     await require("./enemy-effects-browser.cjs")(page,dir);
     await require("./forge-browser.cjs")(page,dir);
@@ -552,7 +509,7 @@ async function verifyBossOnly(page,dir){
       await page.locator('#characterInventory').getByRole('button',{name:variant,exact:true}).click();
       assert(await page.locator('#characterEquipment').getByRole('button',{name:'Angelegt: '+variant}).isVisible());
       await page.getByRole('button',{name:'Tier 2 Gear'}).click();
-      assert.equal(await page.locator('#characterInventory button').count(),cls==='Mage'?21:3);
+      assert.equal(await page.locator('#characterInventory button').count(),21);
       const jewelry=page.locator('#characterInventory [data-jewelry]');
       assert.deepEqual(await jewelry.evaluateAll(items=>items.map(item=>item.dataset.jewelry)),
         ['life_ring','power_ring','life_amulet']);
@@ -563,8 +520,8 @@ async function verifyBossOnly(page,dir){
         assert(await page.locator('#characterEquipment').getByRole('button',{name:'Reizender Stab +0'}).isVisible());
       }
       await page.click('#characterClose');
-      await page.click('#start');assert.equal(await page.locator('#moonSelect').isVisible(),cls==='Mage');
-      if(cls==='Mage')assert(await page.locator('#moonSelect').isEnabled());
+      await page.click('#start');assert(await page.locator('#moonSelect').isVisible());
+      assert(await page.locator('#moonSelect').isEnabled());
       await page.keyboard.press('Escape');
     }
     const unlocked=await page.evaluate(()=>window.__testProfile);
@@ -577,6 +534,6 @@ async function verifyBossOnly(page,dir){
     await page.locator('#unlockAll').click();
     await require('./mine-browser.cjs')(page,dir);
     assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.deepEqual(gameRequests,[]);
-    console.log("Folder selection, local conversion, gameplay, desktop and cache passed on a separate static host");
+    console.log("Complete original asset fixture: gameplay and desktop regressions passed");
   }finally{if(browser)await browser.close();if(server)server.kill();fs.rmSync(temp,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exitCode=1;});

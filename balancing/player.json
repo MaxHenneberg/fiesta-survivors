@@ -7,6 +7,14 @@
     "hunter": {
       "hp_modifier": 1.25,
       "power": 19
+    },
+    "fighter": {
+      "hp_modifier": 1.6,
+      "power": 20
+    },
+    "cleric": {
+      "hp_modifier": 1.35,
+      "power": 17
     }
   },
   "movement": {
@@ -44,7 +52,33 @@
     "powerstaff": 60,
     "spiritwand": 65,
     "spiritstaff": 70,
-    "fairywand": 75
+    "fairywand": 75,
+    "closebow": 32,
+    "zombiecrossbow": 38,
+    "heavycrossbow": 60,
+    "goblinbow": 65,
+    "compositbow": 70,
+    "torturercrossbow": 75,
+    "shortsword": 10,
+    "longsword": 15,
+    "broadsword": 22,
+    "roumensword": 26,
+    "bridgesword": 32,
+    "cutlas": 60,
+    "edgedsword": 70,
+    "shortmace": 10,
+    "longmace": 15,
+    "spikedclub": 22,
+    "roumenmace": 26,
+    "stoutmace": 32,
+    "horsemansflail": 60,
+    "morningstar": 70,
+    "zombiesword": 38,
+    "goblinsword": 65,
+    "wardensword": 75,
+    "zombiemace": 38,
+    "goblinmace": 65,
+    "wardenmace": 75
   },
   "enhancement": {
     "bonus_per_level": 0.08,
@@ -291,9 +325,137 @@
       "dodge_max": 0.8,
       "protection_speed_modifier": 0.85,
       "basic_weapon_modifier": 1
+    },
+    "fighter": {
+      "basic_weapon_modifier": 1,
+      "range": 2,
+      "cast_interval": 0.5,
+      "triple": {
+        "cooldown": 5,
+        "weapon_modifier": 1.5,
+        "rank_damage_modifier": 0.2,
+        "cooldown_rank_reduction": 0,
+        "life_steal": 0.2
+      },
+      "sever": {
+        "cooldown": 15,
+        "weapon_modifier": 1,
+        "status_duration": 5,
+        "rank_damage_modifier": 0.2,
+        "cooldown_rank_reduction": 0,
+        "damage_reduction": 0.2
+      },
+      "red": {
+        "cooldown": 15,
+        "weapon_modifier": 1,
+        "status_duration": 5,
+        "rank_damage_modifier": 0.2,
+        "cooldown_rank_reduction": 0,
+        "damage_bonus": 0.15
+      },
+      "stun": {
+        "cooldown": 20,
+        "weapon_modifier": 0.8,
+        "status_duration": 5,
+        "rank_damage_modifier": 0.2,
+        "cooldown_rank_reduction": 0
+      },
+      "taunt": {
+        "cooldown": 5,
+        "weapon_modifier": 0,
+        "rank_damage_modifier": 0.2,
+        "cooldown_rank_reduction": 0
+      },
+      "shout": {
+        "cooldown": 12,
+        "weapon_modifier": 1.5,
+        "rank_damage_modifier": 0.2,
+        "cooldown_rank_reduction": 0,
+        "radius": 8,
+        "max_targets": 10,
+        "status_duration": 5,
+        "damage_reduction": 0.2
+      }
+    },
+    "cleric": {
+      "basic_weapon_modifier": 1,
+      "range": 2,
+      "cast_interval": 0.5,
+      "wield": {
+        "cooldown": 4,
+        "weapon_modifier": 1.5,
+        "rank_damage_modifier": 0.2,
+        "cooldown_rank_reduction": 0
+      },
+      "heal": {
+        "cooldown": 4,
+        "heal_fraction": 0.1,
+        "rank_damage_modifier": 0.2,
+        "cooldown_rank_reduction": 0
+      },
+      "blessing": {
+        "cooldown": 20,
+        "duration": 12,
+        "damage_bonus": 0.15,
+        "defense_bonus": 0.15,
+        "rank_damage_modifier": 0.2,
+        "cooldown_rank_reduction": 0,
+        "weapon_modifier": 0.5,
+        "radius": 3,
+        "pulse_interval": 2
+      },
+      "mental": {
+        "cooldown": 20,
+        "duration": 12,
+        "defense_bonus": 0.2,
+        "rank_damage_modifier": 0.2,
+        "cooldown_rank_reduction": 0,
+        "weapon_modifier": 0.25,
+        "defense_modifier": 0.75
+      }
     }
   },
   "armor_defense": {
+    "0": 2,
+    "1": 4,
+    "2": 6,
+    "3": 9,
+    "4": 9,
+    "5": 11,
+    "6": 14,
+    "7": 19,
+    "8": 17,
+    "9": 21,
+    "10": 27,
+    "11": 36,
+    "12": 28,
+    "13": 33,
+    "14": 40,
+    "15": 52,
+    "16": 39,
+    "17": 45,
+    "18": 54,
+    "19": 68,
+    "500": 1,
+    "501": 3,
+    "502": 4,
+    "503": 6,
+    "504": 7,
+    "505": 9,
+    "506": 11,
+    "507": 16,
+    "508": 14,
+    "509": 17,
+    "510": 22,
+    "511": 30,
+    "512": 23,
+    "513": 28,
+    "514": 34,
+    "515": 44,
+    "516": 33,
+    "517": 38,
+    "518": 45,
+    "519": 58,
     "1000": 1,
     "1001": 2,
     "1002": 4,
@@ -302,6 +464,18 @@
     "1005": 8,
     "1006": 11,
     "1007": 15,
+    "1008": 13,
+    "1009": 17,
+    "1010": 21,
+    "1011": 29,
+    "1012": 23,
+    "1013": 27,
+    "1014": 33,
+    "1015": 42,
+    "1016": 32,
+    "1017": 37,
+    "1018": 44,
+    "1019": 56,
     "1500": 1,
     "1501": 2,
     "1502": 3,
@@ -365,7 +539,17 @@
     "hunter_multi": 19,
     "hunter_crossbow": 27,
     "hunter_aim": 9,
-    "hunter_protection": 1
+    "hunter_protection": 1,
+    "fighter_triple": 5,
+    "fighter_sever": 5,
+    "fighter_red": 5,
+    "fighter_stun": 5,
+    "fighter_taunt": 5,
+    "cleric_wield": 5,
+    "cleric_heal": 5,
+    "cleric_blessing": 5,
+    "cleric_mental": 5,
+    "fighter_shout": 1
   },
   "upgrade_invulnerability": 0.8,
   "enemy_detection_range": 10.2,

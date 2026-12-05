@@ -35,7 +35,7 @@ test("jewelry uses only T2 stones and persists ranks and equipment for each clas
   assert.equal(profile.materials.Elrue,99);
   const loaded=forge.restore(JSON.parse(JSON.stringify(profile)));
   assert.deepEqual(forge.jewelryStats(loaded,"mage"),{hp:70,damage:6,pieces:3,lightningJumps:true,lightningPulse:true});
-  assert.deepEqual(forge.jewelryStats(loaded,"hunter"),{hp:70,damage:6,pieces:3,lightningJumps:false,lightningPulse:false});
+  assert.deepEqual(forge.jewelryStats(loaded,"hunter"),{hp:70,damage:6,pieces:3,lightningJumps:true,lightningPulse:true});
   forge.toggleJewelry(loaded,"mage",ids[0]);
   assert.equal(forge.jewelryStats(loaded,"mage").lightningPulse,false);
   assert.equal(forge.jewelryStats(loaded,"mage").hp,40);

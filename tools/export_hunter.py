@@ -100,7 +100,7 @@ def hunter():
         frames=np.array([(v@rest@pose[head])[:,:3] for pose in clips])
         chunks.append((frames,n,uv,idx,game.local_dds(path/texname),None))
     base=np.concatenate([p[0][0] for p in chunks]);height=base[:,2].max()-base[:,2].min()
-    for weapon,filename in (('ShortBow','ShortBow'),('LongBow','LongBow'),('LightBow','LightBow'),('BattleBow','BattleBow'),('XBow','StealCrossBow')):
+    for weapon,filename in (('ShortBow','ShortBow'),('LongBow','LongBow'),('LightBow','LightBow'),('BattleBow','BattleBow'),('XBow','StealCrossBow'),('closebow','CloseBow'),('zombiecrossbow','CloseCrossBow'),('heavycrossbow','HeavyCrossBow'),('goblinbow','HeavyBow'),('compositbow','CompositBow'),('torturercrossbow','CompositCrossBow')):
         item=game.read(game.CLIENT/'resitem'/(filename+'.nif'))
         sockets = []
         for marker in ('WUP01', 'WUP02'):

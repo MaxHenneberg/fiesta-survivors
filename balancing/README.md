@@ -37,6 +37,12 @@ Fertigkeiten verursachen ausschließlich einen Anteil des tatsächlichen Waffens
 
 `enhancement.weapon_bonus_per_level` enthält für jede Verstärkungsstufe den additiven Anteil des jeweiligen Waffengrundschadens. Beispiel: Bei 100 Grundschaden und `[0.1, 0.2]` ergibt +2 insgesamt 130 Schaden. Die Summe wird auf ganze Schadenspunkte gerundet. `bonus_per_level` bleibt für Rüstungsverstärkung zuständig.
 
+### Krieger und Kleriker
+
+Der Krieger lernt den **Demoralisierenden Schrei** beim Erreichen der Run-Stufe 20 automatisch. `fighter.shout` legt Radius, Zielgrenze, Waffenschaden und Schwächung fest. Der Dreifachschlag heilt um `life_steal` des am Hauptziel tatsächlich entzogenen Lebens. Überzähliger Schaden und zusätzliche Schmuckziele zählen dabei nicht.
+
+**Segnung** verursacht bei Aktivierung und anschließend alle `pulse_interval` Sekunden einen Aurapuls im eingestellten Radius. Der Grundschaden beträgt `Waffenschaden × weapon_modifier × Rangfaktor`. **Standhalten** reflektiert nach einem erlittenen und überlebten Treffer `Waffenschaden × weapon_modifier × Rangfaktor + Verteidigung × defense_modifier` auf dessen Verursacher. Für beide gilt `Rangfaktor = 1 + (Rang − 1) × rank_damage_modifier`. Waffenverstärkung fließt über den tatsächlichen Waffenschaden ein. Treffer verwenden die gewöhnlichen Schadensboni, kritischen Treffer und Rundung.
+
 ### Monster-Spawns
 
 In jeder Gebietsdatei steuert `spawn.speed_multiplier` die Spawngeschwindigkeit: `1` erhält das bisherige Intervall, `2` halbiert es und `0.5` verdoppelt es. `interval_start`, `interval_per_second` und `interval_min` bestimmen weiterhin den zeitlichen Verlauf. `max_enemies` begrenzt die gleichzeitigen regulären Gegner. Ab dem Bossauftritt endet der reguläre Spawn. Startgegner, Boss und feste Raumwachen sind davon unabhängig.

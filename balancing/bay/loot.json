@@ -120,5 +120,73 @@
     "base_chance": 1,
     "boss_only": false,
     "category": "experience"
+  },
+  "4": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "fighter",
+    "group": "armor"
+  },
+  "5": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "fighter",
+    "group": "armor"
+  },
+  "6": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "fighter",
+    "group": "armor"
+  },
+  "7": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "fighter",
+    "group": "armor"
+  },
+  "504": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "cleric",
+    "group": "armor"
+  },
+  "505": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "cleric",
+    "group": "armor"
+  },
+  "506": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "cleric",
+    "group": "armor"
+  },
+  "507": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "cleric",
+    "group": "armor"
+  },
+  "broadsword": {
+    "category": "weapon",
+    "class": "fighter",
+    "boss_only": true,
+    "base_chance": 1
+  },
+  "spikedclub": {
+    "category": "weapon",
+    "class": "cleric",
+    "boss_only": true,
+    "base_chance": 1
   }
 }

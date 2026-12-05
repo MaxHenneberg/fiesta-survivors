@@ -97,5 +97,128 @@
     "base_chance": 1,
     "boss_only": false,
     "category": "experience"
+  },
+  "1008": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "hunter",
+    "group": "armor"
+  },
+  "1009": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "hunter",
+    "group": "armor"
+  },
+  "1010": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "hunter",
+    "group": "armor"
+  },
+  "1011": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "hunter",
+    "group": "armor"
+  },
+  "closebow": {
+    "base_chance": 1,
+    "boss_only": true,
+    "category": "weapon",
+    "class": "hunter"
+  },
+  "zombiecrossbow": {
+    "base_chance": 0.1,
+    "boss_only": true,
+    "category": "weapon",
+    "class": "hunter",
+    "boss_weapon": true
+  },
+  "8": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "fighter",
+    "group": "armor"
+  },
+  "9": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "fighter",
+    "group": "armor"
+  },
+  "10": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "fighter",
+    "group": "armor"
+  },
+  "11": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "fighter",
+    "group": "armor"
+  },
+  "508": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "cleric",
+    "group": "armor"
+  },
+  "509": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "cleric",
+    "group": "armor"
+  },
+  "510": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "cleric",
+    "group": "armor"
+  },
+  "511": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "cleric",
+    "group": "armor"
+  },
+  "bridgesword": {
+    "category": "weapon",
+    "class": "fighter",
+    "boss_only": true,
+    "base_chance": 1
+  },
+  "stoutmace": {
+    "category": "weapon",
+    "class": "cleric",
+    "boss_only": true,
+    "base_chance": 1
+  },
+  "zombiesword": {
+    "category": "weapon",
+    "class": "fighter",
+    "boss_only": true,
+    "base_chance": 0.1,
+    "boss_weapon": true
+  },
+  "zombiemace": {
+    "category": "weapon",
+    "class": "cleric",
+    "boss_only": true,
+    "base_chance": 0.1,
+    "boss_weapon": true
   }
 }

@@ -120,5 +120,73 @@
     "base_chance": 1,
     "boss_only": false,
     "category": "experience"
+  },
+  "0": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "fighter",
+    "group": "armor"
+  },
+  "1": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "fighter",
+    "group": "armor"
+  },
+  "2": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "fighter",
+    "group": "armor"
+  },
+  "3": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "fighter",
+    "group": "armor"
+  },
+  "500": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "cleric",
+    "group": "armor"
+  },
+  "501": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "cleric",
+    "group": "armor"
+  },
+  "502": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "cleric",
+    "group": "armor"
+  },
+  "503": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "cleric",
+    "group": "armor"
+  },
+  "longsword": {
+    "category": "weapon",
+    "class": "fighter",
+    "boss_only": true,
+    "base_chance": 1
+  },
+  "longmace": {
+    "category": "weapon",
+    "class": "cleric",
+    "boss_only": true,
+    "base_chance": 1
   }
 }

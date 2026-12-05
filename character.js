@@ -111,13 +111,12 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
       button.setAttribute("aria-expanded","false");
     }
   }
-  const mineArmor=new Set(["1516","1517","1518","1519"]);
-  function draw(){hideTip();equipment.replaceChildren();inventory.replaceChildren();const equip=art?.equipmentSlots||{},id=getClass(),gear=FiestaForge.classGear(profile,id),hunter=id==='hunter',armorName=hunter?'Jäger':'Magier',bow=hunter?FiestaForge.bows[gear.bow]:null;
-    const weaponId=hunter?gear.bow:gear.staff;
-    const weaponName=hunter?bow.name:FiestaForge.staffs[gear.staff].name;
+  const mineArmor=new Set(["1516","1517","1518","1519","1016","1017","1018","1019","16","17","18","19","516","517","518","519"]);
+  function draw(){hideTip();equipment.replaceChildren();inventory.replaceChildren();const equip=art?.equipmentSlots||{},id=getClass(),gear=FiestaForge.classGear(profile,id),hunter=id==='hunter',state=FiestaForge.weaponState(profile,id);
+    const weaponId=state.selected;
+    const weaponName=state.catalog[weaponId].name;
     const weaponLines=(w,key,rank)=>FiestaForge.equipmentTooltip(profile,id,'weapon',key);
-    item(equipment,equip['4']||[128,200],weaponName+' +'+gear.weapon,hunter?itemIcon(gear.bow):itemIcon(gear.staff)||itemIcon('staff'),weaponLines(catalogForWeapon(),weaponId,gear.weapon),selection?()=>selectGear('weapon',weaponId):null);
-    function catalogForWeapon(){return hunter?bow:FiestaForge.staffs[gear.staff];}
+    item(equipment,equip['4']||[128,200],weaponName+' +'+gear.weapon,itemIcon(weaponId)||itemIcon('staff'),weaponLines(state.catalog[weaponId],weaponId,gear.weapon),selection?()=>selectGear('weapon',weaponId):null);
     for(const [slot,armorId] of Object.entries(gear.equippedArmorSlots||{})){
       const a=armorItem(armorId),xy=equip[armorSlots[slot]];
       if(!a||!xy)continue;
@@ -133,8 +132,7 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
     }
     if(profile.pet)item(equipment,equip['21']||[52,193],`${names[profile.pet]} (angelegt)`,itemIcon(profile.pet),petLines(profile.pet),selection?null:()=>profile.pet=null,true);
     const owned=new Set(gear.armorItems),equipped=new Set(Object.values(gear.equippedArmorSlots));
-    const catalog=hunter?FiestaForge.bows:FiestaForge.staffs,weaponList=hunter?gear.bows:gear.staffs;
-    const upgrades=hunter?gear.upgrades:gear.staffUpgrades;
+    const catalog=state.catalog,weaponList=state.owned,upgrades=state.upgrades;
     const drawArmor=(key,position,where)=>{
       const a=armorItem(key),found=owned.has(key),active=equipped.has(key),level=gear.armorUpgrades[key]||0;
       const label=a.name+(a.sourceName.startsWith('Tuto')?' (Tutorial)':'');
@@ -146,7 +144,7 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
     const drawWeapon=(key,position,where)=>{
       const w=catalog[key],found=weaponList.includes(key),rank=upgrades[key]||0,wearing=weaponId===key;
       const lines=found?weaponLines(w,key,rank):[[w.name,'tip-name'],['Noch nicht gefunden'],[where]];
-      item(inventory,slots[position],w.name,itemIcon(key),lines,found?(selection?()=>selectGear('weapon',key):()=>hunter?FiestaForge.selectBow(profile,key):FiestaForge.selectStaff(profile,key)):null,wearing,!found,found?rank:null);
+      item(inventory,slots[position],w.name,itemIcon(key),lines,found?(selection?()=>selectGear('weapon',key):()=>FiestaForge.selectWeapon(profile,id,key)):null,wearing,!found,found?rank:null);
     };
     variantPanel.hidden=true;
     variantOrigin=null;
@@ -157,7 +155,7 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
       if(sprite)bag.style.backgroundImage='url("'+sprite[selected?'on':'off']+'")';
     }
     $("characterEmpty").hidden=true;
-    $("characterHelp").textContent=selection?"Rechtsklick: Gegenstand verstärken":tier===2?"Grau: noch nicht gefunden · Schmuck und Seelenteile für Optionen anklicken":"Grau: noch nicht gefunden · Anklicken: anlegen";
+    $("characterHelp").textContent=selection?"Rechtsklick: Gegenstand verstärken":tier===2?"Grau: noch nicht gefunden · Ausrüstung für Optionen anklicken":"Grau: noch nicht gefunden · Anklicken: anlegen";
     const extraIds=Object.values(FiestaForge.armorCatalog.variants).flat().filter(key=>armorItem(key)?.classId===id);
     const extra=[...extraIds.map(key=>({key})),...[...gear.armor].sort((a,b)=>a-b).map(level=>({level}))];
     const pages=tier===1?1+Math.ceil(extra.length/slots.length):1;
@@ -173,7 +171,27 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
     }
     if(tier===2){
       const drawAccessories=()=>Object.keys(FiestaForge.jewelryItems()).forEach((key,i)=>drawJewelry(inventory,slots[18+i],key,id));
-      if(hunter){drawAccessories();return;}
+      if(id==='fighter'||id==='cleric'){
+        const base=id==='fighter'?0:500,items=id==='fighter'?['bridgesword','zombiesword','cutlas','goblinsword','edgedsword','wardensword']:['stoutmace','zombiemace','horsemansflail','goblinmace','morningstar','wardenmace'];
+        for(const [index,where] of ['Mondscheingrab','Goblinlager','Schafottplatz'].entries()){
+          const n=base+8+index*4;[n+1,n+3,n+2,n].forEach((key,i)=>drawArmor(String(key),index*6+i,where));
+          drawWeapon(items[index*2],index*6+4,'Fundort: '+where+' · Boss');
+          drawWeapon(items[index*2+1],index*6+5,'Fundort: '+where+' · Boss');
+        }
+        drawAccessories();return;
+      }
+      if(hunter){
+        ['1009','1011','1010','1008'].forEach((key,i)=>drawArmor(key,i,'Mondscheingrab'));
+        drawWeapon('closebow',4,'Fundort: Mondscheingrab · Zombiekönig');
+        drawWeapon('zombiecrossbow',5,'Fundort: Mondscheingrab · Zombiekönig');
+        ['1013','1015','1014','1012'].forEach((key,i)=>drawArmor(key,6+i,'Goblinlager'));
+        drawWeapon('heavycrossbow',10,'Fundort: Goblinlager · Goblinkönig');
+        drawWeapon('goblinbow',11,'Fundort: Goblinlager · Goblinkönig');
+        ['1017','1019','1018','1016'].forEach((key,i)=>drawArmor(key,12+i,'Schafottplatz'));
+        drawWeapon('compositbow',16,'Fundort: Schafottplatz · Folterkönig');
+        drawWeapon('torturercrossbow',17,'Fundort: Schafottplatz · Folterkönig');
+        drawAccessories();return;
+      }
       ['1509','1511','1510','1508'].forEach((key,i)=>drawArmor(key,i,'Mondscheingrab'));
       drawWeapon('zeststaff',4,'Fundort: Mondscheingrab · Zombiekönig');
       drawWeapon('powerwand',5,'Fundort: Mondscheingrab · Zombiekönig');
@@ -186,13 +204,15 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
       drawAccessories();
       return;
     }
-    const sets=hunter?[['1001','1003','1002','1000'],['1005','1007','1006','1004']]:[['1501','1503','1502','1500'],['1505','1507','1506','1504']];
+    const melee=id==='fighter'||id==='cleric',base=id==='fighter'?0:500;
+    const sets=melee?[[1,3,2,0].map(n=>String(base+n)),[5,7,6,4].map(n=>String(base+n))]:hunter?[['1001','1003','1002','1000'],['1005','1007','1006','1004']]:[['1501','1503','1502','1500'],['1505','1507','1506','1504']];
     sets[0].forEach((key,i)=>drawArmor(key,i,'Roumen'));
-    drawWeapon(hunter?'longbow':'longstaff',4,'Fundort: Roumen · Schleimkönig');
-    drawWeapon(hunter?'shortbow':'shortstaff',5,'Startausrüstung');
+    const weapons=id==='fighter'?['longsword','shortsword','broadsword','roumensword']:id==='cleric'?['longmace','shortmace','spikedclub','roumenmace']:hunter?['longbow','shortbow','lightbow','crossbow']:['longstaff','shortstaff','magicstaff','roumenstaff'];
+    drawWeapon(weapons[0],4,'Fundort: Roumen · Schleimkönig');
+    drawWeapon(weapons[1],5,'Startausrüstung');
     sets[1].forEach((key,i)=>drawArmor(key,6+i,'Bucht der Gier'));
-    drawWeapon(hunter?'lightbow':'magicstaff',10,'Fundort: Bucht der Gier · Mara');
-    drawWeapon(hunter?'crossbow':'roumenstaff',12,'Fundort: Schattenverlies · Spiegelbild');
+    drawWeapon(weapons[2],10,'Fundort: Bucht der Gier · Mara');
+    drawWeapon(weapons[3],12,'Fundort: Schattenverlies · Spiegelbild');
     if(hunter)drawWeapon('battlebow',13,'Sammlungswaffe');
     Object.keys(names).forEach((key,i)=>{
       const found=profile.pets.includes(key);
@@ -225,7 +245,7 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
       event.preventDefault();bagButtons[bagTier===1?1:0].click();
     };
   }
-  function showStatus(){const s=getStats(),gear=FiestaForge.classGear(profile,getClass()),count=Object.values(gear.equippedArmorSlots||{}).filter(Boolean).length;$('statusLevel').textContent=s.level;$('statusHP').textContent=`${Math.ceil(s.hp)} / ${s.maxHP}`;$('statusMagic').textContent=Math.round(s.damage*10)/10;$('statusDefense').textContent=FiestaForge.armorDefense(profile,getClass());$('statusArmor').textContent=count?`${count} Teile`:'Keine';$('statusPet').textContent=names[profile.pet]||'Keiner';$('statusClass').textContent=getClass()==='hunter'?'Jäger':'Magier';$('statusDamageLabel').textContent=getClass()==='hunter'?'Schuss-Schaden':'Magiegeschoss-Schaden';hideTip();board.hidden=true;status.hidden=false;statusClose.focus();}
+  function showStatus(){const s=getStats(),gear=FiestaForge.classGear(profile,getClass()),count=Object.values(gear.equippedArmorSlots||{}).filter(Boolean).length;$('statusLevel').textContent=s.level;$('statusHP').textContent=`${Math.round(s.hp)} / ${Math.round(s.maxHP)}`;$('statusMagic').textContent=Math.round(s.damage*10)/10;$('statusDefense').textContent=FiestaForge.armorDefense(profile,getClass());$('statusArmor').textContent=count?`${count} Teile`:'Keine';$('statusPet').textContent=names[profile.pet]||'Keiner';$('statusClass').textContent={mage:'Magier',hunter:'Jäger',fighter:'Krieger',cleric:'Kleriker'}[getClass()];$('statusDamageLabel').textContent=getClass()==='mage'?'Magiegeschoss-Schaden':getClass()==='hunter'?'Schuss-Schaden':'Nahkampf-Schaden';hideTip();board.hidden=true;status.hidden=false;statusClose.focus();}
   function hideStatus(){status.hidden=true;board.hidden=false;statusOpen.focus();}
   statusOpen.onclick=showStatus;statusClose.onclick=hideStatus;
   function open(){opener=document.activeElement;tier=1;page=0;draw();status.hidden=true;board.hidden=false;panel.hidden=false;$("characterClose").focus();}

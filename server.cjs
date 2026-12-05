@@ -1,10 +1,12 @@
 const http=require("node:http"),fs=require("node:fs"),path=require("node:path");
 const {spawn}=require("node:child_process");
 const top=new Set(["index.html","style.css","welcome.css","character.css","character.js","pets.js","game.js","render.js","ui.js","boot.js","import-worker.js","import-loader.js","import-files.json","tools/export_fiesta.py","tools/export_forge.py","tools/export_spells.py","spell-effects.js","forge.js","forge-ui.js","forge.css"]);
+top.add("map-cache.js");top.add("map-legacy.js");top.add("tools/map-files.json");
 top.add("tools/export_character.py");
 top.add("tools/export_menu.py");
 for(const file of ["worldmap.js","worldmap.css","tools/export_worldmap.py"])top.add(file);
 top.add("tools/export_hunter.py");
+top.add("tools/export_melee.py");
 top.add("tools/export_bay.py");
 top.add("tools/export_shadow.py");
 top.add("tools/export_mine.py"); top.add("tools/export_armor.py"); top.add("armor-data.js"); top.add("balancing.js");

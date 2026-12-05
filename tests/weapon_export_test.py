@@ -31,13 +31,15 @@ class WeaponExportTest(unittest.TestCase):
         exporter.sources.clear()
         exporter.textures.clear()
         textures = exporter.weapon_textures()
-        self.assertEqual(set(textures), {"3", "4", "9", "10"})
+        self.assertEqual(set(textures), {"3", "4", "9", "10", "11", "12"})
         self.assertNotEqual(textures["3"], textures["4"])
         self.assertEqual(textures["3"], textures["9"])
+        self.assertEqual(textures["11"], textures["12"])
+        self.assertNotEqual(textures["10"], textures["11"])
         for texture in textures.values():
             self.assertTrue(exporter.textures[texture].startswith("data:image/png;base64,"))
         clips = exporter.weapon_effects()
-        self.assertEqual(set(clips), {str(n) for n in range(5, 11)})
+        self.assertEqual(set(clips), {str(n) for n in range(5, 13)})
         for level, clip in clips.items():
             self.assertEqual(clip["source"], f"ItemEffect{int(level)+15:03d}")
             self.assertTrue(clip["layers"] or clip["particles"])

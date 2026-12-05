@@ -24,8 +24,8 @@ test('pulse damage does not cross a closed gate',()=>{
 test('a defeated target never emits pulses and a large time step does not extend their duration',()=>{
  const r=make();r.enemies=add(r,2);const [defeated,survivor]=r.enemies;defeated.hp=1;cast(r);assert.equal(defeated.lightningPulse,undefined);assert(survivor.lightningPulse);const before=survivor.hp;r.tick(10);assert.equal(survivor.hp,before-3*Math.round(r.skillDamage(config.player.skills.mage.lightning,1)*config.jewelry.lightning_set.pulse_damage_modifier));assert.equal(defeated.lightningPulse,undefined);assert.equal(defeated.hp<=0,true);
 });
-test('mage set thresholds at zero, one, two and three pieces, and hunter has no bonuses',()=>{
- const p=forge.fresh();forge.unlockAll(p);for(let count=0;count<=3;count++){const restored=forge.restore(JSON.parse(JSON.stringify(p))),stats=forge.jewelryStats(restored,'mage');assert.equal(stats.lightningJumps,count>=2);assert.equal(stats.lightningPulse,count>=3);if(count<3)forge.toggleJewelry(p,'mage',Object.keys(forge.jewelryItems())[count]);}for(const id of Object.keys(forge.jewelryItems()))forge.toggleJewelry(p,'hunter',id);assert.equal(forge.jewelryStats(p,'hunter').lightningJumps,false);assert.equal(forge.jewelryStats(p,'hunter').lightningPulse,false);
+test('all classes retain independent set thresholds at zero, one, two and three pieces',()=>{
+ const p=forge.fresh();forge.unlockAll(p);for(const cls of ['mage','hunter','fighter','cleric'])for(let count=0;count<=3;count++){const restored=forge.restore(JSON.parse(JSON.stringify(p))),stats=forge.jewelryStats(restored,cls);assert.equal(stats.lightningJumps,count>=2);assert.equal(stats.lightningPulse,count>=3);if(count<3)forge.toggleJewelry(p,cls,Object.keys(forge.jewelryItems())[count]);}
  const r=make();r.enemies=add(r,1);r.player.fire=1;r.castSpells(0,[{e:r.enemies[0],dist:1}]);assert.equal(r.spellClocks.fire,config.player.skills.mage.fire.cooldown);
 });
 test('two pieces add jumps without creating pulses',()=>{const r=make(false);r.jewelry.lightningJumps=true;r.enemies=add(r,6);cast(r);assert.equal(r.enemies.filter(e=>e.hp<1000).length,4);assert(r.enemies.every(e=>!e.lightningPulse));});

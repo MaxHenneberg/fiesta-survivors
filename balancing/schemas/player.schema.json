@@ -16,11 +16,21 @@
         "hunter": {
           "$ref": "#/$defs/classStats",
           "description": "Werte des Jägers."
+        },
+        "fighter": {
+          "$ref": "#/$defs/classStats",
+          "description": "Werte fighter."
+        },
+        "cleric": {
+          "$ref": "#/$defs/classStats",
+          "description": "Werte cleric."
         }
       },
       "required": [
         "mage",
-        "hunter"
+        "hunter",
+        "fighter",
+        "cleric"
       ],
       "additionalProperties": false
     },
@@ -720,11 +730,451 @@
             "protection_speed_modifier"
           ],
           "additionalProperties": false
+        },
+        "fighter": {
+          "type": "object",
+          "properties": {
+            "basic_weapon_modifier": {
+              "type": "number",
+              "minimum": 0
+            },
+            "range": {
+              "type": "number",
+              "minimum": 0
+            },
+            "cast_interval": {
+              "type": "number",
+              "minimum": 0
+            },
+            "triple": {
+              "type": "object",
+              "properties": {
+                "cooldown": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "weapon_modifier": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "rank_damage_modifier": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "cooldown_rank_reduction": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "life_steal": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Anteil tatsächlich entzogener Lebenspunkte des Hauptziels als Heilung.",
+                  "maximum": 1
+                }
+              },
+              "required": [
+                "cooldown",
+                "weapon_modifier",
+                "rank_damage_modifier",
+                "cooldown_rank_reduction",
+                "life_steal"
+              ],
+              "additionalProperties": false
+            },
+            "sever": {
+              "type": "object",
+              "properties": {
+                "cooldown": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "weapon_modifier": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "status_duration": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "rank_damage_modifier": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "cooldown_rank_reduction": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "damage_reduction": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              },
+              "required": [
+                "cooldown",
+                "weapon_modifier",
+                "status_duration",
+                "rank_damage_modifier",
+                "cooldown_rank_reduction",
+                "damage_reduction"
+              ],
+              "additionalProperties": false
+            },
+            "red": {
+              "type": "object",
+              "properties": {
+                "cooldown": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "weapon_modifier": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "status_duration": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "rank_damage_modifier": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "cooldown_rank_reduction": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "damage_bonus": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                }
+              },
+              "required": [
+                "cooldown",
+                "weapon_modifier",
+                "status_duration",
+                "rank_damage_modifier",
+                "cooldown_rank_reduction",
+                "damage_bonus"
+              ],
+              "additionalProperties": false
+            },
+            "stun": {
+              "type": "object",
+              "properties": {
+                "cooldown": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "weapon_modifier": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "status_duration": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "rank_damage_modifier": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "cooldown_rank_reduction": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "cooldown",
+                "weapon_modifier",
+                "status_duration",
+                "rank_damage_modifier",
+                "cooldown_rank_reduction"
+              ],
+              "additionalProperties": false
+            },
+            "taunt": {
+              "type": "object",
+              "properties": {
+                "cooldown": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "weapon_modifier": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "rank_damage_modifier": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "cooldown_rank_reduction": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "cooldown",
+                "weapon_modifier",
+                "rank_damage_modifier",
+                "cooldown_rank_reduction"
+              ],
+              "additionalProperties": false
+            },
+            "shout": {
+              "type": "object",
+              "properties": {
+                "cooldown": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "weapon_modifier": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "status_duration": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "rank_damage_modifier": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "cooldown_rank_reduction": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "damage_reduction": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "radius": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Reichweite des Schreis in Spieleinheiten."
+                },
+                "max_targets": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "Höchstzahl der vom Schrei getroffenen Gegner."
+                }
+              },
+              "required": [
+                "cooldown",
+                "weapon_modifier",
+                "status_duration",
+                "rank_damage_modifier",
+                "cooldown_rank_reduction",
+                "damage_reduction",
+                "radius",
+                "max_targets"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "basic_weapon_modifier",
+            "range",
+            "cast_interval",
+            "triple",
+            "sever",
+            "red",
+            "stun",
+            "taunt",
+            "shout"
+          ],
+          "additionalProperties": false
+        },
+        "cleric": {
+          "type": "object",
+          "properties": {
+            "basic_weapon_modifier": {
+              "type": "number",
+              "minimum": 0
+            },
+            "range": {
+              "type": "number",
+              "minimum": 0
+            },
+            "cast_interval": {
+              "type": "number",
+              "minimum": 0
+            },
+            "wield": {
+              "type": "object",
+              "properties": {
+                "cooldown": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "weapon_modifier": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "rank_damage_modifier": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "cooldown_rank_reduction": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "cooldown",
+                "weapon_modifier",
+                "rank_damage_modifier",
+                "cooldown_rank_reduction"
+              ],
+              "additionalProperties": false
+            },
+            "heal": {
+              "type": "object",
+              "properties": {
+                "cooldown": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "heal_fraction": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "rank_damage_modifier": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "cooldown_rank_reduction": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "cooldown",
+                "heal_fraction",
+                "rank_damage_modifier",
+                "cooldown_rank_reduction"
+              ],
+              "additionalProperties": false
+            },
+            "blessing": {
+              "type": "object",
+              "properties": {
+                "cooldown": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "duration": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "damage_bonus": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "defense_bonus": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "rank_damage_modifier": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "cooldown_rank_reduction": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "weapon_modifier": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Waffenschadensanteil pro Aurapuls."
+                },
+                "radius": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Radius der Aura in Spieleinheiten."
+                },
+                "pulse_interval": {
+                  "type": "number",
+                  "minimum": 0.05,
+                  "description": "Sekunden zwischen zwei Aurapulsen."
+                }
+              },
+              "required": [
+                "cooldown",
+                "duration",
+                "damage_bonus",
+                "defense_bonus",
+                "rank_damage_modifier",
+                "cooldown_rank_reduction",
+                "weapon_modifier",
+                "radius",
+                "pulse_interval"
+              ],
+              "additionalProperties": false
+            },
+            "mental": {
+              "type": "object",
+              "properties": {
+                "cooldown": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "duration": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "defense_bonus": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "rank_damage_modifier": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "cooldown_rank_reduction": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "weapon_modifier": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Waffenschadensanteil des Dornenrückschlags."
+                },
+                "defense_modifier": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Zusätzlicher Dornenschaden je Verteidigungspunkt."
+                }
+              },
+              "required": [
+                "cooldown",
+                "duration",
+                "defense_bonus",
+                "rank_damage_modifier",
+                "cooldown_rank_reduction",
+                "weapon_modifier",
+                "defense_modifier"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "basic_weapon_modifier",
+            "range",
+            "cast_interval",
+            "wield",
+            "heal",
+            "blessing",
+            "mental"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
         "mage",
-        "hunter"
+        "hunter",
+        "fighter",
+        "cleric"
       ],
       "additionalProperties": false
     }
