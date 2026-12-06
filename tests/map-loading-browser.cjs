@@ -76,14 +76,13 @@ const client=process.env.FIESTA_CLIENT_DIR||"C:/Program Files (x86)/Glyph/Games/
      await page.evaluate(()=>window.failOnce="shared");
      await page.locator("#folderInput").setInputFiles(folder);
      await page.getByText("Testfehler",{exact:true}).waitFor({timeout:180000});
-     if(process.env.TEST_PRE_SHOUT_ARCHIVE==="1")await page.evaluate(async()=>{
+     if(process.env.TEST_LEGACY_SHARED_ARCHIVE==="1")await page.evaluate(async()=>{
        // This is the committed pointer and raw source inventory of the previous release.
        const c=FiestaMapCache,db=await c.connect(),library=await c.get(db,c.pointer);
        delete library.groups;
        await new Promise((ok,fail)=>{
          const tx=db.transaction("data","readwrite"),store=tx.objectStore("data");store.put(library,c.pointer);
-         for(const path of ["reschar/Fighter-m/Fig-m_Bip01_S_MoraleDecrease.kf","reseffect/MoraleDecrease.nif","reseffect/MoraleDecreaseTarget.nif","reseffect/HealingSw1_CS.nif"])
-           store.delete(c.sourceKey(library.id,path));
+         store.delete(c.sourceKey(library.id,"reseffect/HealingSw1_CS.nif"));
          tx.oncomplete=ok;tx.onabort=()=>fail(tx.error);
        });
        db.close();

@@ -936,57 +936,6 @@
                 "knockback"
               ],
               "additionalProperties": false
-            },
-            "shout": {
-              "type": "object",
-              "properties": {
-                "cooldown": {
-                  "type": "number",
-                  "minimum": 0
-                },
-                "weapon_modifier": {
-                  "type": "number",
-                  "minimum": 0
-                },
-                "status_duration": {
-                  "type": "number",
-                  "minimum": 0
-                },
-                "rank_damage_modifier": {
-                  "type": "number",
-                  "minimum": 0
-                },
-                "cooldown_rank_reduction": {
-                  "type": "number",
-                  "minimum": 0
-                },
-                "damage_reduction": {
-                  "type": "number",
-                  "minimum": 0,
-                  "maximum": 1
-                },
-                "radius": {
-                  "type": "number",
-                  "minimum": 0,
-                  "description": "Reichweite des Schreis in Spieleinheiten."
-                },
-                "max_targets": {
-                  "type": "integer",
-                  "minimum": 1,
-                  "description": "Höchstzahl der vom Schrei getroffenen Gegner."
-                }
-              },
-              "required": [
-                "cooldown",
-                "weapon_modifier",
-                "status_duration",
-                "rank_damage_modifier",
-                "cooldown_rank_reduction",
-                "damage_reduction",
-                "radius",
-                "max_targets"
-              ],
-              "additionalProperties": false
             }
           },
           "required": [
@@ -997,8 +946,7 @@
             "sever",
             "red",
             "stun",
-            "taunt",
-            "shout"
+            "taunt"
           ],
           "additionalProperties": false
         },

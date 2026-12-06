@@ -25,12 +25,6 @@
         if(name==='shared'&&!record.groups){
           if(!await cache.get(db,cache.sourceKey(record.id,'reseffect/HealingSw1_CS.nif')))
             paths=paths.filter(path=>path!=='reseffect/HealingSw1_CS.nif');
-          // A pre-shout archive can survive a restart before its first conversion.
-          const pose='reschar/Fighter-m/Fig-m_Bip01_S_MoraleDecrease.kf';
-          if(!await cache.get(db,cache.sourceKey(record.id,pose))){
-            const added=[pose,'reseffect/MoraleDecrease.nif','reseffect/MoraleDecreaseTarget.nif'];
-            paths=paths.filter(path=>!added.includes(path));
-          }
         }
         const files=await cache.readFiles(db,record.id,paths);
         signal.throwIfAborted();

@@ -12,24 +12,18 @@ function foe(r,d=1){
   const p=r.player,e=r.spawn('slime',0,0,[p.x+d,p.y]);
   e.hp=e.maxHP=2000;e.stunnedUntil=100;return e;
 }
-test('fighter learns the radial shout at level one, independently of its final reward, including boss practice',()=>{
-  const r=setup('fighter');
-  assert.equal(r.level,1);assert.equal(r.player.fighter_shout,1);
+test('the fighter has the same five real skills at level one, throughout leveling and in boss practice',()=>{
+  const ids=['fighter_triple','fighter_sever','fighter_red','fighter_stun','fighter_taunt'];
+  const r=setup('fighter'),assertPool=()=>assert.deepEqual(Object.keys(r.player).filter(id=>id.startsWith('fighter_')).sort(),[...ids].sort());
+  assertPool();assert.equal(r.level,1);
+  const remote=foe(r,6);
+  r.castMelee(.02,[{e:remote,dist:6}]);assert.equal(remote.hp,2000);
   for(let level=2;level<=20;level++){
     r.xp=r.need;r.levelUp();assert.equal(r.level,level);
-    assert(r.choices.every(c=>c.id!=='fighter_shout'));assert.equal(r.player.fighter_shout,1);r.choose(0);
+    assert(r.choices.every(c=>ids.includes(c.id)));r.choose(0);assertPool();
   }
-  assert.equal(r.ranks.fighter_shout,1);
-  r.start(0,0,0,'fighter','sword',{bossOnly:true});assert.equal(r.ranks.fighter_shout,1);
-});
-test('shout reaches outside melee, respects its radius, target cap and attack debuff',()=>{
-  const r=setup('fighter');
-  const targets=Array.from({length:11},(_,i)=>foe(r,2.4+i*.4)),outside=foe(r,8.5);
-  r.castMelee(.02,targets.map(e=>({e,dist:e.x-r.player.x})));
-  assert(targets.slice(0,10).every(e=>e.hp===2000-Math.round(1.5*r.weaponDamage())&&e.demoralizedUntil===5));
-  assert.equal(targets[10].hp,2000);assert.equal(outside.hp,2000);
-  r.player.inv=0;let hp=r.player.hp;r.damagePlayer(10,false,0,false,targets[0]);assert.equal(hp-r.player.hp,8);
-  r.time=5;r.player.inv=0;hp=r.player.hp;r.damagePlayer(10,false,0,false,targets[0]);assert.equal(hp-r.player.hp,10);
+  r.start(0,0,0,'fighter','sword',{bossOnly:true});assertPool();assert.equal(r.level,20);
+  assert.deepEqual(Object.keys(r.ranks).filter(id=>id.startsWith('fighter_')).sort(),[...ids].sort());
 });
 test('Dreifachschlag restores actual main-target HP removed, with no overkill healing or overheal',()=>{
   for(const missing of [20,.4,0]){

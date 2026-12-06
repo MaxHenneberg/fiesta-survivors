@@ -353,7 +353,7 @@
       const frame=selectionFrame||[base+Math.floor(f),base+(Math.floor(f)+1)%count,f%1];
       if(cast){
         const melee=this.assets.meleeAttack?.[key],skill=key==='hunter'?this.assets.hunterAttack?.skills?.[cross?'crossbow':'bow']?.[cast.kind]:
-          melee?.skills?.[cast.kind]||(cast.kind==='fighter_shout'?melee?.skills?.fighter_taunt:null);
+          melee?.skills?.[cast.kind];
         let elapsed=cast.elapsed,phase;
         if(skill){
           elapsed*=skill.duration/cast.duration;

@@ -368,16 +368,6 @@
         "rank_damage_modifier": 0.2,
         "cooldown_rank_reduction": 0,
         "knockback": 2
-      },
-      "shout": {
-        "cooldown": 12,
-        "weapon_modifier": 1.5,
-        "rank_damage_modifier": 0.2,
-        "cooldown_rank_reduction": 0,
-        "radius": 8,
-        "max_targets": 10,
-        "status_duration": 5,
-        "damage_reduction": 0.2
       }
     },
     "cleric": {
@@ -552,8 +542,7 @@
     "cleric_wield": 5,
     "cleric_heal": 5,
     "cleric_blessing": 5,
-    "cleric_mental": 5,
-    "fighter_shout": 1
+    "cleric_mental": 5
   },
   "upgrade_invulnerability": 0.8,
   "enemy_detection_range": 10.2,

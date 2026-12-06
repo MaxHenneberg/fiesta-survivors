@@ -88,6 +88,7 @@
     install(data){
       const renderer=this.r,decode=this.decode,gl=this.gl;
       for(const [kind,stages] of Object.entries(data)){
+        if(kind.startsWith("fighter_")&&!FiestaGame.meleeUpgrades.fighter.some(skill=>skill.id===kind))continue;
         this.clips[kind]={};
         for(const [stage,clip] of Object.entries(stages)){
           const layers=clip.layers.map(layer=>{
@@ -194,8 +195,7 @@
             const anchor=f.target||(f.height!==undefined?f:run.player);
             if(f.target?.hp<=0)continue;
             const height=f.target?(FiestaGame.creatures[f.target.type]?.size||1)+(f.target.type==="bat"?.68:0):f.height??.09;
-            // Older local libraries already contain the fighter's native taunt cue.
-            const kind=f.kind==="fighter_shout"&&!this.clips.fighter_shout?"fighter_taunt":f.kind;
+            const kind=f.kind;
             this.clip(kind,"cast",anchor.x,anchor.y,height,(f.angle??run.player.angle)-r.cam.angle,age,kind==="cleric_heal"?.031:kind==="fighter_triple"?.033:.022);
           }
           if(f.kind.startsWith("hunter_")){

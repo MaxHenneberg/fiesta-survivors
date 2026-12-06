@@ -54,7 +54,7 @@
     {id:"hunter_protection",name:"Schutz der Natur",text:"Senkt vorübergehend die Bedrohung und verlangsamt die Verfolgung.",get max(){return balance().player.upgrade_max_ranks.hunter_protection},apply:s=>s.hunter_protection++}
   ];
   const meleeUpgrades={
-    fighter:[['triple','Dreifachschlag','Trifft alle Gegner vor dir dreimal und heilt dich um 20 % des am Hauptziel entzogenen Lebens.'],['sever','Knochenhobel','Schwächt den Angriff eines nahen Gegners.'],['red','Todeshieb','Trifft alle Gegner vor dir und senkt ihre Verteidigung.'],['stun','Erschütternder Angriff','Betäubt einen nahen Gegner.'],['taunt','Spöttischer Tritt','Verursacht Waffenschaden und stößt normale Gegner zurück.'],['shout','Demoralisierender Schrei','Trifft bis zu zehn Gegner um dich und senkt fünf Sekunden lang ihren Angriff.']],
+    fighter:[['triple','Dreifachschlag','Trifft alle Gegner vor dir dreimal und heilt dich um 20 % des am Hauptziel entzogenen Lebens.'],['sever','Knochenhobel','Schwächt den Angriff eines nahen Gegners.'],['red','Todeshieb','Trifft alle Gegner vor dir und senkt ihre Verteidigung.'],['stun','Erschütternder Angriff','Betäubt einen nahen Gegner.'],['taunt','Spöttischer Tritt','Verursacht Waffenschaden und stößt normale Gegner zurück.']],
     cleric:[['wield','Doppelschlag','Trifft einen nahen Gegner zweimal.'],['heal','Heilung','Stellt eigene Lebenspunkte wieder her.'],['blessing','Segnung','Erhöht Angriff und Verteidigung. Eine heilige Aura trifft Gegner im Umkreis mit deinem Waffenschaden.'],['mental','Standhalten','Schützt vor Fernangriffen. Dornen werfen bei erlittenen Treffern Schaden auf den Angreifer zurück. Waffenschaden und Verteidigung verstärken die Dornen.']]
   };
   for(const [classId,skills] of Object.entries(meleeUpgrades))meleeUpgrades[classId]=skills.map(([key,name,text])=>{
@@ -249,7 +249,6 @@
         const stats=balance().player.classes[this.classId];
         this.player.power+=stats.power-balance().player.classes.mage.power;
         for(const {id} of meleeUpgrades[this.classId])this.player[id]=0;
-        if(this.classId==="fighter")this.ranks.fighter_shout=this.player.fighter_shout=1;
       }else this.ranks.power=1;
       this.setJewelry(jewelry,true);
       this.phase="playing";
@@ -275,7 +274,7 @@
       this.player.hp=this.player.maxHP=maxHealth(this.level,this.classId,this.jewelry.hp);
       const abilities=this.classId==="hunter"?hunterUpgrades:meleeUpgrades[this.classId]||upgrades;
       for(const ability of abilities){
-        const ranks=ability.id==="fighter_shout"?ability.max:5;
+        const ranks=5;
         for(let rank=this.ranks[ability.id]||0;rank<ranks;rank++)ability.apply(this.player);
         this.ranks[ability.id]=ranks;
       }
@@ -619,8 +618,7 @@
       if(!unavoidable&&p.hunter_dodge&&this.random()<p.hunter_dodge){p.inv=config.dodge_invulnerability;return false;}
       const blessing=p.cleric_blessingUntil>this.time?1-config.skills.cleric.blessing.defense_bonus:1;
       const mental=rangedHit&&p.cleric_mentalUntil>this.time?1-config.skills.cleric.mental.defense_bonus:1;
-      const morale=attacker?.demoralizedUntil>this.time?1-config.skills.fighter.shout.damage_reduction:1;
-      const mitigated=damage*morale*blessing*mental*100/(100+(p.defense||0)*config.defense_coefficient);
+      const mitigated=damage*blessing*mental*100/(100+(p.defense||0)*config.defense_coefficient);
       p.hp=hpValue(p.hp-Math.max(1,mitigated,Math.ceil(p.maxHP*minimumFraction)),p.maxHP);
       p.inv=config.invulnerability;
       this.events.push("hurt");
@@ -1122,7 +1120,7 @@
       this.xp-=this.need;this.level++;this.need=balance().character[this.level].xp_needed;
       const max=maxHealth(this.level,this.classId,this.jewelry.hp);this.player.hp=hpValue(this.player.hp+max-this.player.maxHP,max);this.player.maxHP=max;
       this.phase="upgrade";
-      const options=(this.classId==="hunter"?hunterUpgrades:meleeUpgrades[this.classId]||upgrades).filter(u=>u.id!=="fighter_shout"&&(this.ranks[u.id]||0)<u.max);
+      const options=(this.classId==="hunter"?hunterUpgrades:meleeUpgrades[this.classId]||upgrades).filter(u=>(this.ranks[u.id]||0)<u.max);
       if(!options.length){this.xp=0;this.phase="playing";return;}
       this.choices=[];
       while(this.choices.length<3 && options.length)this.choices.push(options.splice(Math.floor(this.random()*options.length),1)[0]);
@@ -1228,12 +1226,12 @@
       for(const {id} of meleeUpgrades[classId]){
         if(!p[id])continue;
         this.spellClocks[id]=(this.spellClocks[id]||0)-dt;
-        const key=id.slice(classId.length+1),usable=key==='shout'?nearby.some(n=>n.e.hp>0&&n.dist<=skills.shout.radius):key==='heal'?p.hp<p.maxHP:key==='blessing'||key==='mental'?true:!!target;
+        const key=id.slice(classId.length+1),usable=key==='heal'?p.hp<p.maxHP:key==='blessing'||key==='mental'?true:!!target;
         if(usable&&this.spellClocks[id]<=0&&(!next||this.spellClocks[id]<this.spellClocks[next]))next=id;
       }
       if(!next||this.time<(this.meleeCastUntil||0))return;
       const key=next.slice(classId.length+1),config=skills[key],clips=this.meleeClips?.[classId]?.skills;
-      const clip=clips?.[next]||(key==='shout'?clips?.fighter_taunt:null);
+      const clip=clips?.[next];
       this.spellClocks[next]=this.skillCooldown(config,p[next]);
       // v49 kept the first KF hit only. The original TripleHit sequence is 1 s long.
       const legacyTriple=key==='triple'&&clip&&Math.abs(clip.release-.1)<.001;
@@ -1250,16 +1248,6 @@
         if(key==='blessing'||key==='mental'){
           if(key==='blessing'&&!(p.cleric_blessingUntil>this.time))this.blessingAura={start:this.time,tick:0};
           p[next+'Until']=this.time+config.duration;
-          return;
-        }
-        if(key==='shout'){
-          this.fx("ring",p.x,p.y,"#ffc681",.5,config.radius);
-          const foes=this.enemies.filter(e=>e.hp>0&&!e.maraPuzzle&&separation(p,e)<=config.radius&&!this.gateBetween(p,e))
-            .sort((a,b)=>separation(p,a)-separation(p,b)).slice(0,config.max_targets);
-          for(const e of foes)if(this.hit(e,this.skillDamage(config,p[next]),false,next)){
-            e.demoralizedUntil=this.time+config.status_duration;
-            this.spellEffect(next,"impact",e);
-          }
           return;
         }
         if(!cone&&(!target||target.hp<=0||(release>0&&(!this.enemies.includes(target)||Math.hypot(target.x-p.x,target.y-p.y)>skills.range+.5))))return;

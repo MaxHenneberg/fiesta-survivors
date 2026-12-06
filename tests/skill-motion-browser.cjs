@@ -34,6 +34,9 @@ module.exports=async function verifySkillMotion(page){
         last=pixels;
       }
     }
+    // Even an older complete imported package cannot reinstall a retired fighter ability.
+    r.spellEffects.install({fighter_shout:{cast:r.assets.spellEffects.fighter_taunt.cast}});
+    if(r.spellEffects.clips.fighter_shout)throw Error("Retired fighter effect installed");
     if(legacy)delete r.spellEffects.clips.cleric_heal.impact;
     const names=["fighter_triple","cleric_heal","blessingAura","thorns"];
     const cases=names.map((id,i)=>{
