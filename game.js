@@ -33,7 +33,9 @@
     skelarcher:{size:1.85,color:"#9fb8b8"},
     skelknight:{size:2.18,color:"#afa6c6"},
     mirror:{size:2.18, color:"#ac8ad4"},
-    jokerking:{size:2.85,color:"#e3a778",model:"fighter"}
+    jokerking:{size:3.1,color:"#e3a778"},
+    cloverGuard:{size:1.9,color:"#99ce91"}, diamondGuard:{size:1.95,color:"#f3a5a9"},
+    timeElf:{size:2.1,color:"#8bcbb6"}, timeLizard:{size:1.8,color:"#a6bf78"}
   };
   for(const [id,creature] of Object.entries(creatures))for(const [field,key] of [["name","name"],["hp","base_hp"],["damage","base_dmg"],["speed","speed"],["xp","xp"]])Object.defineProperty(creature,field,{enumerable:true,get(){for(const map of Object.values(balance().maps))if(map.mob[id])return map.mob[id][key];}});
   // Ranks and icons are keyed to the original ActiveSkillView/PassiveSkillView tables.
@@ -125,6 +127,9 @@
     {color:"#a1ed8e",symbol:"■",name:"Grün"}
   ];
   const separation=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+  const wheelMarks=["I","II","III","IV","V","VI"],wheelStep=Math.PI/3;
+  const wheelAngle=index=>Math.PI/2+index*wheelStep;
+  const jokerSpawn=[7.2,-.65];
   function inBossShape(shape, {x,y}){
     const dx=x-shape.x,dy=y-shape.y,range=Math.hypot(dx,dy);
     if(shape.type==="circle")return range<=shape.radius&&range>=(shape.inner||0);
@@ -307,53 +312,69 @@
         Object.assign(this.player,nav.point(center));
         nav.route(center);
       }
-      this.startBoss(mob.spawn.boss);
+      this.startBoss(mob.spawn.boss,this.area==="promotion"?jokerSpawn:null);
     }
     preparePromotion(rules){
       this.prepareLoadout(rules.starting_level,ability=>Math.min(ability.max,rules.starting_skill_rank));
-      const origin=this.nav.point(this.nav.origin);
-      const reachable=this.nav.walkable.filter(cell=>this.nav.distance[cell]>=0);
-      const near=(dx,dy)=>this.nav.point(this.nav.nearest(origin.x+dx,origin.y+dy,reachable));
+      const point=(x,y)=>this.nav.point(this.nav.nearest(x,y));
+      const wheel={x:0,y:0};
       this.promotion={
-        phase:"briefing",near,defenders:[],defenseWave:0,
-        guide:{...near(0,3.8),name:"Meister Sean",type:"cleric",angle:Math.PI},
-        emblems:[{...near(-4,3.8),mark:"I"},{...near(0,3.8),mark:"II"},{...near(4,3.8),mark:"III"}],
-        roll:Math.floor(this.random()*3),leftBriefing:false
+        phase:"briefing",scene:"hall",point,wheel,defenders:[],defenseWave:0,attempts:0,selected:null,
+        angle:wheelAngle(0),portal:point(0,9.3),emblems:wheelMarks.map((mark,index)=>({
+          x:Math.cos(wheelAngle(index))*3.65,y:Math.sin(wheelAngle(index))*3.65,mark
+        }))
       };
+    }
+    chooseTimeSector(index){
+      const trial=this.promotion;
+      if(this.phase!=="playing"||trial?.phase!=="roulette"||!Number.isInteger(index)||!trial.emblems[index])return false;
+      trial.selected=index;
+      return true;
+    }
+    spinTimeWheel(){
+      const trial=this.promotion;
+      if(this.phase!=="playing"||trial?.phase!=="roulette"||trial.selected===null)return false;
+      // A missed first spin charges the next activation. The wheel still spins to the new choice.
+      const result=trial.attempts++===0?Math.floor(this.random()*wheelMarks.length):trial.selected;
+      const full=Math.PI*2;
+      const distance=((wheelAngle(result)-trial.angle)%full+full)%full+full*2;
+      trial.spin={result,start:this.time,angle:trial.angle,distance};
+      trial.phase="spin";
+      this.events.push("promotion-spin");
+      return true;
     }
     updatePromotion(){
       const trial=this.promotion,mob=mapOf(this.area).mob;
       const touched=point=>separation(point,this.player)<1.07&&this.lineOfSight(this.player,point);
       switch(trial.phase){
         case "briefing":
-          if(touched(trial.guide))trial.phase="roulette";
+          if(separation(trial.wheel,this.player)<5.2)trial.phase="roulette";
           break;
-        case "roulette": {
-          if(!trial.leftBriefing){
-            trial.leftBriefing=!trial.emblems.some(touched);
-            return;
-          }
-          const chosen=trial.emblems.findIndex(touched);
-          if(chosen===-1)return;
-          if(chosen===trial.roll){
-            trial.phase="joker";
-            const {x,y}=trial.near(0,-1.7);
-            this.startBoss(mob.spawn.boss,[x,y]);
-          }else{
-            trial.phase="guards";
-            for(const [x,y,type] of [[-5,-.4,"kebing"],[5,-.4,"kebing"],[0,-2.1,"mushroom"]]){
-              const point=trial.near(x,y);
-              this.spawn(type,0,0,[point.x,point.y]);
-            }
-          }
+        case "spin": {
+          const roll=trial.spin,t=clamp((this.time-roll.start)/2.1,0,1);
+          trial.angle=roll.angle+roll.distance*(1-(1-t)**3);
+          if(t===1){trial.phase="result";trial.resultAt=this.time;}
           break;
         }
+        case "result":
+          if(this.time-trial.resultAt<1)return;
+          if(trial.selected===trial.spin.result){
+            trial.phase="joker";
+            this.startBoss(mob.spawn.boss,jokerSpawn);
+          }else{
+            trial.phase="guards";
+            for(const [x,y,type] of [[-6,5,"cloverGuard"],[6,5,"cloverGuard"],[-5,-3,"diamondGuard"],[5,-3,"diamondGuard"]])
+              this.spawn(type,0,0,[x,y]);
+          }
+          break;
         case "guards":
           if(!this.enemies.some(enemy=>enemy.hp>0)){
             trial.phase="roulette";
-            trial.leftBriefing=false;
-            trial.roll=(trial.roll+1)%trial.emblems.length;
+            trial.selected=null;
           }
+          break;
+        case "portal":
+          if(touched(trial.portal))this.rallyDefenders();
           break;
         case "rally":
           if(touched(trial.camp)){
@@ -373,18 +394,25 @@
           }else if(waveAt(this.area,elapsed).index>trial.defenseWave){
             this.spawnDefenseWave();
           }
+          if(this.phase==="playing")this.attackWithDefenders();
           break;
         }
       }
     }
     rallyDefenders(){
       const trial=this.promotion,{defender_health:hp}=mapOf(this.area).mob.trial;
-      trial.phase="rally";
-      trial.camp=trial.near(0,-1.2);
+      const {x,y}=this.nav.grove||{x:0,y:0};
+      trial.phase="rally";trial.scene="grove";
+      trial.camp=trial.point(x,y+3.3);
       trial.defenders=[
-        {...trial.near(-3,-1.2),name:"Roumen",type:"fighter",hp,maxHP:hp,angle:-Math.PI/2},
-        {...trial.near(3,-1.2),name:"Elderine",type:"hunter",hp,maxHP:hp,angle:Math.PI/2}
+        {...trial.point(x-3.1,y+4.4),name:"Roumen",type:"youngRoumen",hp,maxHP:hp,angle:-Math.PI/2,range:2.1,damage:12},
+        {...trial.point(x+3.1,y+4.4),name:"Elderine",type:"youngElderine",hp,maxHP:hp,angle:Math.PI/2,range:7.2,damage:9}
       ];
+      Object.assign(this.player,trial.point(x,y));
+      this.shots=[];this.enemyShots=[];this.effects=[];this.meleeActions=[];
+      this.routeClock=0;
+      this.player.inv=Math.max(this.player.inv,.6);
+      this.events.push("promotion-grove");
       for(const defender of trial.defenders){
         this.nav.route(this.nav.cell(defender.x,defender.y));
         defender.distance=this.nav.distance.slice();
@@ -398,10 +426,23 @@
       for(const [side,defender] of trial.defenders.entries()){
         defender.hp=Math.min(defender.maxHP,defender.hp+(index>1?24:0));
         for(let n=0;n<index+1;n++){
-          const {x,y}=trial.near((side===0?-1:1)*(7.5+n*.45),-.8+(n%3-1)*1.45);
-          const enemy=this.spawn(n<2?"kebing":"mushroom",0,0,[x,y]);
+          const {x,y}=trial.point(trial.camp.x+(side===0?-1:1)*(8.4+n*.55),trial.camp.y+(n%3-1)*2.1);
+          const enemy=this.spawn(n%2===0?"timeElf":"timeLizard",0,0,[x,y]);
           enemy.defender=defender;
         }
+      }
+    }
+    attackWithDefenders(){
+      for(const ally of this.promotion.defenders){
+        if(ally.attackStart!==undefined&&this.time>=ally.attackStart+.42&&ally.target){
+          if(ally.target.hp>0&&separation(ally,ally.target)<=ally.range+.65)this.hurt(ally.target,ally.damage);
+          ally.target=null;
+        }
+        if(this.time<(ally.attackStart??-10)+1.85)continue;
+        const enemy=this.enemies.find(enemy=>enemy.hp>0&&separation(ally,enemy)<=ally.range&&this.lineOfSight(ally,enemy));
+        if(!enemy)continue;
+        ally.target=enemy;ally.attackStart=this.time;
+        ally.angle=Math.atan2(enemy.x-ally.x,ally.y-enemy.y);
       }
     }
     promotionTarget(enemy,player){
@@ -423,11 +464,14 @@
       const trial=this.promotion;
       if(!trial||!["playing","paused"].includes(this.phase))return null;
       switch(trial.phase){
-        case "briefing":return "Sprich mit Meister Sean. Geh zu seiner Markierung.";
-        case "roulette":return "Das Zeitrad zeigt "+trial.emblems[trial.roll].mark+". Betritt den passenden Kreis.";
-        case "guards":return "Falscher Kreis. Besiege die Wächter und lies das Zeitrad erneut.";
+        case "briefing":return "Nähere dich dem Zeitrad in der Mitte der Kartenhalle.";
+        case "roulette":return trial.attempts?"Das Zeitrad ist aufgeladen. Wähle einen Sektor und drehe erneut.":"Wähle einen Sektor und drehe das Zeitrad.";
+        case "spin":return "Das Zeitrad dreht sich …";
+        case "result":return "Das Rad steht auf "+trial.emblems[trial.spin.result].mark+".";
+        case "guards":return "Fehlwurf. Besiege die Kartenwächter, um das Zeitrad aufzuladen.";
         case "joker":return "Besiege den Glücksspielkönig Joker.";
-        case "rally":return "Geh zum Treffpunkt zwischen Roumen und Elderine.";
+        case "portal":return "Nutze das Zeitportal hinter dem Joker.";
+        case "rally":return "Triff Roumen und Elderine an der Waldlichtung.";
         case "defense":return "Beschütze Roumen und Elderine. Ziehe Gegner mit Angriffen oder durch Nähe auf dich.";
       }
       return null;
@@ -1218,7 +1262,10 @@
       if(e.type==="icecitra"&&this.area==="mine")this.boss=null;
       if(e.mineGuard)this.completeMineRescue();
       if(final){
-        if(this.promotion){this.rallyDefenders();return;}
+        if(this.promotion){
+          this.promotion.phase="portal";this.boss=null;
+          return;
+        }
         if(this.area==="mine"){
           const {x,y}=this.player;
           this.dungeon.npcs=[{type:"foraschief",x,y:y+2,angle:0,h:2.2,z:0,seed:0,stationary:true}];

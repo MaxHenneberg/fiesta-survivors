@@ -7,34 +7,28 @@
     "speed": 2.1,
     "xp": 0
   },
-  "kebing": {
-    "name": "Würfelwächter",
-    "portrait": "Kebing",
-    "base_hp": 44,
-    "base_dmg": 12,
-    "speed": 2.5,
-    "xp": 0
-  },
-  "mushroom": {
-    "name": "Zeitriss-Wächter",
-    "portrait": "Mushroom",
-    "base_hp": 68,
-    "base_dmg": 17,
-    "speed": 2.15,
-    "xp": 0
-  },
   "spawn": {
     "boss": "jokerking",
     "initial_count": 0,
     "speed_multiplier": 1,
     "pool": [
       {
-        "mob": "kebing",
+        "mob": "cloverGuard",
         "after": 0,
         "weight": 1
       },
       {
-        "mob": "mushroom",
+        "mob": "diamondGuard",
+        "after": 0,
+        "weight": 1
+      },
+      {
+        "mob": "timeElf",
+        "after": 0,
+        "weight": 1
+      },
+      {
+        "mob": "timeLizard",
         "after": 0,
         "weight": 1
       }
@@ -67,5 +61,37 @@
       "hp_modifer_end": 1.4,
       "dmg_modifer_end": 1.4
     }
-  ]
+  ],
+  "cloverGuard": {
+    "name": "Kreuzwächter",
+    "portrait": "CloverTrumpy",
+    "base_hp": 44,
+    "base_dmg": 12,
+    "speed": 2.5,
+    "xp": 0
+  },
+  "diamondGuard": {
+    "name": "Karowächter",
+    "portrait": "DiaTrumpy",
+    "base_hp": 44,
+    "base_dmg": 12,
+    "speed": 2.8,
+    "xp": 0
+  },
+  "timeElf": {
+    "name": "Elfenritter",
+    "portrait": "ElfKnightSoul",
+    "base_hp": 68,
+    "base_dmg": 17,
+    "speed": 2.15,
+    "xp": 0
+  },
+  "timeLizard": {
+    "name": "Echsenritter",
+    "portrait": "LizardManKnight",
+    "base_hp": 59,
+    "base_dmg": 12,
+    "speed": 2.5,
+    "xp": 0
+  }
 }

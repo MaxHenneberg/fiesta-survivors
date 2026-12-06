@@ -3,9 +3,10 @@
   const $=id=>document.getElementById(id);
   const media={forgeSlot:"ressound/Interface/SFX_SlotOne.WAV",forgesuccess:"ressound/Interface/SFX_UpGood.wav",
     forgedouble:"ressound/Interface/SFX_UpBest.wav",forgefailure:"ressound/Interface/SFX_UpWorst.wav",music:"ressound/Field_BRIGHT02.mp3",moonMusic:"ressound/PK_Horror01.mp3",goblinMusic:"ressound/Field_DARK04.mp3",mineMusic:"ressound/WarBL.mp3",mineDoor:"ressound/WarBL_Door_Open.wav",start:"ressound/Interface/SFX_Click.wav",
+    promotionHallMusic:"ressound/Job2_Dn01.mp3",promotionForestMusic:"ressound/Job2_Dn02.mp3",timeWheel:"ressound/SFX_StickSpin.WAV",
     upgrade:"ressound/Interface/SFX_LearnSkill.wav",won:"ressound/Interface/KDSUCCESS.wav",lost:"ressound/Interface/KDFAIL.wav"};
   const cache=FiestaMapCache;
-  const screens={roumen:'Rou.PNG',bay:'RouCos03.PNG',specialization:'Job1_Dn01.PNG',moon:'EldCem01.PNG',goblin:'EldGbl01.PNG',scaffold:'EldPri02.PNG',mine:'WarBL.png'};
+  const screens={roumen:'Rou.PNG',bay:'RouCos03.PNG',specialization:'Job1_Dn01.PNG',moon:'EldCem01.PNG',goblin:'EldGbl01.PNG',scaffold:'EldPri02.PNG',mine:'WarBL.png',promotion:'Job2_Dn01.PNG'};
   const artPath=id=>'resmenu/loading/'+screens[id];
   let db,controller,job=0,folderInputOnly=false,existing;
   const status=(s,p=null)=>{$("importStatus").textContent=s;if(p!==null){$("progress").setAttribute("aria-valuenow",Math.round(p));$("progress").firstElementChild.style.width=p+"%";}};
@@ -18,16 +19,11 @@
   }
   function diskLibrary(record,groups){
     return {
+      promotionAvailable:Array.isArray(record.groups?.promotion),
       async group(name,signal,progress){
         const cached=await cache.readPack(db,record.id,name);
         if(cached)return cached;
         let paths=groups[name];
-        // Archived releases without Joker sources retain the same playable quest.
-        if(!record.groups&&(name==='shared'||name==='roumen')){
-          const jokerPaths=paths.filter(path=>path.includes('/JokerTrumpy/')||path.endsWith('/JokerTrumpy.png'));
-          if(jokerPaths.length&&!await cache.get(db,cache.sourceKey(record.id,jokerPaths[0])))
-            paths=paths.filter(path=>!jokerPaths.includes(path));
-        }
         if(name==='shared'&&!record.groups){
           if(!await cache.get(db,cache.sourceKey(record.id,'reseffect/HealingSw1_CS.nif')))
             paths=paths.filter(path=>path!=='reseffect/HealingSw1_CS.nif');
@@ -50,16 +46,18 @@
       const blob=typeof stored==='function'?await stored():stored;
       return blob?URL.createObjectURL(blob):null;
     };
-    for(const key of Object.keys(media).filter(k=>!['music','moonMusic','mineMusic','goblinMusic','mineDoor'].includes(k))){
+    for(const key of Object.keys(media).filter(k=>!['music','moonMusic','mineMusic','goblinMusic','mineDoor','promotionHallMusic','promotionForestMusic','timeWheel'].includes(k))){
       const url=await localUrl(key);if(url)urls[key]=url;
     }
     const musicKey=id=>({moon:'moonMusic',mine:'mineMusic',goblin:'goblinMusic'}[id]||'music');
     let mapUrls=[];
     const loader={
-      art:library.art,
+      art:library.art,promotionAvailable:library.promotionAvailable===true,
       async load(id,signal,progress){
         const pack=await library.group(id,signal,progress);
-        for(const key of [musicKey(id),...(id==='mine'?['mineDoor']:[])]){
+        const keys=id==="promotion"?["promotionHallMusic","promotionForestMusic","timeWheel"]:[musicKey(id)];
+        if(id==="mine")keys.push("mineDoor");
+        for(const key of keys){
           const url=await localUrl(key);if(url){urls[key]=url;mapUrls.push(key);}
         }
         return pack;

@@ -70,34 +70,60 @@ test('legacy shadow progress and developer inventory enable the first, never the
 });
 
 function trial(classId,options){
-  const nav=new Harbor({x:-16,y:-12,w:64,h:48,step:.5,bits:Buffer.alloc(384).toString('base64'),spawn:{x:0,y:0}});
+  const w=208,h=80,mask=Buffer.alloc(w*h/8);
+  for(let i=0;i<w*h;i++){
+    const x=-17+(i%w+.5)*.5,y=-20+(Math.floor(i/w)+.5)*.5;
+    if(!(Math.abs(x)<13&&Math.abs(y)<13)&&!(((x-66)/15)**2+(y/15)**2<1))mask[i>>3]|=1<<(i&7);
+  }
+  const nav=new Harbor({x:-17,y:-20,w,h,step:.5,bits:mask.toString('base64'),spawn:{x:0,y:-7},grove:{x:66,y:-5}});
   const run=new Run(nav,()=>.5);
   run.area='promotion';
   run.start(0,0,0,classId,'bow',options);
   return run;
 }
-function approach(run,target){
+function approach(run,target,until=()=>false){
   for(let n=0;n<200;n++){
     const dx=target.x-run.player.x,dy=target.y-run.player.y;
-    if(Math.hypot(dx,dy)<.12)return;
+    if(until()||Math.hypot(dx,dy)<.12)return;
     run.tick(.02,{x:dx,y:dy});
   }
   assert.fail('Unable to approach quest target');
 }
+function advance(run,seconds){
+  for(let t=0;t<seconds;t+=.05)run.tick(.05);
+}
 function pickJoker(run,failFirst){
   const state=run.promotion;
-  approach(run,state.guide);
+  approach(run,state.wheel,()=>state.phase==='roulette');
   assert.equal(state.phase,'roulette');
+  assert.doesNotMatch(run.promotionObjective(),/Rad steht auf|Feld [1-6]/);
+  assert.equal(run.spinTimeWheel(),false);
+  assert.equal(run.chooseTimeSector(-1),false);
+  const choice=failFirst?0:3;
+  assert.equal(run.chooseTimeSector(choice),true);
+  assert.equal(run.spinTimeWheel(),true);
+  const before=state.angle;
+  advance(run,.5);
+  assert.equal(state.phase,'spin');
+  assert.notEqual(state.angle,before);
+  assert.equal(run.chooseTimeSector(3),false);
+  advance(run,1.7);
+  assert.equal(state.phase,'result');
+  assert.match(run.promotionObjective(),/steht auf IV/);
+  advance(run,1.1);
   if(failFirst){
-    approach(run,state.emblems[(state.roll+1)%3]);
     assert.equal(state.phase,'guards');
-    assert.equal(run.enemies.length,3);
+    assert.deepEqual(run.enemies.map(enemy=>enemy.type),['cloverGuard','cloverGuard','diamondGuard','diamondGuard']);
     assert.equal(run.boss,null);
     for(const enemy of run.enemies)run.hurt(enemy,enemy.hp);
+    run.tick(.02);
+    assert.equal(state.phase,'roulette');
+    // Choosing another sector is legal and the charged wheel prevents a second detour.
+    assert.equal(run.chooseTimeSector(5),true);
+    assert.equal(run.spinTimeWheel(),true);
+    advance(run,3.3);
+    assert.equal(state.spin.result,5);
   }
-  approach(run,{x:run.nav.point(run.nav.origin).x,y:run.nav.point(run.nav.origin).y});
-  assert.equal(state.phase,'roulette');
-  approach(run,state.emblems[state.roll]);
   assert.equal(state.phase,'joker');
   assert.equal(run.boss.type,'jokerking');
   assert.equal(run.boss.skills.length,2);
@@ -105,12 +131,18 @@ function pickJoker(run,failFirst){
 function startDefense(run){
   const state=run.promotion;
   run.hurt(run.boss,run.boss.hp);
-  assert.equal(state.phase,'rally');
+  assert.equal(state.phase,'portal');
   assert.equal(run.phase,'playing','the Joker alone does not complete the run');
-  approach(run,state.camp);
+  approach(run,state.portal,()=>state.phase==='rally');
+  assert.equal(state.scene,'grove');
+  assert(run.player.x>50,'the portal moves into the disconnected forest');
+  assert(run.nav.distance[run.nav.origin]<0);
+  assert.deepEqual(state.defenders.map(ally=>ally.type),['youngRoumen','youngElderine']);
+  approach(run,state.camp,()=>state.phase==='defense');
   assert.equal(state.phase,'defense');
   assert.equal(state.defenders.length,2);
   assert.equal(state.defenseWave,1);
+  assert(run.enemies.every(enemy=>run.nav.distance[run.nav.cell(enemy.x,enemy.y)]>=0));
 }
 
 for(const [id,first,second] of classes)test(id+' earns its second specialization only after the defense',()=>{
@@ -141,7 +173,7 @@ test('abandoning, losing a defender and practicing the Joker give no promotion',
   run.onPromotionReward=()=>assert.fail('an incomplete quest granted a specialization');
   pickJoker(run,false);
   startDefense(run);
-  approach(run,{x:0,y:-9});
+  approach(run,{x:66,y:-11});
   while(run.phase==='playing'&&run.time<80)run.tick(.1);
   assert.equal(run.phase,'lost');
   assert.match(run.promotion.fallen,/Roumen|Elderine/);

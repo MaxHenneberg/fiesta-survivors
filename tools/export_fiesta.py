@@ -31,6 +31,12 @@ ACTORS = {
     "bat": ("Bat", "Bat_Run_Bip01_Run.kf", None),
     "mushroom": ("Mushroom", "Mushroom_run_Bip01_Run.kf", None),
     "jokerking": ("JokerTrumpy", "JokerTrumpy_Bip01_Run.kf", "JokerTrumpy_Bip01_Stand.kf"),
+    "youngRoumen": ("Job2_BraveR", "Fig-m_Run_One_Bip01_Run_One.kf", "Fig-m_CobStd_One_Bip01_CobStd_One.kf"),
+    "youngElderine": ("Job2_YongE", "Arc-f_Run_Bow_Bip01_Run_Bow.kf", "Arc-f_CobStd_Bow_Bip01_CobStd_Bow.kf"),
+    "cloverGuard": ("CloverTrumpy", "CloverTrumpy_Bip01_Run.kf", "CloverTrumpy_Bip01_Stand.kf"),
+    "diamondGuard": ("DiaTrumpy", "DiaTrumpy_Bip01_Run.kf", "DiaTrumpy_Bip01_Stand.kf"),
+    "timeElf": ("ElfKnightSoul", "ElfKnightSoul_Root_Run.kf", "ElfKnightSoul_Root_Stand.kf"),
+    "timeLizard": ("LizardManKnight", "LIzardManKnight_Bip01_Run.kf", "LIzardManKnight_Bip01_Stand.kf"),
     "skeleton": ("Skeleton", "Skeleton_Bip01_Run.kf", None),
     "skelwarrior": ("SkelWarrior", "SkelWarrior_Bip01_Run.kf", None),
     "skelarcher": ("SkelArcher", "SkelArcher_Bip01_Run.kf", None),
@@ -61,6 +67,8 @@ MINE_ACTORS = {
     "stormcitra": ("SW_FCitrie", "SW_FCitrie_Bip01_Run.kf", "SW_FCitrie_Bip01_Stand.kf"),
 }
 MINE_VARIANTS = {"icecitra": "SW_ICitrie.dds", "stormcitra": "SW_SCitrie.dds"}
+PROMOTION_ACTORS = ("jokerking", "youngRoumen", "youngElderine", "cloverGuard", "diamondGuard", "timeElf", "timeLizard")
+PROMOTION_ATTACKS = {"youngRoumen": "Fig-m_Bip01_Atk1_1One.kf", "youngElderine": "Arc-f_Bip01_Atk1_1Bow.kf"}
 BOSS_ATTACKS = {
     "jokerking": {"jokerFan": "JokerTrumpy_Bip01_AttackSkill.kf", "jokerRing": "JokerTrumpy_Bip01_AttackSkill2.kf"},
     "icecitra": {"iceTail": "SW_FCitrie_Bip01_Attack.kf", "iceMeteor": "SW_ICitrie_Bip01_Skill04_W.kf"},
@@ -331,11 +339,8 @@ def actors(only=None):
         if only is not None and key not in only:
             continue
         path = CLIENT / "reschar" / folder
-        # Earlier browser archives can still use the original fighter model as a stand-in.
-        if key == "jokerking" and not (path / (folder + ".nif")).is_file():
-            continue
         d = read(path / (folder+".nif"))
-        gs = [g for g in d.blocks if valid_geom(g) and source(g) and (key not in ("mage","skeleton","skelknight","skelwarrior","skelarcher","goblin","goblinmage","goblinking") or not g.flags&1)]
+        gs = [g for g in d.blocks if valid_geom(g) and source(g) and (key not in ("mage","skeleton","skelknight","skelwarrior","skelarcher","goblin","goblinmage","goblinking",*PROMOTION_ACTORS) or not g.flags&1)]
         if key in ("icemurumuru", "stormmurumuru"):
             # Unskinned fragments in these NIFs are dormant visual-effect layers.
             # Only the native skinned body belongs in the opaque combat pass.
@@ -346,8 +351,9 @@ def actors(only=None):
                 seq = read(path / fname).roots[0]
                 clips.extend(poses(d, seq, count))
         # Enemy projectiles use the native attack KF rather than a running pose.
-        if key in ("goblinmage", "karatempler"):
-            seq = read(path / (folder + "_Bip01_Attack.kf")).roots[0]
+        if key in ("goblinmage", "karatempler") or key in PROMOTION_ATTACKS:
+            clip = PROMOTION_ATTACKS.get(key, folder + "_Bip01_Attack.kf")
+            seq = read(path / clip).roots[0]
             spells["enemy_" + key] = dict(start=len(clips), count=12, duration=seq.stop_time-seq.start_time)
             clips.extend(poses(d, seq, 12, loop=False))
         for skill, fname in BOSS_ATTACKS.get(key, {}).items():
@@ -380,7 +386,7 @@ def actors(only=None):
             elif key in MINE_VARIANTS and source(g).file_name.decode().lower().endswith("sw_fcitrie.dds"):
                 tex=local_dds(path/MINE_VARIANTS[key], "warbl")
             else:
-                tex=texture(source(g))
+                tex=texture(source(g), "promotion/"+key if key in PROMOTION_ACTORS else None)
             chunks.append((np.array(frames), normal @ clips[0][g][:3, :3], uv, idx, tex))
         if key=="mage":
             for frames, normal, uv, idx, tex, slot in armor_geometry(d, clips, folder, {
@@ -642,7 +648,8 @@ def weapon_effects():
 
 # Keys match the simulation's actor aliases and the original client fields.
 MAP_ACTORS = {
-    'roumen': ('slime','kebing','bat','mushroom','kingslime','jokerking'),
+    'roumen': ('slime','kebing','bat','mushroom','kingslime'),
+    'promotion': PROMOTION_ACTORS,
     'bay': ('maracrew','marasailor','maraelite','mara'),
     'specialization': ('skeleton','skelwarrior','skelarcher','skelknight'),
     'moon': ('zombie','ghost','flyingstaff'),
@@ -655,7 +662,10 @@ MAP_PROPS = dict(moon=['grave'], goblin=['banner'], scaffold=['gate'])
 def map_art(area):
     from export_spells import spell_effects
     from export_menu import map_images
-    if area == 'specialization':
+    if area == 'promotion':
+        from export_promotion import promotion_arena
+        field = promotion_arena()
+    elif area == 'specialization':
         from export_shadow import shadow_arena
         field = shadow_arena()
     elif area == 'mine':
@@ -668,7 +678,7 @@ def map_art(area):
     models, animations, attacks = actors(MAP_ACTORS[area])
     return dict(field=field, actors=models, enemyAttacks={k[6:]:v for k,v in animations.items() if k.startswith('enemy_')},
                 bossAttacks=attacks, bossProps=boss_props(MAP_PROPS.get(area,[])), spellEffects=spell_effects(area=area),
-                minimap=next(iter(map_images(area).values()),None))
+                minimap=None if area == 'promotion' else next(iter(map_images(area).values()),None))
 
 def convert_part(group):
     sources.clear()
@@ -677,6 +687,7 @@ def convert_part(group):
     if group == "world":
         from export_shadow import shadow_arena
         from export_mine import mine_arena
+        from export_promotion import promotion_arena
         scene, nav = arena()
         import export_bay
         bay_scene, bay_nav = bay_arena()
@@ -684,7 +695,8 @@ def convert_part(group):
         goblin_scene, goblin_nav = export_bay.export(sys.modules[__name__], 'goblin')
         scaffold_scene, scaffold_nav = export_bay.export(sys.modules[__name__], 'scaffold')
         data = dict(scene=scene, nav=nav, maps={
-            'goblin': {'scene': goblin_scene, 'nav': goblin_nav}, 'scaffold': {'scene': scaffold_scene, 'nav': scaffold_nav}, 'moon': {'scene': moon_scene, 'nav': moon_nav}, 'bay': {'scene': bay_scene, 'nav': bay_nav}, 'specialization': shadow_arena(), 'mine': mine_arena()})
+            'goblin': {'scene': goblin_scene, 'nav': goblin_nav}, 'scaffold': {'scene': scaffold_scene, 'nav': scaffold_nav}, 'moon': {'scene': moon_scene, 'nav': moon_nav}, 'bay': {'scene': bay_scene, 'nav': bay_nav}, 'specialization': shadow_arena(), 'mine': mine_arena(),
+            'promotion': promotion_arena()})
     elif group == "shared":
         data = game_art(shared=True)
     elif group in MAP_ACTORS:

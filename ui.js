@@ -112,13 +112,25 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
   $("audio").onclick=()=>{muted=!muted;try{localStorage.setItem("fiesta-survivors.muted",muted?"1":"0");}catch{}syncAudio();};
   function toast(text,seconds=2){$("toast").textContent=text;$("toast").style.opacity=1;toastTime=seconds;}
   function clearInput(){pressed.clear();}
+  function startMusic(track){
+    if(track){if(music.getAttribute("src")!==track)music.src=track;}
+    else music.removeAttribute("src");
+    music.currentTime=0;
+    syncAudio();
+  }
+  function showAreaName(name){
+    document.querySelector(".mini span").textContent=name.toUpperCase();
+    $("map").setAttribute("aria-label","Karte: "+name);
+    $("world").setAttribute("aria-label","3D-Spielwelt: "+name);
+  }
   function launch(){
     const gear=forge.classGear(profile,selectedClass);clearInput();settled=false;run.start(forge.weaponBonus(profile,selectedClass),gear.weapon,forge.armorDefense(profile,selectedClass),selectedClass,forge.weaponType(forge.weaponState(profile,selectedClass).selected)==='crossbow'?'crossbow':'bow',{bossOnly:bossOnlyToggle.checked,jewelry:forge.jewelryStats(profile,selectedClass)});run.armorLevel=gear.equippedArmor;run.armorEquipment=gear.equippedArmorSlots;run.weaponId=forge.weaponState(profile,selectedClass).selected;run.petSystem.start(run,profile.pet);sound("start");
-    const track=area==='mine'?media.mineMusic:area==='moon'?media.moonMusic:area==='goblin'?media.goblinMusic:media.music;
-    if(track){if(music.getAttribute('src')!==track)music.src=track;}else music.removeAttribute('src');
-    music.currentTime=0;renderer.forceCamera=true;
+    const track=area==="promotion"?media.promotionHallMusic:area==="mine"?media.mineMusic:area==="moon"?media.moonMusic:area==="goblin"?media.goblinMusic:media.music;
+    startMusic(track);renderer.forceCamera=true;
+    if(area==="promotion")showAreaName("Kartenhalle");
     document.querySelector('.stats-label span').textContent=forge.classTitle(profile,selectedClass).toUpperCase();
-    toast(area==='roumen'?"Der Hafenmarkt":areaNames[area],2);sync();
+    if(area!=="promotion")toast(area==="roumen"?"Der Hafenmarkt":areaNames[area],2);
+    sync();
   }
   function releaseArea(){
     if(!mapLoader)return;
@@ -141,21 +153,33 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
     if(entering)return;
     if(id==="mine"&&forge.mineAccess(profile,selectedClass))return;
     if(id==="promotion"&&promotionAccess())return;
-    const assetArea=id==='promotion'?'roumen':id;
+    const needsQuestAssets=id==='promotion'&&(mapLoader?mapLoader.promotionAvailable===false:!FIESTA_ASSETS.maps?.promotion);
     if(['moon','goblin','scaffold'].includes(id)&&!forge.shadowClearedFor(profile,selectedClass))return;
-    if(mapLoader){
+    if(mapLoader||needsQuestAssets){
       entering=true;
       const panel=$("mapLoading"),img=$("mapLoadingImage"),state=$("mapLoadingState"),retry=$("mapRetry"),back=$("mapBack");
       let artUrl;
       const close=()=>{img.removeAttribute("src");if(artUrl)URL.revokeObjectURL(artUrl);panel.close();entering=false;};
       retry.hidden=back.hidden=true;$("mapLoadingName").textContent=areaNames[id];
-      state.textContent="Gebiet wird geladen …";img.hidden=true;panel.showModal();
+      state.textContent="Gebiet wird geladen …";img.hidden=true;
+      panel.classList.toggle("map-loading-message",needsQuestAssets);
+      panel.showModal();
       panel.oncancel=e=>e.preventDefault();
+      retry.textContent="Erneut versuchen";
+      if(needsQuestAssets){
+        state.textContent="Lies deinen Fiesta-Ordner erneut ein, um Kartenhalle, Zeitrad und die Originalmodelle der Aufstiegsquest zu laden.";
+        retry.textContent="Fiesta-Ordner neu einlesen";
+        retry.hidden=back.hidden=false;retry.focus();
+        retry.onclick=()=>{close();$("reimport").click();};
+        back.onclick=()=>{close();worldmap.open();};
+        panel.oncancel=e=>{e.preventDefault();back.click();};
+        return;
+      }
       try{
-        const art=await mapLoader.art(assetArea);
+        const art=await mapLoader.art(id);
         if(art){img.src=typeof art==='string'?art:(artUrl=URL.createObjectURL(art));await img.decode();img.hidden=false;}
         await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-        const pack=await mapLoader.load(assetArea,new AbortController().signal,(_text,percent)=>{state.textContent="Gebiet wird vorbereitet … "+Math.round(percent)+" %";});
+        const pack=await mapLoader.load(id,new AbortController().signal,(_text,percent)=>{state.textContent="Gebiet wird vorbereitet … "+Math.round(percent)+" %";});
         state.textContent="Modelle und Texturen werden geladen …";
         await renderer.installMap(id,pack);
         nav=new Harbor(pack.field.nav);
@@ -169,12 +193,10 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
         panel.oncancel=e=>{e.preventDefault();back.click();};return;
       }
     }else{
-      nav=new Harbor(assetArea==='roumen'?FIESTA_ASSETS.nav:FIESTA_ASSETS.maps[id].nav);renderer.setMap(assetArea);
+      nav=new Harbor(id==='roumen'?FIESTA_ASSETS.nav:FIESTA_ASSETS.maps[id].nav);renderer.setMap(id);
     }
     area=id;run.nav=nav;run.area=id;
-    const name=areaNames[id];
-    document.querySelector('.mini span').textContent=name.toUpperCase();$('map').setAttribute('aria-label','Karte: '+name);
-    $('world').setAttribute('aria-label','3D-Spielwelt: '+name);drawMap();launch();
+    showAreaName(areaNames[id]);drawMap();launch();
   }
   $("start").onclick=()=>worldmap.open();$("pause").onclick=pause;$("dash").onclick=()=>run.dash();
   function button(text,action,primary=false){
@@ -248,6 +270,10 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
       if(run.phase==="playing"||run.phase==="paused"){e.preventDefault();if(!e.repeat)pause();}return;
     }
     if(run.phase!=="playing")return;
+    if(run.promotion?.phase==="roulette"&&!e.repeat){
+      if(/^[1-6]$/.test(e.key)){e.preventDefault();run.chooseTimeSector(Number(e.key)-1);return;}
+      if(e.key==="Enter"&&document.activeElement?.tagName!=="BUTTON"){e.preventDefault();run.spinTimeWheel();return;}
+    }
     if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space","KeyW","KeyA","KeyS","KeyD"].includes(e.code)){
       e.preventDefault();pressed.add(e.code);if(e.code==="Space"&&!e.repeat)run.dash();
     }
@@ -255,7 +281,21 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
   window.addEventListener("keyup",e=>pressed.delete(e.code));
   function inactive(){if(run.phase==="playing")pause();else clearInput();}
   window.addEventListener("blur",inactive);document.addEventListener("visibilitychange",()=>{if(document.hidden)inactive();});
-  const canvas=$("world");
+  const canvas=$("world"),wheelButtons=[...$("promotionSectors").querySelectorAll("button")];
+  wheelButtons.forEach((button,index)=>button.onclick=()=>run.chooseTimeSector(index));
+  $("promotionSpin").onclick=()=>run.spinTimeWheel();
+  canvas.addEventListener("pointerup",event=>{
+    if(run.promotion?.phase!=="roulette")return;
+    const rect=canvas.getBoundingClientRect();
+    const [x,y]=[event.clientX-rect.x,event.clientY-rect.y];
+    const lever=renderer.screen(run.promotion.wheel.x,run.promotion.wheel.y,1.25);
+    if(Math.hypot(x-lever[0],y-lever[1])<24&&run.spinTimeWheel())return;
+    const index=run.promotion.emblems.findIndex(mark=>{
+      const [sx,sy]=renderer.screen(mark.x,mark.y,.08);
+      return Math.hypot(x-sx,y-sy)<32;
+    });
+    if(index>=0)run.chooseTimeSector(index);
+  });
   $("overlay").addEventListener("keydown",e=>{if(e.key!=="Tab")return;const b=[...$("options").querySelectorAll("button")];
     if(e.shiftKey&&document.activeElement===b[0]){e.preventDefault();b.at(-1).focus();}else if(!e.shiftKey&&document.activeElement===b.at(-1)){e.preventDefault();b[0].focus();}});
   const map=$("map").getContext("2d"),mapBase=document.createElement("canvas");
@@ -325,9 +365,9 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
       shownTarget = target;
       bar.dataset.boss = boss.type;
       $("bossName").textContent = target.name;
-      const sprite = $("bossSprite"), mirror = target.portrait === 'player'||target.portrait==='JokerTrumpy'&&!FIESTA_ASSETS.menu.mobPortraitJokerTrumpy;
+      const sprite = $("bossSprite"), mirror = target.portrait === 'player';
       sprite.hidden = mirror;
-      if(!mirror) sprite.src = FIESTA_ASSETS.menu['mobPortrait' + target.portrait];
+      if(!mirror) sprite.src = renderer.questPortraits?.[target.portrait]||FIESTA_ASSETS.menu['mobPortrait' + target.portrait];
       $("bossMirror").hidden = !mirror;
     }
     $("bossHP").style.setProperty('--hp-missing', (100 - clamp(boss.hp / boss.maxHP * 100, 0, 100)) + '%');
@@ -390,15 +430,26 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
     $("time").textContent=wave.secondsLeft===null||area==="mine"&&(run.boss?.hp>0||run.dungeon?.crossing||run.dungeon?.doorMotion||run.dungeon?.awaitingArena||run.dungeon?.rescue)?
       "—":clock(Math.ceil(wave.secondsLeft));
     $("wave").textContent=wave.secondsLeft===null?"—":wave.index+"/"+wave.total;
+    document.querySelector(".quest-timer").hidden=area==="promotion"&&run.promotion?.phase!=="defense";
     const objective=run.mineObjective(),guide=$("mineObjective");
     guide.hidden=!objective;
     if(guide.textContent!==(objective?.text||""))guide.textContent=objective?.text||"";
     const promotion=run.promotionObjective(),defenders=run.promotion?.defenders||[];
     $("promotionObjective").hidden=!promotion;
     if($("promotionGuide").textContent!==(promotion||""))$("promotionGuide").textContent=promotion||"";
+    const choosing=run.promotion?.phase==="roulette"&&run.phase==="playing";
+    $("promotionControls").hidden=!choosing;
+    if(choosing){
+      $("promotionSpin").disabled=run.promotion.selected===null;
+      for(const [index,button] of wheelButtons.entries())button.setAttribute("aria-pressed",String(index===run.promotion.selected));
+    }
     $("promotionDefenders").hidden=!defenders.length;
     for(const [index,defender] of defenders.entries()){
-      const progress=$(index===0?"roumenDefenseHP":"elderineDefenseHP");
+      const prefix=index===0?"roumenDefense":"elderineDefense";
+      const portrait=$(prefix+"Portrait"),src=renderer.questPortraits?.[index===0?"RoumenY":"ElderinY"];
+      if(src&&portrait.getAttribute("src")!==src)portrait.src=src;
+      portrait.hidden=!src;
+      const progress=$(prefix+"HP");
       progress.max=defender.maxHP;progress.value=defender.hp;
       progress.setAttribute("aria-valuetext",defender.hp+" von "+defender.maxHP+" Lebenspunkten");
     }
@@ -406,7 +457,7 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
     $("dashLabel").textContent=p.dash>0?p.dash.toFixed(1).replace(".",",")+" s":"Spurt";$("dash").disabled=p.dash>0;
     updateBossTarget(run.boss);
     updateBossTimer(run.bossTimer(),Boolean(run.boss&&run.gateBetween(p,run.boss)));
-    const nativeMap=mapImages[area]||(area==="promotion"?mapImages.roumen:null),size=138;
+    const nativeMap=mapImages[area],size=138;
     if(nativeMap?.complete && nativeMap.naturalWidth){
       const origin=area==='mine'?{x:0,y:0}:area==='bay'?{x:170,y:296}:area==='moon'?{x:147,y:144}:area==='goblin'?{x:205,y:193}:area==='scaffold'?{x:129,y:153}:{x:184,y:56};
       const scale=area==='mine'?1024/331:area==='bay'?1:2;
@@ -415,6 +466,17 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
       map.drawImage(nativeMap,Math.round(x-size/2),Math.round(y-size/2),size,size,0,0,size,size);
       if(mapMarker.complete && mapMarker.naturalWidth)map.drawImage(mapMarker,size/2-10,size/2-8.5,20,17);
       if(run.boss&&run.boss.hp>0){map.fillStyle="#ff9679";map.fillRect(size/2+(run.boss.x-p.x)*scale-2,size/2-(run.boss.y-p.y)*scale-2,5,5);}
+    }else if(area==="promotion"){
+      const grove=run.promotion?.scene==="grove",scale=2.7;
+      const x=(p.x-nav.x)/nav.step,y=nav.h-(p.y-nav.y)/nav.step;
+      map.fillStyle=grove?"#111d19":"#161025";map.fillRect(0,0,size,size);
+      map.drawImage(mapBase,x-size/(scale*2),y-size/(scale*2),size/scale,size/scale,0,0,size,size);
+      map.fillStyle="#fff1ac";map.beginPath();map.arc(size/2,size/2,4,0,Math.PI*2);map.fill();
+      for(const point of grove?defenders:[run.promotion?.wheel,run.boss]){
+        if(!point)continue;
+        map.fillStyle=point===run.boss?"#f39680":"#87d8cf";
+        map.fillRect(size/2+(point.x-p.x)*scale/nav.step-2,size/2-(point.y-p.y)*scale/nav.step-2,5,5);
+      }
     }else{
       map.fillStyle="#000";map.fillRect(0,0,size,size);
       const x=(p.x-nav.x)/nav.step/nav.w*size,y=size-(p.y-nav.y)/nav.step/nav.h*size;
@@ -430,6 +492,8 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
     if(run.phase==="playing"){
       const n=Math.ceil(dt/(1/50));for(let i=0;i<n;i++)run.tick(dt/n,controls());
       for(const event of run.events.splice(0)){
+        if(event==="promotion-spin")sound("timeWheel");
+        if(event==="promotion-grove"){showAreaName("Alte Elfenwälder");renderer.forceCamera=true;startMusic(media.promotionForestMusic||media.promotionHallMusic);toast("Alte Elfenwälder",3);}
         if(event==="door")toast("Das Gitter öffnet sich! Entkomme dem Giftnebel.");
         if(event==="mine-door"){sound("mineDoor");toast("Das Tor hebt sich.");}
         if(event==="mine-door-open")toast("Das Tor ist offen.");

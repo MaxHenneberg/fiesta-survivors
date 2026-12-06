@@ -81,9 +81,16 @@
     <p id="mineObjective" role="status" hidden></p>
     <section id="promotionObjective" aria-label="Aufstiegsquest" hidden>
       <p id="promotionGuide" role="status"></p>
+      <div id="promotionControls" hidden>
+        <div id="promotionSectors" role="group" aria-label="Sektor des Zeitrads">
+          <button type="button" aria-pressed="false">I</button><button type="button" aria-pressed="false">II</button><button type="button" aria-pressed="false">III</button>
+          <button type="button" aria-pressed="false">IV</button><button type="button" aria-pressed="false">V</button><button type="button" aria-pressed="false">VI</button>
+        </div>
+        <button id="promotionSpin" type="button" disabled>Zeitrad drehen</button>
+      </div>
       <div id="promotionDefenders" hidden>
-        <label>Roumen <progress id="roumenDefenseHP"></progress></label>
-        <label>Elderine <progress id="elderineDefenseHP"></progress></label>
+        <label><img alt="" id="roumenDefensePortrait" hidden>Roumen <progress id="roumenDefenseHP"></progress></label>
+        <label><img alt="" id="elderineDefensePortrait" hidden>Elderine <progress id="elderineDefenseHP"></progress></label>
       </div>
     </section>
     <section id="damageMeter" aria-label="Schadensübersicht">

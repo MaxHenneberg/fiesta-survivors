@@ -6,10 +6,13 @@ const vm = require("node:vm");
 const manifest = require("../tools/map-files.json");
 
 test("the selection manifest excludes all field terrain and the mine tornado", () => {
-  assert.deepEqual(Object.keys(manifest), ["shared", "roumen", "bay", "specialization", "moon", "goblin", "scaffold", "mine"]);
+  assert.deepEqual(Object.keys(manifest), ["shared", "roumen", "promotion", "bay", "specialization", "moon", "goblin", "scaffold", "mine"]);
+  assert(manifest.promotion.some(file=>file.endsWith("/Job2_BraveR.nif")));
+  assert(manifest.promotion.some(file=>file.endsWith("/Job2_YongE.nif")));
+  assert(!manifest.roumen.some(file=>file.includes("JokerTrumpy")));
   for (const [area, files] of Object.entries(manifest)) {
     assert.equal(new Set(files.map(f => f.toLowerCase())).size, files.length);
-    assert.equal(files.some(f => /^resmap\/field\//i.test(f)), area !== "shared");
+    assert.equal(files.some(f => /^resmap\/field\//i.test(f)), !["shared","promotion"].includes(area));
     assert.equal(files.some(f => f.includes("SW_Tornado")), area === "mine");
   }
 });

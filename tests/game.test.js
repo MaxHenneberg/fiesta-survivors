@@ -16,13 +16,18 @@ function pick(run){
 }
 test("converted Roumen meshes have valid indices, UVs, current materials and distinct KF poses",()=>{
   assert.deepEqual(Object.keys(assets.actors).sort(),[
-    'mage','hunter','fighter','cleric','slime','kebing','bat','mushroom','kingslime','jokerking',
+    'mage','hunter','fighter','cleric','slime','kebing','bat','mushroom','kingslime','jokerking','youngRoumen','youngElderine','cloverGuard','diamondGuard','timeElf','timeLizard',
     'devilwarrior','icemurumuru','stormmurumuru','icecitra','stormcitra','forasworker','foraschief','goblin','goblinmage','goblinking','werebear','prisoner','torturer','karatempler','zombie','ghost','flyingstaff','maracrew','marasailor','maraelite','mara','skeleton','skelarcher','skelknight','skelwarrior'
   ].sort());
   assert(assets.sources.includes("resmap/field/Rou/Rou.shmd"));
   assert(assets.sources.includes("resmap/field/Rou/rou_market.nif"));
   assert(assets.sources.includes("reschar/JokerTrumpy/JokerTrumpy.nif"));
-  assert(assets.menu.mobPortraitJokerTrumpy.startsWith("data:image/png;base64,"));
+  assert(assets.maps.promotion.portraits.JokerTrumpy.startsWith("data:image/png;base64,"));
+  for(const [name,folder] of [["youngRoumen","Job2_BraveR"],["youngElderine","Job2_YongE"]]){
+    assert(assets.sources.includes("reschar/"+folder+"/"+folder+".nif"));
+    assert(assets.enemyAttacks[name].count>1);
+    assert(assets.actors[name].some(part=>new Set(part.frames.slice(-assets.enemyAttacks[name].count)).size>3));
+  }
   assert(assets.bossAttacks.jokerFan.count>1&&assets.bossAttacks.jokerRing.count>1);
   assert.notEqual(assets.bossAttacks.jokerFan.start,assets.bossAttacks.jokerRing.start);
   const actors=Object.values(assets.actors).flat();
