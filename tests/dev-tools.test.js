@@ -23,6 +23,8 @@ test('balance reload fetches every JSON file and keeps the prior values if valid
     'balancing/promotion/mob.json':JSON.parse(read('balancing/promotion/mob.json'))
   };
   for(const area of ['roumen','bay','specialization','moon','goblin','scaffold','mine'])for(const name of ['mob','loot'])files[`balancing/${area}/${name}.json`]=JSON.parse(read(`balancing/${area}/${name}.json`));
+  const server=read("server.cjs");
+  for(const file of Object.keys(files))assert(server.includes(JSON.stringify(file.slice("balancing/".length))),file+" must be served by the local launcher");
   const requests=[];
   const context={window:{},fetch:async(url,options)=>{requests.push({url,options});return{ok:true,json:async()=>JSON.parse(JSON.stringify(files[url]))};}};
   vm.runInNewContext(read('balancing.js'),context);
