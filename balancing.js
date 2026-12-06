@@ -1,6 +1,6 @@
 (function(root){
-  const paths=['character','player','roumen/mob','roumen/loot','bay/mob','bay/loot','specialization/mob','specialization/loot','moon/mob','moon/loot','goblin/mob','goblin/loot','scaffold/mob','scaffold/loot','mine-jewelry','mine/mob','mine/loot'];
-  const assemble=items=>({character:items[0],player:items[1],jewelry:items[14],maps:{roumen:{mob:items[2],loot:items[3]},bay:{mob:items[4],loot:items[5]},specialization:{mob:items[6],loot:items[7]},moon:{mob:items[8],loot:items[9]},goblin:{mob:items[10],loot:items[11]},scaffold:{mob:items[12],loot:items[13]},mine:{mob:items[15],loot:items[16]}}});
+  const paths=['character','player','roumen/mob','roumen/loot','bay/mob','bay/loot','specialization/mob','specialization/loot','moon/mob','moon/loot','goblin/mob','goblin/loot','scaffold/mob','scaffold/loot','mine-jewelry','mine/mob','mine/loot','promotion/mob'];
+  const assemble=items=>({character:items[0],player:items[1],jewelry:items[14],maps:{roumen:{mob:items[2],loot:items[3]},bay:{mob:items[4],loot:items[5]},specialization:{mob:items[6],loot:items[7]},moon:{mob:items[8],loot:items[9]},goblin:{mob:items[10],loot:items[11]},scaffold:{mob:items[12],loot:items[13]},mine:{mob:items[15],loot:items[16]},promotion:{mob:items[17],loot:{}}}});
   function validate(balance){
     if(!balance.character||!balance.player||!balance.maps)throw Error('Balancing-Dateien sind unvollständig.');
     const enhancement=balance.player.enhancement;
@@ -10,7 +10,7 @@
       if(!Array.isArray(values)||values.length<enhancement.maximum||values.some(value=>!Number.isFinite(value)||value<0||value>1))throw Error('Ungültige Verstärkungschancen.');
     }
     for(const [level,value] of Object.entries(balance.character))if(!Number.isFinite(value?.xp_needed)||value.xp_needed<=0||!Number.isFinite(value?.hp)||value.hp<=0)throw Error('Ungültiger Charakterwert auf Stufe '+level+'.');
-    for(const area of ['roumen','bay','specialization','moon','goblin','scaffold','mine']){
+    for(const area of ['roumen','bay','specialization','moon','goblin','scaffold','mine','promotion']){
       const map=balance.maps[area];
       if(!map?.mob||!Array.isArray(map.mob.wave_scaling)||!map.loot)throw Error('Ungültige Balance-Dateien für '+area+'.');
       if(!map.mob.wave_scaling.length||map.mob.wave_scaling.some(w=>!Number.isFinite(w?.duration)||w.duration<=0))throw Error('Ungültige Wellendauer für '+area+'.');
@@ -23,6 +23,12 @@
       for(const [id,item] of Object.entries(map.loot))if(!id.startsWith('_')&&((item.base_chance!==undefined&&(!Number.isFinite(item.base_chance)||item.base_chance<0||(!item.group&&item.base_chance>1)))||(!item.group&&item.base_chance===undefined)||typeof item.boss_only!=='boolean'||(item.group&&!map.loot._groups?.[item.group])))throw Error('Ungültiger Loot-Eintrag: '+area+'/'+id+'.');
       for(const [id,group] of Object.entries(map.loot._groups||{}))if(!Number.isFinite(group.base_chance)||group.base_chance<0||group.base_chance>1)throw Error('Ungültige Loot-Gruppe: '+area+'/'+id+'.');
     }
+    const trial=balance.maps.promotion?.mob.trial;
+    if(!balance.character[trial?.starting_level]||!Number.isInteger(trial.starting_skill_rank)||trial.starting_skill_rank<1||
+      trial.starting_skill_rank>Math.max(...Object.values(balance.player.upgrade_max_ranks))||
+      !Number.isInteger(trial.defender_health)||trial.defender_health<=0||
+      !Number.isFinite(trial.defender_attack_interval)||trial.defender_attack_interval<=0)
+      throw Error("Ungültige Regeln für die Aufstiegsquest.");
     const jewelry=balance.jewelry, items=jewelry?.items;
     if(!items||Object.keys(items).length!==3||
       Object.values(items).some(item=>!item||typeof item.name!=="string"||!item.name.trim()||

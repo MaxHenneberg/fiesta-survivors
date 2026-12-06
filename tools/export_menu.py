@@ -30,6 +30,8 @@ def boss_art(sprites, base):
     portraits.update(('DT_Devildom','SW_ICitrie','SW_SCitrie','SW_S_IMurumuru','SW_S_SMurumuru'))
     for actor in sorted(portraits):
         path = base / 'MobPortrait' / (actor + '.png')
+        if actor == 'JokerTrumpy' and not path.is_file():
+            continue
         game.sources.add(path.relative_to(game.CLIENT).as_posix())
         with Image.open(path) as image:
             # Native portraits occupy the top-left 38 pixels of a 64px texture.

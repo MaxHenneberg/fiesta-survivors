@@ -1,0 +1,71 @@
+{
+  "jokerking": {
+    "name": "Glücksspielkönig Joker",
+    "portrait": "JokerTrumpy",
+    "base_hp": 820,
+    "base_dmg": 27,
+    "speed": 2.1,
+    "xp": 0
+  },
+  "kebing": {
+    "name": "Würfelwächter",
+    "portrait": "Kebing",
+    "base_hp": 44,
+    "base_dmg": 12,
+    "speed": 2.5,
+    "xp": 0
+  },
+  "mushroom": {
+    "name": "Zeitriss-Wächter",
+    "portrait": "Mushroom",
+    "base_hp": 68,
+    "base_dmg": 17,
+    "speed": 2.15,
+    "xp": 0
+  },
+  "spawn": {
+    "boss": "jokerking",
+    "initial_count": 0,
+    "speed_multiplier": 1,
+    "pool": [
+      {
+        "mob": "kebing",
+        "after": 0,
+        "weight": 1
+      },
+      {
+        "mob": "mushroom",
+        "after": 0,
+        "weight": 1
+      }
+    ]
+  },
+  "trial": {
+    "starting_level": 12,
+    "starting_skill_rank": 2,
+    "defender_health": 190,
+    "defender_attack_interval": 1.05
+  },
+  "wave_scaling": [
+    {
+      "duration": 12,
+      "hp_modifer_end": 1,
+      "dmg_modifer_end": 1
+    },
+    {
+      "duration": 12,
+      "hp_modifer_end": 1.15,
+      "dmg_modifer_end": 1.15
+    },
+    {
+      "duration": 12,
+      "hp_modifer_end": 1.3,
+      "dmg_modifer_end": 1.25
+    },
+    {
+      "duration": 12,
+      "hp_modifer_end": 1.4,
+      "dmg_modifer_end": 1.4
+    }
+  ]
+}

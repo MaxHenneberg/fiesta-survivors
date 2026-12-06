@@ -30,6 +30,7 @@ ACTORS = {
     "kebing": ("Kebing", "Kebing_run_Bip01_run.kf", None),
     "bat": ("Bat", "Bat_Run_Bip01_Run.kf", None),
     "mushroom": ("Mushroom", "Mushroom_run_Bip01_Run.kf", None),
+    "jokerking": ("JokerTrumpy", "JokerTrumpy_Bip01_Run.kf", "JokerTrumpy_Bip01_Stand.kf"),
     "skeleton": ("Skeleton", "Skeleton_Bip01_Run.kf", None),
     "skelwarrior": ("SkelWarrior", "SkelWarrior_Bip01_Run.kf", None),
     "skelarcher": ("SkelArcher", "SkelArcher_Bip01_Run.kf", None),
@@ -61,6 +62,7 @@ MINE_ACTORS = {
 }
 MINE_VARIANTS = {"icecitra": "SW_ICitrie.dds", "stormcitra": "SW_SCitrie.dds"}
 BOSS_ATTACKS = {
+    "jokerking": {"jokerFan": "JokerTrumpy_Bip01_AttackSkill.kf", "jokerRing": "JokerTrumpy_Bip01_AttackSkill2.kf"},
     "icecitra": {"iceTail": "SW_FCitrie_Bip01_Attack.kf", "iceMeteor": "SW_ICitrie_Bip01_Skill04_W.kf"},
     "stormcitra": {"stormTail": "SW_FCitrie_Bip01_Attack.kf", "stormCast": "SW_SCitrie_Bip01_Skill05_W.kf"},
     "kingslime": {"slimeLeap": "KingSlime_Base_AttackSkill1.kf", "slimeWave": "KingSlime_Base_SD_KingSlimeSkill04_W.kf"},
@@ -329,6 +331,9 @@ def actors(only=None):
         if only is not None and key not in only:
             continue
         path = CLIENT / "reschar" / folder
+        # Earlier browser archives can still use the original fighter model as a stand-in.
+        if key == "jokerking" and not (path / (folder + ".nif")).is_file():
+            continue
         d = read(path / (folder+".nif"))
         gs = [g for g in d.blocks if valid_geom(g) and source(g) and (key not in ("mage","skeleton","skelknight","skelwarrior","skelarcher","goblin","goblinmage","goblinking") or not g.flags&1)]
         if key in ("icemurumuru", "stormmurumuru"):
@@ -637,7 +642,7 @@ def weapon_effects():
 
 # Keys match the simulation's actor aliases and the original client fields.
 MAP_ACTORS = {
-    'roumen': ('slime','kebing','bat','mushroom','kingslime'),
+    'roumen': ('slime','kebing','bat','mushroom','kingslime','jokerking'),
     'bay': ('maracrew','marasailor','maraelite','mara'),
     'specialization': ('skeleton','skelwarrior','skelarcher','skelknight'),
     'moon': ('zombie','ghost','flyingstaff'),

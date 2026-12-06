@@ -18,7 +18,7 @@
     <div class="intro">
       <div class="eyebrow"><span class="line"></span> FIESTA SURVIVORS <span class="diamond">◆</span> ARENA I</div>
       <h1>Nacht über<br><em>Roumen</em></h1>
-      <p>Verteidige als Magier, Jäger, Krieger oder Kleriker den Hafen von Roumen. Wähle beim ersten Besuch deinen installierten Fiesta-Spielordner mit <strong>reschar</strong> und <strong>resmap</strong>.</p>
+      <p>Verteidige als Magier, Jäger, Krieger oder Priester den Hafen von Roumen. Wähle beim ersten Besuch deinen installierten Fiesta-Spielordner mit <strong>reschar</strong> und <strong>resmap</strong>.</p>
       <div id="importActions"><button class="primary" id="chooseFolder">Spielordner auswählen <span aria-hidden="true">→</span></button>
         <button id="retrySaved" class="text-button" hidden>Gespeicherte Spieldaten laden</button>
         <input type="file" webkitdirectory multiple id="folderInput" hidden></div>
@@ -37,10 +37,10 @@
     <button id="selectMage" class="figure-choice" aria-label="Magier auswählen" aria-pressed="false"><span>Magier</span></button>
     <button id="selectHunter" class="figure-choice" aria-label="Jäger auswählen" aria-pressed="false"><span>Jäger</span></button>
     <button id="selectFighter" class="figure-choice" aria-label="Krieger auswählen" aria-pressed="false"><span>Krieger</span></button>
-    <button id="selectCleric" class="figure-choice" aria-label="Kleriker auswählen" aria-pressed="false"><span>Kleriker</span></button>
+    <button id="selectCleric" class="figure-choice" aria-label="Priester auswählen" aria-pressed="false"><span>Priester</span></button>
     <div class="select-card"><div class="eyebrow"><span class="line"></span> CHARAKTERAUSWAHL</div>
       <h1 id="className">Charakter wählen</h1><div class="kit">Wähle eine Klasse.</div>
-      <div class="class-options" aria-label="Klasse auswählen"><button type="button" id="chooseMage">Magier</button><button type="button" id="chooseHunter">Jäger</button><button type="button" id="chooseFighter">Krieger</button><button type="button" id="chooseCleric">Kleriker</button></div>
+      <div class="class-options" aria-label="Klasse auswählen"><button type="button" id="chooseMage">Magier</button><button type="button" id="chooseHunter">Jäger</button><button type="button" id="chooseFighter">Krieger</button><button type="button" id="chooseCleric">Priester</button></div>
       <p id="classDescription">Klicke auf einen Charakter, um ihn auszuwählen.</p>
 
 
@@ -79,6 +79,13 @@
       <span class="quest-wave">Welle <b id="wave"></b></span><strong id="time" role="timer" aria-label="Verbleibende Wellenzeit"></strong>
     </div>
     <p id="mineObjective" role="status" hidden></p>
+    <section id="promotionObjective" aria-label="Aufstiegsquest" hidden>
+      <p id="promotionGuide" role="status"></p>
+      <div id="promotionDefenders" hidden>
+        <label>Roumen <progress id="roumenDefenseHP"></progress></label>
+        <label>Elderine <progress id="elderineDefenseHP"></progress></label>
+      </div>
+    </section>
     <section id="damageMeter" aria-label="Schadensübersicht">
       <div class="damage-meter-heading"><strong>Schaden</strong><button id="damageReset" type="button" title="Schadensübersicht zurücksetzen">Zurücksetzen</button></div>
       <div class="damage-meter-columns" aria-hidden="true"><span>Fähigkeit</span><span>Schaden · DPS</span></div>

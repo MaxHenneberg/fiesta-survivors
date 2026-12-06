@@ -22,6 +22,12 @@
         const cached=await cache.readPack(db,record.id,name);
         if(cached)return cached;
         let paths=groups[name];
+        // Archived releases without Joker sources retain the same playable quest.
+        if(!record.groups&&(name==='shared'||name==='roumen')){
+          const jokerPaths=paths.filter(path=>path.includes('/JokerTrumpy/')||path.endsWith('/JokerTrumpy.png'));
+          if(jokerPaths.length&&!await cache.get(db,cache.sourceKey(record.id,jokerPaths[0])))
+            paths=paths.filter(path=>!jokerPaths.includes(path));
+        }
         if(name==='shared'&&!record.groups){
           if(!await cache.get(db,cache.sourceKey(record.id,'reseffect/HealingSw1_CS.nif')))
             paths=paths.filter(path=>path!=='reseffect/HealingSw1_CS.nif');

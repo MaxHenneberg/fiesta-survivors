@@ -22,6 +22,7 @@ test("jewelry uses only T2 stones and persists ranks and equipment for each clas
   const profile=forge.fresh();
   assert.equal(forge.toggleJewelry(profile,"mage",ids[0]),false);
   assert.equal(forge.enhanceJewelry(profile,ids[0]),null);
+  forge.clearShadow(profile,"mage");forge.clearShadow(profile,"hunter");
   profile.jewelry.push(...ids);
   profile.materials.Elrue=99;
   assert.equal(forge.enhanceJewelry(profile,ids[0]),null);

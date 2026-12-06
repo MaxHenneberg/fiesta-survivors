@@ -428,7 +428,7 @@
     frame(run,title,dt){
       this.resize();if(!this.w||!this.h)return;
       const gl=this.gl,l=this.locations,p=run.player,c=this.cam;
-      this.activeTerrain=title?null:this.terrains[run.area];
+      this.activeTerrain=title?null:(this.terrains[run.area]||(run.area==="promotion"?this.terrains.roumen:null));
       this.drawOnTerrain=false;
       const dungeon=!title&&run.area==='specialization', mine=!title&&run.area==='mine';
       if(mine)gl.clearColor(.027,.036,.055,1);
@@ -546,6 +546,12 @@
       if(!title&&run.area==="mine"){
         actors.push(...(run.dungeon?.npcs||[]));
       }
+      if(!title&&run.promotion){
+        const {phase,guide,defenders}=run.promotion;
+        const allies=phase==="briefing"?[guide]:defenders.filter(defender=>defender.hp>0);
+        const echoColors={cleric:"#a68bc6",fighter:"#c49772",hunter:"#719cbf"};
+        for(const ally of allies)actors.push({...ally,npc:true,stationary:true,z:0,h:2.18,seed:0,color:echoColors[ally.type]});
+      }
       if(!title)actors.push({type:run.classId,x:p.x,y:p.y,z:0,h:2.18,angle:p.angle,hit:0,seed:0});
       // The original corridor vaults can sit between the overhead camera and
       // a fighter. Preserve character depth against other actors in the dark.
@@ -555,7 +561,7 @@
       gl.disable(gl.BLEND);gl.depthMask(true);
       this.weaponAnchor=null;
       for(const a of actors){
-        const player=['mage','hunter','fighter','cleric'].includes(a.type);
+        const player=!a.npc&&['mage','hunter','fighter','cleric'].includes(a.type);
         const cast=player&&p.cast?{...p.cast,elapsed:run.time-p.cast.start}:null;
         const attack=this.assets.enemyAttacks?.[a.type],elapsed=run.time-(a.attackStart??-Infinity);
         const stunned=a.stunnedUntil>run.time;
@@ -569,7 +575,15 @@
         const tint=a.stationary&&a.color?a.color.match(/[a-f0-9]{2}/gi).map(hex=>parseInt(hex,16)/255):[0,0,0];
         gl.uniform3f(l.uEchoTint,...tint);
         gl.uniform1f(l.uMirror,a.type==="mirror"?1:0);
-        this.actor(a.type==='mirror'?a.classId:(FiestaGame.creatures[a.type]?.model||a.type),a.x,a.y,a.z+.09,a.h,a.angle,this.step*(player?(p.move?1.75:.5):1.5)+a.seed,idle,a.hit>0?.75:0,false,cast,attackFrame);
+        const model=a.type==='mirror'?a.classId:(this.actors[a.type]?a.type:FiestaGame.creatures[a.type]?.model||a.type);
+        const questNpc=a.npc||a.type==="jokerking"&&model==="fighter";
+        if(questNpc){
+          const {currentWeapon,weaponLevel,armorEquipment,armorLevel}=this;
+          this.currentWeapon={fighter:"shortsword",hunter:"shortbow",cleric:"shortmace"}[model];
+          this.weaponLevel=0;this.armorEquipment=null;this.armorLevel=0;
+          this.actor(model,a.x,a.y,a.z+.09,a.h,a.angle,this.step*1.5+a.seed,idle,0,false,null,attackFrame);
+          Object.assign(this,{currentWeapon,weaponLevel,armorEquipment,armorLevel});
+        }else this.actor(model,a.x,a.y,a.z+.09,a.h,a.angle,this.step*(player?(p.move?1.75:.5):1.5)+a.seed,idle,a.hit>0?.75:0,false,cast,attackFrame);
         gl.uniform1f(l.uMirror,0);
       }
       gl.uniform3f(l.uEchoTint,0,0,0);
@@ -585,8 +599,9 @@
       }
       if((this.portraitClock=(this.portraitClock||0)-dt)<=0){this.portraitClock=.25;this.portrait(run.classId,document.getElementById('hudPortrait'));}
       this.ctx.clearRect(0,0,this.w,this.h);
-      if(run.boss?.hp>0 && FiestaBalance.maps[run.area || 'roumen'].mob[run.boss.type].portrait==='player' && this.lastMirrorPortrait!==run.boss){
-        this.portrait(run.boss.classId || run.classId,document.getElementById('bossMirror'),true);
+      const bossPortrait=FiestaBalance.maps[run.area||'roumen'].mob[run.boss?.type]?.portrait;
+      if(run.boss?.hp>0&&this.lastMirrorPortrait!==run.boss&&(bossPortrait==="player"||bossPortrait==="JokerTrumpy"&&!this.assets.menu.mobPortraitJokerTrumpy)){
+        this.portrait(bossPortrait==="player"?run.boss.classId||run.classId:"fighter",document.getElementById('bossMirror'),bossPortrait==="player");
         this.lastMirrorPortrait=run.boss;
       }
       this.spellEffects.draw(run,false,this.weaponAnchor);this.effects(run);
@@ -765,6 +780,23 @@
       c.strokeStyle="#211815";c.lineWidth=5;c.strokeText(symbol,x,y);
       c.fillStyle=color;c.fillText(symbol,x,y);
     }
+    drawPromotionObjective(run){
+      const trial=run.promotion,c=this.ctx;
+      if(trial.phase==="briefing")this.bossMarker(trial.guide,"Meister Sean","#ffe3a2",2.5);
+      if(trial.phase==="roulette"||trial.phase==="rally"){
+        const markers=trial.phase==="roulette"?trial.emblems:[{...trial.camp,mark:"Treffpunkt"}];
+        for(const marker of markers){
+          c.save();
+          const ring=this.groundFootprint({type:"circle",x:marker.x,y:marker.y,radius:1.07});
+          c.fillStyle="#e0b56d33";c.fill(ring);
+          c.strokeStyle="#ffe0a2";c.lineWidth=2;c.stroke(ring);
+          this.bossMarker(marker,marker.mark,"#fff1c8",.6);
+          c.restore();
+        }
+      }
+      if(trial.phase==="rally"||trial.phase==="defense")
+        for(const defender of trial.defenders)if(defender.hp>0)this.bossMarker(defender,defender.name,"#b5e8ff",2.55);
+    }
     drawMineObjective(run){
       const objective=run.mineObjective();
       if(!objective?.target)return;
@@ -906,6 +938,7 @@
       const ring=(x,y,z,r,color,width=1.5)=>{const a=this.screen(x,y,z);
         c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.ellipse(a[0],a[1],r*scale,r*scale*this.sin,0,0,Math.PI*2);c.stroke();};
       this.drawBossMechanics(run,ring);
+      if(run.promotion&&run.phase==="playing")this.drawPromotionObjective(run);
       if(run.area==="mine")this.drawMineObjective(run);
       ring(p.x,p.y,.08,.54,p.inv>0?"#fff2a5":"rgba(137,255,224,.82)");
       for(const g of run.gems){

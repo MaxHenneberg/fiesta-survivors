@@ -35,6 +35,7 @@ test('unlock all fills class-specific progress',()=>{
 
 test('hunter tier-two armor is obtainable in the matching areas and survives reload',()=>{
   const profile=forge.fresh();
+  forge.clearShadow(profile,'hunter');
   for(const [area,ids] of [['moon',['1008','1009','1010','1011']],['goblin',['1012','1013','1014','1015']],['scaffold',['1016','1017','1018','1019']]]){
     const pending=[];
     for(let i=0;i<ids.length;i++){

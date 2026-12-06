@@ -42,6 +42,7 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
     const definition=jewelry?forge.jewelryItems()[id]:armorItem(id);
     const slots=jewelry?profile.equippedJewelry[classId]:gear.equippedArmorSlots;
     const equipped=slots[definition.slot]===id;
+    const requirement=equipped?"":forge.equipmentRequirement(profile,classId,jewelry?"jewelry":"armor",id);
     const rank=(jewelry?profile.jewelryUpgrades:gear.armorUpgrades)[id]||0;
     const material=forge.stone(rank),quantity=forge.materialBag(profile,definition.tier)[material];
     hideTip();
@@ -55,9 +56,15 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
     detail.textContent=jewelry?(definition.stat==='hp'?`+${forge.jewelryValue(profile,id)} maximale Lebenspunkte`:`+${forge.jewelryValue(profile,id)} % Schaden`):
       "Rüstung · Tier 2 · "+defense+" Verteidigung";
     list.append(detail);
+    if(requirement){
+      const hint=document.createElement("p");
+      hint.textContent=requirement;
+      list.append(hint);
+    }
     const equipButton=document.createElement("button");
     equipButton.type="button";
     equipButton.textContent=equipped?"Ablegen":"Anlegen";
+    equipButton.disabled=Boolean(requirement);
     const improve=document.createElement("button");
     improve.type="button";
     const rules=forge.rates("armor",definition.tier);
@@ -91,7 +98,7 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
       list.append(message);
     }
     variantPanel.hidden=false;
-    equipButton.focus();
+    (equipButton.disabled?(improve.disabled?origin:improve):equipButton).focus();
     return false;
   }
   function drawJewelry(container,position,id,classId){
@@ -137,7 +144,7 @@ window.mountCharacter=function(profile,save,onChange,art,weaponIcon,getStats=()=
       const a=armorItem(key),found=owned.has(key),active=equipped.has(key),level=gear.armorUpgrades[key]||0;
       const label=a.name+(a.sourceName.startsWith('Tuto')?' (Tutorial)':'');
       const lines=found?armorLines(a):[[label,'tip-name'],['Noch nicht gefunden'],['Fundort: '+where+' · Monster']];
-      const button=item(inventory,slots[position],label,armorIcon(key),lines,found?(selection?()=>selectGear('armor',key):mineArmor.has(key)?origin=>showGearActions(origin,key,id,false):()=>active?FiestaForge.unequipArmor(profile,id,a.slot):FiestaForge.equipArmor(profile,id,key)):null,active,!found,found?level:null);
+      const button=item(inventory,slots[position],label,armorIcon(key),lines,found?(selection?()=>selectGear('armor',key):(mineArmor.has(key)||FiestaForge.equipmentRequirement(profile,id,'armor',key))?origin=>showGearActions(origin,key,id,false):()=>active?FiestaForge.unequipArmor(profile,id,a.slot):FiestaForge.equipArmor(profile,id,key)):null,active,!found,found?level:null);
       button.dataset.armorId=key;
       if(mineArmor.has(key)&&found)button.dataset.armorEnhance=key;
     };

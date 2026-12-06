@@ -24,6 +24,13 @@ body:not([data-mode=title]) .brand{display:none}body:not([data-mode=title]) head
 #mineObjective{position:absolute;inset:auto 50% 4.1rem auto;transform:translateX(50%);margin:0;padding:.48rem .85rem;
   font:700 13px/1.25 Verdana,Arial,sans-serif;white-space:nowrap;color:#ffe8b1;background:#101b22ed;
   border:1px solid #aa8550;border-radius:4px;text-shadow:0 1px 2px #000;pointer-events:none}
+#promotionObjective{position:absolute;bottom:5.2rem;left:50%;transform:translateX(-50%);width:max-content;max-width:min(70vw,690px);
+  padding:.55rem .85rem;color:#ffe8b1;background:#101b22ed;border:1px solid #aa8550;border-radius:4px;
+  font:700 13px/1.35 Verdana,Arial,sans-serif;text-align:center;text-shadow:0 1px 2px #000}
+#promotionGuide{margin:0}
+#promotionDefenders{display:flex;flex-wrap:wrap;justify-content:center;gap:.45rem 1.25rem;margin-top:.4rem;color:#c5edff}
+#promotionDefenders label{display:flex;align-items:center;gap:.45rem}
+#promotionDefenders progress{width:5.1rem;height:.66rem;accent-color:#7dc5e5}
 .quest-wave{white-space:nowrap}.quest-timer #time{font-size:17px;margin-left:auto}
 .kill-count{position:absolute;right:126px;top:19px;padding:8px 12px}.kill-count span{color:var(--gold)}.kill-count small{font-size:8px;letter-spacing:.1em}/* Original TargetWin coordinates, scaled together with the client artwork. */
 :root{--boss-top:78px;--boss-width:min(405px,83vw)}
