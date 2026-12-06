@@ -17,7 +17,7 @@ module.exports=async function verifyMeleeSkillEffects(page){
       return pixels;
     };
     for(const [cls,weapons] of [['fighter',['shortsword','edgedsword']],['cleric',['shortmace','morningstar']]]){
-      for(const weapon of weapons)for(const id of Object.keys(run.meleeClips[cls].skills)){
+      for(const weapon of weapons)for(const {id} of FiestaGame.meleeUpgrades[cls]){
         run.area=active.area;run.start(0,0,0,cls);run.weaponId=weapon;
         const p=run.player,target={type:'slime',x:p.x+1.4,y:p.y,hp:500,maxHP:500,angle:0,seed:0};
         run.enemies=[target];p.hp=p.maxHP/2;
@@ -40,9 +40,11 @@ module.exports=async function verifyMeleeSkillEffects(page){
     }
     return rows;
   });
-  assert.equal(results.length,20);
+  const fighter=['triple','sever','red','stun','taunt'].map(key=>'fighter_'+key),cleric=['wield','heal','blessing','mental'].map(key=>'cleric_'+key);
+  for(const [weapon,skills] of Object.entries({shortsword:fighter,edgedsword:fighter,shortmace:cleric,morningstar:cleric}))
+    assert.deepEqual(results.filter(row=>row.weapon===weapon).map(row=>row.id).sort(),[...skills].sort());
   for(const row of results){
     assert.equal(row.cast,row.id);assert.equal(row.error,0);assert(row.changed>=20,JSON.stringify(row));
   }
-  console.log("All ten fighter and cleric skills visibly changed the WebGL framebuffer with starter and endgame weapon models.");
+  console.log("All nine fighter and cleric skills visibly changed the WebGL framebuffer with starter and endgame weapon models.");
 };
