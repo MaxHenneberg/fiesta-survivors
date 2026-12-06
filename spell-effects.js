@@ -16,6 +16,10 @@
     varying vec2 vUV;
     varying vec4 vColor;
     void main(){
+      if(uStyle.x<-.5){
+        gl_Position=vec4(aPosition.xy,0.,1.);gl_PointSize=1.;
+        vUV=aUV;vColor=vec4(1.);return;
+      }
       vec3 local=(uNode*vec4(aPosition,1.)).xyz;
       if(uStyle.x>2.5){
         // The rune mesh is modelled in XY. Its CS parent rotates it up in front of the chest.
@@ -41,10 +45,42 @@
   const fragment = `
     precision highp float;
     uniform sampler2D uTex;
+    uniform vec2 uClamp;
     uniform vec3 uStyle;
     varying vec2 vUV; varying vec4 vColor;
+    // Periodic angular fields keep the seam closed. Different speeds at the
+    // root and tips curl and split the rising flames without repeating sprites.
+    vec4 holyFire(float angle,float height,float time,float beat){
+      float a=angle+.045*sin(angle*7.+time*2.9-height*5.)
+                   +height*.035*sin(angle*11.-time*2.1+height*4.);
+      float pocket=.5+.5*sin(a*7.+1.8*sin(a*3.-time*1.3)+time*.8);
+      float tongue=.5+.5*sin(a*22.+2.7*sin(a*5.-time*2.2)+height*4.);
+      float flicker=.5+.5*sin(a*13.-time*5.1+height*3.1);
+      float peak=.09+.19*pocket+(.29+.29*pocket)*pow(tongue,2.4)+.09*flicker+.055*beat;
+      float flame=1.-smoothstep(peak-.13,peak+.035,height);
+      float root=smoothstep(0.,.07,height);
+      float heat=clamp((peak-height)*2.4+.22*sin(17.*a+height*7.-time*3.)-.10*cos(8.*a-height*9.+time),0.,1.);
+      vec3 color=mix(vec3(.98,.41,.075),vec3(1.,.76,.22),smoothstep(.05,.46,heat));
+      color=mix(color,vec3(1.,.985,.80),smoothstep(.61,.97,heat));
+      float alpha=root*flame*(.47+.40*heat);
+      // Widely spaced glowing embers detach, drift upwards and fade with age.
+      float cell=angle*3.81971863,seed=mod(floor(cell),24.);
+      float rise=fract(time*(.72+.14*sin(seed))+seed*.373);
+      float x=(fract(cell)-.5-.14*sin(rise*5.+seed))*4.;
+      float y=(height-.22-.69*rise)*23.;
+      float spark=exp(-5.*(x*x+y*y))*(1.-rise)*smoothstep(0.,.14,rise);
+      return vec4(mix(color,vec3(1.,.92,.56),spark),max(alpha,spark));
+    }
     void main(){
-      vec4 t=texture2D(uTex,uStyle.x>.5&&uStyle.x<1.5?gl_PointCoord:vUV);
+      if(uStyle.x<-1.5){
+        float radial=1.-smoothstep(.0,.56,abs(vUV.y-.59));
+        float ember=.5+.5*sin(vUV.x*11.+sin(4.*vUV.x+uStyle.y)-uStyle.y*2.);
+        gl_FragColor=vec4(1.,.61+.13*ember,.16,radial*(.25+.13*ember+.06*uStyle.z));
+        return;
+      }
+      if(uStyle.x<-.5){gl_FragColor=holyFire(vUV.x,vUV.y,uStyle.y,uStyle.z);return;}
+      vec2 uv=mix(vUV,clamp(vUV,.0001,.9999),uClamp);
+      vec4 t=texture2D(uTex,uStyle.x>.5&&uStyle.x<1.5?gl_PointCoord:uv);
       vec4 c=t*vColor;
       if(c.a<.002)discard;
       if(uStyle.y>.5)c.rgb*=vColor.a;
@@ -75,20 +111,30 @@
       gl.linkProgram(program);
       if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
       this.loc={};
-      for(const key of ["uNode","uBasis","uObject","uOrigin","uPitch","uView","uStyle","uTrail","uUV"])
+      for(const key of ["uNode","uBasis","uObject","uOrigin","uPitch","uView","uStyle","uTrail","uUV","uClamp"])
         this.loc[key]=gl.getUniformLocation(program,key);
       for(const key of ["aPosition","aUV","aColor","aRadius","aAge"])
         this.loc[key]=gl.getAttribLocation(program,key);
       this.factors=[gl.ONE,gl.ZERO,gl.SRC_COLOR,gl.ONE_MINUS_SRC_COLOR,gl.DST_COLOR,gl.ONE_MINUS_DST_COLOR,
         gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.DST_ALPHA,gl.ONE_MINUS_DST_ALPHA,gl.SRC_ALPHA_SATURATE];
-      this.clips={};
+      this.fireStrip=new Float32Array(2*97*4);
+      this.fireBuffer=renderer.buffer(this.fireStrip);
+      this.clips={};this.decode=decode;this.install(data);
+    }
+    install(data){
+      const renderer=this.r,decode=this.decode,gl=this.gl;
       for(const [kind,stages] of Object.entries(data)){
+        if(kind.startsWith("fighter_")&&!FiestaGame.meleeUpgrades.fighter.some(skill=>skill.id===kind))continue;
         this.clips[kind]={};
         for(const [stage,clip] of Object.entries(stages)){
           const layers=clip.layers.map(layer=>{
             const indices=decode(layer.i,Uint16Array);
             const groundRune=stage==="cast"&&layer.textures[0]==="magicjin.dds";
-            return {...layer,groundRune,p:renderer.buffer(decode(layer.p,Float32Array)),uv:renderer.buffer(decode(layer.uv,Float32Array)),
+            // Previously cached +11 maces/staves used an unscoped Ball.dds from another
+            // NIF. The bundled +11 bow clip already carries the identical original bitmap.
+            const textures=clip.source==="ItemEffect026"&&renderer.assets.textures?.["ItemEffect046/ball.dds"]
+              ?layer.textures.map(t=>t==="ball.dds"?"ItemEffect046/ball.dds":t):layer.textures;
+            return {...layer,textures,groundRune,p:renderer.buffer(decode(layer.p,Float32Array)),uv:renderer.buffer(decode(layer.uv,Float32Array)),
               i:renderer.buffer(indices,gl.ELEMENT_ARRAY_BUFFER),count:indices.length,m:decode(layer.m,Float32Array)};
           });
           const particles=clip.particles.map(emitter=>{
@@ -134,7 +180,11 @@
         const alignBillboard=kind==="enemy_karatempler"&&stage==="flight"&&part.billboard;
         this.style(ground?3:part.billboard?2:0,part.blend,part.textures[texture],alignBillboard);
         gl.uniform4f(l.uObject,co,si,scale,alpha*opacity);
-        if(part.uvMotion)gl.uniform4fv(l.uUV,part.uvMotion[frame]);
+        gl.uniform2f(l.uClamp,...(part.uvClamp||[0,0]));
+        if(part.uvMotion){
+          const [sx,sy,du,dv]=part.uvMotion[frame],center=part.uvCenter||[0,0];
+          gl.uniform4f(l.uUV,sx,sy,du+center[0],dv+center[1]);
+        }
         else gl.uniform4f(l.uUV,1,1,0,0);
         const off=part.m.length===16?0:frame*16;
         gl.uniformMatrix4fv(l.uNode,false,part.m.subarray(off,off+16));
@@ -158,10 +208,45 @@
         gl.drawArrays(gl.POINTS,start,count);
       }
     }
+    drawHolyFire(run){
+      const gl=this.gl,c=this.loc,p=run.player,skill=FiestaBalance.player.skills.cleric.blessing;
+      const t=run.time-(run.blessingAura?.start??0),beat=(1-t%skill.pulse_interval/skill.pulse_interval)**3;
+      // Overlapping wisps lean outward from a low bed of coals. The second
+      // surface gives side-on flames width; both sit behind the actor pass.
+      this.attribute("aPosition",this.fireBuffer,2,16);this.attribute("aUV",this.fireBuffer,2,16,8);
+      for(const key of ["aColor","aRadius","aAge"])gl.disableVertexAttribArray(c[key]);
+      gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+      for(let layer=-1;layer<2;layer++){
+        this.fireSurface(p,skill.radius,t,layer);
+        gl.bufferSubData(gl.ARRAY_BUFFER,0,this.fireStrip);
+        gl.uniform3f(c.uStyle,layer<0?-2:-1,t+layer*2.35,beat);
+        gl.drawArrays(gl.TRIANGLE_STRIP,0,this.fireStrip.length/4);
+      }
+    }
+    fireSurface(p,reach,t,layer){
+      const r=this.r;
+      let index=0;
+      for(let i=0;i<=96;i++){
+        const a=i/96*2*Math.PI;
+        const glow=layer<0;
+        const radius=glow?reach*.73:reach*(.86+.044*layer+.032*Math.sin(7*a+t*1.7+layer)+.018*Math.sin(13*a-t*1.9));
+        const dx=Math.cos(a),dy=Math.sin(a),lean=reach*(glow ? .27 : layer ? .10 : .075);
+        const x=p.x+dx*radius,y=p.y+dy*radius;
+        const up=r.screen(x+dx*lean,y+dy*lean,glow ? .035 : layer ? 1.63 : 1.04);
+        const foot=r.screen(x,y,.035);
+        // Project both ends of each upright strip from the actual terrain height.
+        for(let top=0;top<=1;top++){
+          const point=top?up:foot;
+          this.fireStrip[index++]=2*point[0]/r.w-1;this.fireStrip[index++]=1-2*point[1]/r.h;
+          this.fireStrip[index++]=a;this.fireStrip[index++]=top;
+        }
+      }
+    }
     draw(run,ground=false,weapon=null){
       const gl=this.gl,r=this.r,l=this.loc;
       gl.useProgram(this.program);gl.enable(gl.BLEND);gl.disable(gl.DEPTH_TEST);gl.depthMask(false);
       gl.uniform2f(l.uPitch,r.sin,r.cos);gl.uniform4f(l.uView,2*r.px/r.w,2*r.px/r.h,r.px*r.dpr,0);
+      if(ground&&run.player.cleric_blessingUntil>run.time)this.drawHolyFire(run);
       for(const f of run.effects){
         if(f.type!=="spell")continue;
         const age=run.time-f.start-(f.delay||0);if(age<0)continue;
@@ -169,12 +254,35 @@
           if(f.stage==="cast")this.clip(f.kind,"cast",run.player.x,run.player.y,.09,run.player.angle,age,.043,0,true);
           continue;
         }
-        // Keep the character readable: cast cues use only their native ground rune.
+        // Mage casts use the ground-rune pass. The other classes also have native foreground cues.
         if(f.stage==="cast"){
           if(f.kind==="iceMeteor")this.clip(f.kind,"cast",f.x,f.y,.65,f.angle||0,age,.026);
+          if(f.kind.startsWith("fighter_")||f.kind.startsWith("cleric_")){
+            const anchor=f.target||(f.height!==undefined?f:run.player);
+            if(f.target?.hp<=0)continue;
+            const height=f.target?(FiestaGame.creatures[f.target.type]?.size||1)+(f.target.type==="bat"?.68:0):f.height??.09;
+            const kind=f.kind;
+            this.clip(kind,"cast",anchor.x,anchor.y,height,(f.angle??run.player.angle)-r.cam.angle,age,kind==="cleric_heal"?.031:kind==="fighter_triple"?.033:.022);
+          }
           if(f.kind.startsWith("hunter_")){
             const kind=f.kind==="hunter_poison"&&run.weaponType==="crossbow"?"hunter_poison_crossbow":f.kind;
             this.clip(kind,"cast",run.player.x,run.player.y,.09,(run.player.cast?.angle||0)-r.cam.angle,age,.035);
+          }
+          continue;
+        }
+        if(f.kind==="cleric_heal"&&f.stage==="impact"){
+          // AE00717 is Op_World: Heal always targets the cleric in this game.
+          // Archives predating its NIF still have the animated HealingStart rings.
+          const complete=Boolean(this.clips.cleric_heal?.impact);
+          if(complete)this.clip(f.kind,"impact",run.player.x,run.player.y,.09,0,age,.030);
+          else{
+            // The old archive retains the native flare and expanding ring meshes at NIF Z=75.
+            // Raise two waves of that local artwork from the healed character's feet to head.
+            for(const delay of [0,.28]){
+              const t=(age-delay)/1.20;if(t<0||t>=1)continue;
+              const scale=.029,base=.1+2.35*t-75*scale;
+              this.clip(f.kind,"cast",run.player.x,run.player.y,base,0,1.30+.37*t,scale,0,false,identityBasis,Math.min(1,t*8,(1-t)*6));
+            }
           }
           continue;
         }
@@ -261,7 +369,7 @@
         const scale=.02;
         this.clip(shot.kind,"flight",shot.x,shot.y,.95,Math.atan2(-shot.dx,shot.dy)-r.cam.angle,run.time-shot.start,scale,shot.speed/scale);
       }
-      const weaponClip=(run.classId==="hunter"?"hunterWeapon":"weapon")+run.weaponLevel;
+      const weaponClip=(run.classId==="fighter"?"fighterWeapon":run.classId==="hunter"?"hunterWeapon":"weapon")+run.weaponLevel;
       if(!ground&&this.clips[weaponClip])for(const socket of weapon||[]){
         const basis=socket.axis?staffBasis(socket.axis):identityBasis;
         this.clip(weaponClip,"flight",socket.x,socket.y,socket.z,(basis===identityBasis?socket.angle:0)-r.cam.angle,r.step,.035,0,false,basis);

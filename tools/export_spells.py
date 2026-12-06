@@ -30,6 +30,16 @@ FILES = {
     "hunter_multi_release": ("MultiShotReadyBow2ed", None, None),
     "hunter_aim": ("StaWindChargeLCSw1", None, None),
     "hunter_protection": ("WolfClaw3rd", None, None),
+    # ActionEffectInfo entries referenced by the native Fighter/Cleric KF text keys.
+    "fighter_triple": ("TriPleHitSw1", None, None),
+    "fighter_sever": ("SeverBoneOne", None, None),
+    "fighter_red": ("RedSlash", None, None),
+    "fighter_stun": ("BattleBlow", None, None),
+    "fighter_taunt": ("SnearKick", None, None),
+    "cleric_wield": ("WieldSw1_Ex1", None, None),
+    "cleric_heal": ("HealingStart", None, "HealingSw1_CS"),
+    "cleric_blessing": ("BlessingStart", None, None),
+    "cleric_mental": ("MentalShoutStart", None, None),
     "bolt": ("MagicMissileReady_CS", "MagicMissileShot", "MagicMissileDem"),
     "fire": ("FireBoltSw1_CS", "FireBoltSho1", "FireBoltLEA1"),
     "ice": ("IceBoltSw1_CS", "IceBoltSho1", "IceBoltLEA1"),
@@ -143,7 +153,12 @@ def native_effect(name, directory="reseffect", scoped=False, sequence_name=None)
             continue
         if name == "LightningBoltLEA1_CS" and (not isinstance(node, N.NiParticleSystem) or node.name not in (b"SuperSpray06", b"SuperSpray05")):
             continue
-        tex=game.texture(src, name if scoped else None)
+        namespace=name if scoped else None
+        # ItemEffect026 embeds the same translucent 256px Ball.dds as ItemEffect046.
+        # Other NIFs also call an unrelated opaque red 64px texture "Ball.dds".
+        if name=="ItemEffect026" and src.file_name.lower()==b"ball.dds":
+            namespace="ItemEffect046"
+        tex=game.texture(src,namespace)
         if isinstance(node,N.NiParticleSystem):
             mods={type(m).__name__:m for m in node.modifiers}
             emitter=next((m for k,m in mods.items() if k.endswith("Emitter")),None)
@@ -230,9 +245,27 @@ def native_effect(name, directory="reseffect", scoped=False, sequence_name=None)
         layer=dict(p=game.pack(verts[:,:3],"<f4"),uv=game.pack(uv,"<f4"),i=game.pack(idx,"<u2"),
                    textures=art,blend=blend(node),tint=tint,billboard=billboard,frames=frames,m=game.pack(matrices,"<f4"))
         operations=[uv_tracks.get((node.name,name)) for name in (b"TT_SCALE_U",b"TT_SCALE_V",b"TT_TRANSLATE_U",b"TT_TRANSLATE_V")]
+        # These NIFs animate the base texture directly on its texturing property.
+        defaults=(1,1,0,0)
+        if name in ("TriPleHitSw1","HealingSw1_CS") and tp:
+            texdesc=tp.base_texture
+            direct={c.operation:c.interpolator for c in tp.get_controllers()
+                    if isinstance(c,N.NiTextureTransformController) and c.texture_slot==0}
+            operations=[direct.get(op) for op in (3,4,0,1)]
+            layer["uvClamp"]=[int(not(texdesc.clamp_mode&2)),int(not(texdesc.clamp_mode&1))]
+            if texdesc.has_texture_transform:
+                defaults=(*texdesc.tiling.as_list(),*texdesc.translation.as_list())
+                center=np.array(texdesc.center_offset.as_list())
+                # Gamebryo MAX transforms rotate and scale about the authored texture pivot.
+                angle=texdesc.w_rotation
+                rotate=np.array([[math.cos(angle),math.sin(angle)],[-math.sin(angle),math.cos(angle)]])
+                layer["uv"]=game.pack((uv-center)@rotate,"<f4")
+                layer["uvCenter"]=center.tolist()
         if any(operations):
             layer["uvMotion"]=[[round(float(channel(track,t,default)),5)
-                                for track,default in zip(operations,(1,1,0,0))] for t in times]
+                                for track,default in zip(operations,defaults)] for t in times]
+        elif defaults!=(1,1,0,0):
+            layer["uvMotion"]=[defaults]*len(times)
         layers.append(layer)
     world.cache_clear();shown.cache_clear()
     clip = dict(source=name,duration=duration,count=len(times),layers=layers,particles=particles)
@@ -251,10 +284,17 @@ FILES.update({
     "stormTail": (None,None,"SW_FCitrie_Attack"),
     "stormCast": (None,None,"SW_SCitrie_Skill05_W"),
 })
-def spell_effects():
-    effects = {kind:{stage:native_effect(name, scoped=kind.startswith(("hunter_", "enemy_", "boss")) or kind in ("iceTail","iceMeteor","stormTail","stormCast")) for stage,name in zip(("cast","flight","impact"),names) if name}
-               for kind,names in FILES.items()}
-    effects["lightningPulse"] = {"impact":native_effect("LightningBoltLEA1_CS", scoped=True)}
-    effects["mineTornado"] = {"flight":native_effect("SW_Tornado","reschar/SW_Tornado",True,
+MAP_EFFECTS = dict(roumen=['slimeWave'],bay=['maraSlash'],moon=['zombieDrain','zombieDrainTarget','bossGraveSpawn','bossGraveLight'],
+                   mine=['iceTail','iceMeteor','stormTail','stormCast'],goblin=['goblinQuake','enemy_goblinmage'],scaffold=['torturerChain','torturerBlow','enemy_karatempler'])
+
+def spell_effects(shared=False,area=None):
+    excluded={effect for group in MAP_EFFECTS.values() for effect in group}
+    kinds=MAP_EFFECTS.get(area,[]) if area else [k for k in FILES if not shared or k not in excluded]
+    effects = {kind:{stage:native_effect(name, scoped=kind.startswith(("hunter_", "fighter_", "cleric_", "enemy_", "boss")) or kind in ("iceTail","iceMeteor","stormTail","stormCast")) for stage,name in zip(("cast","flight","impact"),names) if name}
+               for kind,names in FILES.items() if kind in kinds}
+    if not area:
+        effects["lightningPulse"] = {"impact":native_effect("LightningBoltLEA1_CS", scoped=True)}
+    if area=="mine" or (not area and not shared):
+        effects["mineTornado"] = {"flight":native_effect("SW_Tornado","reschar/SW_Tornado",True,
                                                     "SW_Tornado_Main_Skill01_W")}
     return effects

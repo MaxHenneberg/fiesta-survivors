@@ -10,8 +10,8 @@ window.mountForge = function mountForge(data, profile, storeGear, sound, getClas
   }
   if(bowIcon){images.bow=new Image();images.bow.src=bowIcon;}
   const gear=()=>api.classGear(profile,getClass());
-  const selectedItem=()=>selected.type==='weapon'?(getClass()==='hunter'?api.bows:api.staffs)[selected.id]:selected.type==='armor'?api.armorCatalog.items[selected.id]:api.jewelryItems()[selected.id];
-  const rank=()=>selected.type==='weapon'?(selected.id===(getClass()==='hunter'?gear().bow:profile.staff)?gear().weapon:(getClass()==='hunter'?gear().upgrades:profile.staffUpgrades)[selected.id]||0):selected.type==='armor'?(gear().armorUpgrades[selected.id]||0):(profile.jewelryUpgrades[selected.id]||0);
+  const selectedItem=()=>selected.type==='weapon'?api.weaponState(profile,getClass()).catalog[selected.id]:selected.type==='armor'?api.armorCatalog.items[selected.id]:api.jewelryItems()[selected.id];
+  const rank=()=>selected.type==='weapon'?(selected.id===api.weaponState(profile,getClass()).selected?gear().weapon:api.weaponState(profile,getClass()).upgrades[selected.id]||0):selected.type==='armor'?(gear().armorUpgrades[selected.id]||0):(profile.jewelryUpgrades[selected.id]||0);
   const tier=()=>api.itemTier(selectedItem());
   const weaponName=()=>selectedItem().name+(selected.type==='armor'&&selectedItem().sourceName.startsWith('Tuto')?' (Tutorial)':'');
   board.style.backgroundImage = 'url("' + data.art.panel + '")';
@@ -78,7 +78,7 @@ window.mountForge = function mountForge(data, profile, storeGear, sound, getClas
     $("forgeOpen").focus();
   }
   $("forgeOpen").onclick=()=>{
-    selected={type:'weapon',id:getClass()==='hunter'?gear().bow:profile.staff};slot=0;board.dataset.phase="idle";$("forgeResult").textContent="";
+    selected={type:'weapon',id:api.weaponState(profile,getClass()).selected};slot=0;board.dataset.phase="idle";$("forgeResult").textContent="";
     dialog.hidden=false;character?.attachForForge($("forgeCharacter"),item=>{selected=item;$("forgeResult").textContent="";board.dataset.phase='idle';refresh();},()=>!busy);refresh();($("enhance").disabled?$("forgeClose"):$("enhance")).focus();
   };
   $("forgeClose").onclick=close;$("forgeCross").onclick=close;

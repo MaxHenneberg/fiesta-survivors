@@ -97,5 +97,128 @@
     "category": "weapon",
     "class": "mage",
     "boss_weapon": true
+  },
+  "1016": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "hunter",
+    "group": "armor"
+  },
+  "1017": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "hunter",
+    "group": "armor"
+  },
+  "1018": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "hunter",
+    "group": "armor"
+  },
+  "1019": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "hunter",
+    "group": "armor"
+  },
+  "compositbow": {
+    "base_chance": 1,
+    "boss_only": true,
+    "category": "weapon",
+    "class": "hunter"
+  },
+  "torturercrossbow": {
+    "base_chance": 0.1,
+    "boss_only": true,
+    "category": "weapon",
+    "class": "hunter",
+    "boss_weapon": true
+  },
+  "16": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "fighter",
+    "group": "armor"
+  },
+  "17": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "fighter",
+    "group": "armor"
+  },
+  "18": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "fighter",
+    "group": "armor"
+  },
+  "19": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "fighter",
+    "group": "armor"
+  },
+  "516": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "cleric",
+    "group": "armor"
+  },
+  "517": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "cleric",
+    "group": "armor"
+  },
+  "518": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "cleric",
+    "group": "armor"
+  },
+  "519": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "cleric",
+    "group": "armor"
+  },
+  "edgedsword": {
+    "category": "weapon",
+    "class": "fighter",
+    "boss_only": true,
+    "base_chance": 1
+  },
+  "morningstar": {
+    "category": "weapon",
+    "class": "cleric",
+    "boss_only": true,
+    "base_chance": 1
+  },
+  "wardensword": {
+    "category": "weapon",
+    "class": "fighter",
+    "boss_only": true,
+    "base_chance": 0.1,
+    "boss_weapon": true
+  },
+  "wardenmace": {
+    "category": "weapon",
+    "class": "cleric",
+    "boss_only": true,
+    "base_chance": 0.1,
+    "boss_weapon": true
   }
 }

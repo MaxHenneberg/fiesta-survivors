@@ -118,7 +118,12 @@ const {character,armorIcons,dropIcons}=window.FIESTA_ASSETS;
       await button(inv,'Kampfbogen').click();
       assert.equal(await page.evaluate(()=>profile.hunter.bow),'battlebow');
       assert.equal(await page.evaluate(()=>profile.hunter.equippedArmorSlots.legs),'18301');
-      await second.click();assert.equal(await inv.getByRole('button').count(),3);
+      await second.click();assert.equal(await inv.getByRole('button').count(),21);
+      await button(inv,'Schwere Armbrust').click();
+      assert.equal(await page.evaluate(()=>profile.hunter.bow),'heavycrossbow');
+      await button(inv,'Räuberkappe').click();
+      await button(variants,'Anlegen').click();
+      assert.equal(await page.evaluate(()=>profile.hunter.equippedArmorSlots.head),'1017');
       assert.equal(await button(inv,'Gabriels Silberring').getAttribute('aria-pressed'),'false');
       assert.deepEqual(errors,[]);await page.close();
     }

@@ -9,16 +9,21 @@ ITEMS.extend([("1508","mage","delightboots.dds",61), ("1509","mage",None,60),
               ("1510","mage","delightpants.dds",62), ("1511","mage","delightshirt.dds",63)])
 ITEMS.extend([(str(i),"mage",tex,i-1476) for i,tex in [(1512,"silkboots.dds"),(1513,None),(1514,"silkpants.dds"),(1515,"silkshirt.dds"),(1516,"mentalboots.dds"),(1517,None),(1518,"mentalpants.dds"),(1519,"mentalshirt.dds")]])
 
+ITEMS.extend([("1008","hunter","disguiseboots.dds",57),("1009","hunter",None,56),("1010","hunter","disguisepants.dds",58),("1011","hunter","disguisearmor.dds",59),("1012","hunter","sneakboots.dds",24),("1013","hunter",None,25),("1014","hunter","sneakpants.dds",26),("1015","hunter","sneakarmor.dds",27),("1016","hunter","robberboots.dds",28),("1017","hunter",None,29),("1018","hunter","robberpants.dds",30),("1019","hunter","robberarmor.dds",31)])
+
+ITEMS.extend([("0","fighter","leatherboots.dds",1),("1","fighter",None,0),("2","fighter","leatherpants.dds",2),("3","fighter","leathershirt.dds",3),("4","fighter","chainboots.dds",5),("5","fighter",None,4),("6","fighter","chainpants.dds",6),("7","fighter","chainarmor.dds",7),("8","fighter","hideboots.dds",49),("9","fighter",None,48),("10","fighter","hidepants.dds",50),("11","fighter","hidearmor.dds",51),("12","fighter","scailboots.dds",0),("13","fighter",None,1),("14","fighter","scailpants.dds",2),("15","fighter","scailarmor.dds",3),("16","fighter","mithrilboots.dds",4),("17","fighter",None,5),("18","fighter","mithrilpants.dds",6),("19","fighter","mithrilarmor.dds",7),("500","cleric","litanyboots.dds",9),("501","cleric",None,8),("502","cleric","litanypants.dds",10),("503","cleric","litanyarmor.dds",11),("504","cleric","blessboots.dds",13),("505","cleric",None,12),("506","cleric","blesspants.dds",14),("507","cleric","blessarmor.dds",15),("508","cleric","restoreboots.dds",53),("509","cleric",None,52),("510","cleric","restorepants.dds",54),("511","cleric","restorearmor.dds",55),("512","cleric","splintboots.dds",12),("513","cleric",None,13),("514","cleric","splintpants.dds",14),("515","cleric","splintarmor.dds",15),("516","cleric","sacredboots.dds",16),("517","cleric",None,17),("518","cleric","sacredpants.dds",18),("519","cleric","sacredarmor.dds",19)])
+
 def armor_art():
     icons = {}
-    for atlas_name, selected in [('ItemEqu000', [x for x in ITEMS if int(x[0]) < 1512 or int(x[0]) > 1519]), ('ItemEqu001', [x for x in ITEMS if 1512 <= int(x[0]) <= 1519])]:
+    second_atlas = lambda item: any(start <= int(item[0]) <= start+7 for start in (12,512,1012,1512))
+    for atlas_name, selected in [('ItemEqu000', [x for x in ITEMS if not second_atlas(x)]), ('ItemEqu001', [x for x in ITEMS if second_atlas(x)])]:
       atlas_path = game.CLIENT / 'resmenu/Icon' / (atlas_name+'.dds')
       game.sources.add(atlas_path.relative_to(game.CLIENT).as_posix())
       with Image.open(atlas_path) as source:
         atlas = source.convert('RGBA')
         for item_id, class_id, texture, index in selected:
             if texture:
-                folder = "Archer-m" if class_id == "hunter" else "Mage-m"
+                folder = {"hunter":"Archer-m", "mage":"Mage-m", "fighter":"Fighter-m", "cleric":"Cleric-m"}[class_id]
                 directory = game.CLIENT / "reschar" / folder
                 matches = [p for p in directory.iterdir() if p.name.lower() == texture]
                 if not matches: raise FileNotFoundError(texture)
@@ -47,6 +52,13 @@ def drop_icons():
         'lightbow': ('ItemEqu000', 42),
         'battlebow': ('ItemEqu002', 49),
         'crossbow': ('ItemEqu002', 58),
+        'closebow': ('ItemEqu002',16), 'zombiecrossbow': ('ItemEqu002',20),
+        'heavycrossbow': ('ItemEqu002',21), 'goblinbow': ('ItemEqu002',17),
+        'compositbow': ('ItemEqu002',18), 'torturercrossbow': ('ItemEqu002',22),
+        'shortsword':('ItemEqu000',32), 'longsword':('ItemEqu000',33), 'broadsword':('ItemEqu000',34), 'roumensword':('ItemEqu000',35),
+        'bridgesword':('ItemEqu002',37), 'cutlas':('ItemEqu002',38), 'edgedsword':('ItemEqu002',39), 'zombiesword':('ItemEqu002',37), 'goblinsword':('ItemEqu002',38), 'wardensword':('ItemEqu002',39),
+        'shortmace':('ItemEqu000',37), 'longmace':('ItemEqu000',38), 'spikedclub':('ItemEqu000',36), 'roumenmace':('ItemEqu000',39),
+        'stoutmace':('ItemEqu002',8), 'horsemansflail':('ItemEqu002',9), 'morningstar':('ItemEqu002',10), 'zombiemace':('ItemEqu002',8), 'goblinmace':('ItemEqu002',9), 'wardenmace':('ItemEqu002',10),
         'honeying': ('MiniMonster000', 1),
         'puppet': ('MiniMonster002', 52),
     }
@@ -74,6 +86,11 @@ def skill_art():
         'hunter_bow':('PassiveSkillView','BowMastery'), 'hunter_crossbow':('PassiveSkillView','CBowMastery'),
         'hunter_dodge':('PassiveSkillView','DodgeMastery')
     }
+    groups.update({key:('ActiveSkillView',prefix) for key,prefix in {
+        'fighter_triple':'TripleHit','fighter_sever':'SeverBone','fighter_red':'RedSlash',
+        'fighter_stun':'BattleBlow','fighter_taunt':'SnearKick','cleric_wield':'Wield',
+        'cleric_heal':'Heal','cleric_blessing':'Blessing','cleric_mental':'MentalShout'
+    }.items()})
     result = {key:[] for key in groups}
     atlas_cache = {}
     for table in ('ActiveSkillView','PassiveSkillView'):

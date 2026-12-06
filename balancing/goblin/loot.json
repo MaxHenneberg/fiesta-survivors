@@ -97,5 +97,128 @@
     "category": "weapon",
     "class": "mage",
     "boss_weapon": true
+  },
+  "1012": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "hunter",
+    "group": "armor"
+  },
+  "1013": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "hunter",
+    "group": "armor"
+  },
+  "1014": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "hunter",
+    "group": "armor"
+  },
+  "1015": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "hunter",
+    "group": "armor"
+  },
+  "heavycrossbow": {
+    "base_chance": 1,
+    "boss_only": true,
+    "category": "weapon",
+    "class": "hunter"
+  },
+  "goblinbow": {
+    "base_chance": 0.1,
+    "boss_only": true,
+    "category": "weapon",
+    "class": "hunter",
+    "boss_weapon": true
+  },
+  "12": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "fighter",
+    "group": "armor"
+  },
+  "13": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "fighter",
+    "group": "armor"
+  },
+  "14": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "fighter",
+    "group": "armor"
+  },
+  "15": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "fighter",
+    "group": "armor"
+  },
+  "512": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "cleric",
+    "group": "armor"
+  },
+  "513": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "cleric",
+    "group": "armor"
+  },
+  "514": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "cleric",
+    "group": "armor"
+  },
+  "515": {
+    "base_chance": 1,
+    "boss_only": false,
+    "category": "armor",
+    "class": "cleric",
+    "group": "armor"
+  },
+  "cutlas": {
+    "category": "weapon",
+    "class": "fighter",
+    "boss_only": true,
+    "base_chance": 1
+  },
+  "horsemansflail": {
+    "category": "weapon",
+    "class": "cleric",
+    "boss_only": true,
+    "base_chance": 1
+  },
+  "goblinsword": {
+    "category": "weapon",
+    "class": "fighter",
+    "boss_only": true,
+    "base_chance": 0.1,
+    "boss_weapon": true
+  },
+  "goblinmace": {
+    "category": "weapon",
+    "class": "cleric",
+    "boss_only": true,
+    "base_chance": 0.1,
+    "boss_weapon": true
   }
 }
