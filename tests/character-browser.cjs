@@ -20,5 +20,9 @@ try{fs.mkdirSync(screens,{recursive:true});for(const viewport of [{width:1100,he
   assert.equal(await page.evaluate(()=>testProfile.hunter.equippedArmor),10);assert.equal(await page.evaluate(()=>testProfile.hunter.bow),'crossbow');
   await page.getByRole('button',{name:'Stahlarmbrust +0'}).hover();const damage=await page.evaluate(()=>FiestaForge.bows.crossbow.power);assert.match(await page.locator('#characterTooltip').innerText(),new RegExp('Waffenschaden: '+damage));
   assert.equal(await page.locator('#characterTooltip .tip-name').evaluate(el=>getComputedStyle(el).color),'rgb(255, 255, 255)');
-  await page.screenshot({path:path.join(screens,`hunter-gear-${viewport.width}.png`)});assert.deepEqual(errors,[]);await page.close();
+  await page.screenshot({path:path.join(screens,`hunter-gear-${viewport.width}.png`)});
+  await page.locator("#characterStatsOpen").click();assert.equal(await page.locator("#statusClass").innerText(),"Jäger");
+  await page.locator("#statusClose").click();await page.evaluate(()=>{FiestaForge.clearShadow(testProfile,"hunter");FiestaForge.clearPromotion(testProfile,"hunter");});
+  await page.locator("#characterStatsOpen").click();assert.equal(await page.locator("#statusClass").innerText(),"Großwildjäger");
+  assert.deepEqual(errors,[]);await page.close();
 }}finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
