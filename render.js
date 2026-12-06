@@ -869,28 +869,6 @@
       }
       c.restore();
     }
-    drawBlessingAura(run){
-      const c=this.ctx,p=run.player,r=FiestaBalance.player.skills.cleric.blessing.radius;
-      const t=run.time-(run.blessingAura?.start??0),turn=Math.PI*2;
-      // Linked upright arches, with rising motes, form a sanctuary around the cleric.
-      c.save();c.lineCap="round";
-      const anchor=(a,z)=>this.screen(p.x+Math.cos(a)*r,p.y+Math.sin(a)*r,z);
-      for(let i=0;i<8;i++){
-        const start=i*turn/8+t*.57;
-        c.beginPath();
-        for(let j=0;j<=16;j++){
-          const u=j/16,xy=anchor(start+u*turn/8,.13+(.52+.3*Math.sin(t*3+i*1.35))*Math.sin(Math.PI*u));
-          if(j===0)c.moveTo(...xy);else c.lineTo(...xy);
-        }
-        c.lineWidth=4;c.strokeStyle="rgba(39,93,76,.8)";c.stroke();
-        c.lineWidth=2;c.strokeStyle="#afffde";c.stroke();
-        const rise=(t*.85+i*.37)%1,[x,y]=anchor(start,.2+rise*1.35);
-        const size=this.px*(.10+.08*Math.sin(Math.PI*rise));
-        c.beginPath();c.moveTo(x,y-size*1.7);c.lineTo(x+size*.6,y);c.lineTo(x,y+size*1.7);c.lineTo(x-size*.6,y);c.closePath();
-        c.fillStyle="#fff6bb";c.fill();
-      }
-      c.restore();
-    }
     thornRetaliation(f,age){
       const c=this.ctx,[sx,sy]=this.screen(f.x,f.y,.8);
       const [tx,ty]=this.screen(f.target?.x??f.toX,f.target?.y??f.toY,.8);
@@ -928,7 +906,6 @@
       const ring=(x,y,z,r,color,width=1.5)=>{const a=this.screen(x,y,z);
         c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.ellipse(a[0],a[1],r*scale,r*scale*this.sin,0,0,Math.PI*2);c.stroke();};
       this.drawBossMechanics(run,ring);
-      if(p.cleric_blessingUntil>run.time)this.drawBlessingAura(run);
       if(run.area==="mine")this.drawMineObjective(run);
       ring(p.x,p.y,.08,.54,p.inv>0?"#fff2a5":"rgba(137,255,224,.82)");
       for(const g of run.gems){

@@ -68,16 +68,25 @@ module.exports=async function verifySkillMotion(page){
     for(const scene of cases){
       const times=scene.id==="cleric_heal"?[.62,.72,.90,1.20,1.52,1.80,2.15,2.48,2.73]:scene.id==="fighter_triple"?[.29,.37,.45,.57,.67,.79,.91,1.05]:scene.id==="thorns"?[.05,.12,.19,.26,.33,.41,.47]:[.05,.20,.38,.50,.70,.90,1.25,4.50,9.40,11.76];
       const frames=times.map(t=>{
+        if(scene.id==="blessingAura"){
+          // Move both equal-pose samples through the same patch of ground.
+          scene.origin??={x:scene.run.player.x,y:scene.run.player.y};
+          scene.run.player.x=scene.origin.x+Math.sin(t)*1.3;
+          scene.run.player.y=scene.origin.y+Math.cos(t)*.65;
+        }
         render(scene,t,false);const off=ctx.getImageData(0,0,w,h).data;
         render(scene,t,true);const on=ctx.getImageData(0,0,w,h).data;
-        const bins=new Float32Array(w/8*h/8);let sum=0,pixels=0;
+        const bins=new Float32Array(w/8*h/8);let sum=0,pixels=0,amber=0,cores=0;
         for(let i=0;i<on.length;i+=4){
           const d=Math.abs(on[i]-off[i])+Math.abs(on[i+1]-off[i+1])+Math.abs(on[i+2]-off[i+2]);
           if(d<48)continue;
+          if(on[i]>205&&on[i+1]>105&&on[i+1]<225&&on[i]-on[i+2]>88)amber++;
+          if(on[i]>234&&on[i+1]>215&&on[i+2]>125&&on[i+1]-on[i+2]>18)cores++;
           const x=(i/4)%w,y=Math.floor(i/(4*w));bins[(y>>3)*(w/8)+(x>>3)]+=d;sum+=d;pixels++;
         }
         // Normalize energy: a static sprite fading in/out has essentially zero travel.
         for(let i=0;i<bins.length;i++)bins[i]/=sum||1;
+        if(scene.id==="blessingAura"&&(amber<200||cores<80))throw Error("Missing fire or white-gold cores at "+t+": "+[amber,cores]);
         return {bins,pixels};
       });
       const motion=frames.slice(1).map((next,i)=>next.bins.reduce((sum,n,j)=>sum+Math.abs(n-frames[i].bins[j]),0)/2);
