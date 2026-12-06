@@ -54,7 +54,7 @@
     {id:"hunter_protection",name:"Schutz der Natur",text:"Senkt vorübergehend die Bedrohung und verlangsamt die Verfolgung.",get max(){return balance().player.upgrade_max_ranks.hunter_protection},apply:s=>s.hunter_protection++}
   ];
   const meleeUpgrades={
-    fighter:[['triple','Dreifachschlag','Trifft dreimal und heilt dich um 20 % des am Hauptziel entzogenen Lebens.'],['sever','Knochenhobel','Schwächt den Angriff eines nahen Gegners.'],['red','Todeshieb','Senkt die Verteidigung eines nahen Gegners.'],['stun','Erschütternder Angriff','Betäubt einen nahen Gegner.'],['taunt','Spöttischer Tritt','Verspottet einen nahen Gegner.'],['shout','Demoralisierender Schrei','Trifft ab Stufe 20 bis zu zehn Gegner um dich und senkt fünf Sekunden lang ihren Angriff.']],
+    fighter:[['triple','Dreifachschlag','Trifft alle Gegner vor dir dreimal und heilt dich um 20 % des am Hauptziel entzogenen Lebens.'],['sever','Knochenhobel','Schwächt den Angriff eines nahen Gegners.'],['red','Todeshieb','Trifft alle Gegner vor dir und senkt ihre Verteidigung.'],['stun','Erschütternder Angriff','Betäubt einen nahen Gegner.'],['taunt','Spöttischer Tritt','Verursacht Waffenschaden und stößt normale Gegner zurück.'],['shout','Demoralisierender Schrei','Trifft bis zu zehn Gegner um dich und senkt fünf Sekunden lang ihren Angriff.']],
     cleric:[['wield','Doppelschlag','Trifft einen nahen Gegner zweimal.'],['heal','Heilung','Stellt eigene Lebenspunkte wieder her.'],['blessing','Segnung','Erhöht Angriff und Verteidigung. Eine heilige Aura trifft Gegner im Umkreis mit deinem Waffenschaden.'],['mental','Standhalten','Schützt vor Fernangriffen. Dornen werfen bei erlittenen Treffern Schaden auf den Angreifer zurück. Waffenschaden und Verteidigung verstärken die Dornen.']]
   };
   for(const [classId,skills] of Object.entries(meleeUpgrades))meleeUpgrades[classId]=skills.map(([key,name,text])=>{
@@ -249,6 +249,7 @@
         const stats=balance().player.classes[this.classId];
         this.player.power+=stats.power-balance().player.classes.mage.power;
         for(const {id} of meleeUpgrades[this.classId])this.player[id]=0;
+        if(this.classId==="fighter")this.ranks.fighter_shout=this.player.fighter_shout=1;
       }else this.ranks.power=1;
       this.setJewelry(jewelry,true);
       this.phase="playing";
@@ -1120,7 +1121,6 @@
       if(this.level>=Object.keys(balance().character).length)return;
       this.xp-=this.need;this.level++;this.need=balance().character[this.level].xp_needed;
       const max=maxHealth(this.level,this.classId,this.jewelry.hp);this.player.hp=hpValue(this.player.hp+max-this.player.maxHP,max);this.player.maxHP=max;
-      if(this.classId==="fighter"&&this.level===20){this.ranks.fighter_shout=1;this.player.fighter_shout=1;this.events.push("learned-shout");}
       this.phase="upgrade";
       const options=(this.classId==="hunter"?hunterUpgrades:meleeUpgrades[this.classId]||upgrades).filter(u=>u.id!=="fighter_shout"&&(this.ranks[u.id]||0)<u.max);
       if(!options.length){this.xp=0;this.phase="playing";return;}
@@ -1241,6 +1241,8 @@
       const duration=clip&&(hitTimes||key==='heal')?clip.duration:Math.min(clip?.duration||skills.cast_interval,skills.cast_interval);
       const rate=clip?duration/clip.duration:1,release=(clip?.release||0)*rate;
       this.animateCast(next,target,(clip?.castTime||0)*rate);p.cast.duration=duration;this.meleeCastUntil=this.time+duration;
+      const angle=p.cast.angle;
+      const cone=config.cone_half_angle?{type:"cone",dx:Math.sin(angle),dy:-Math.cos(angle),radius:skills.range,spread:config.cone_half_angle*Math.PI/180}:null;
       if(key==='heal')this.spellEffect(next,"impact",p,{delay:(clip?.targetCue??.533333)*rate,followPlayer:true});
       let totalDrain=0,awardedDrain=0;
       const action=()=>{
@@ -1260,11 +1262,13 @@
           }
           return;
         }
-        if(!target||target.hp<=0||(release>0&&(!this.enemies.includes(target)||Math.hypot(target.x-p.x,target.y-p.y)>skills.range+.5)))return;
-        if(key==='taunt'){target.tauntedUntil=this.time+3;return;}
+        if(!cone&&(!target||target.hp<=0||(release>0&&(!this.enemies.includes(target)||Math.hypot(target.x-p.x,target.y-p.y)>skills.range+.5))))return;
+        const shape=cone&&{...cone,x:p.x,y:p.y};
+        if(shape)this.effects.push({type:"sweep",shape,color:key==="red"?"#ff945d":"#fff0aa",life:.22,max:.22});
+        const inReach=shape?this.enemies.filter(e=>e.hp>0&&!e.maraPuzzle&&this.shapeHits(shape,e)&&!this.gateBetween(p,e)):[target];
         const totalHits=key==='triple'?3:key==='wield'?2:1,hits=hitTimes?1:totalHits,damage=this.skillDamage(config,p[next])/totalHits,trigger=key==='triple'||key==='wield';
-        const extra=trigger&&this.jewelry.lightningJumps?nearby.filter(n=>n.e!==target&&n.e.hp>0&&Math.hypot(n.e.x-target.x,n.e.y-target.y)<balance().player.skills.mage.lightning.range).slice(0,balance().jewelry.lightning_set.extra_jumps).map(n=>n.e):[];
-        for(const enemy of [target,...extra]){
+        const extra=trigger&&this.jewelry.lightningJumps&&target.hp>0&&inReach.includes(target)?nearby.filter(n=>!inReach.includes(n.e)&&n.e.hp>0&&Math.hypot(n.e.x-target.x,n.e.y-target.y)<balance().player.skills.mage.lightning.range).slice(0,balance().jewelry.lightning_set.extra_jumps).map(n=>n.e):[];
+        for(const enemy of [...inReach,...extra]){
           if(release>0&&!this.enemies.includes(enemy))continue;
           const before=enemy.hp;
           let landed=false;for(let i=0;i<hits&&enemy.hp>0;i++)landed=this.hit(enemy,damage,false,next)||landed;
@@ -1274,10 +1278,15 @@
             p.hp=hpValue(p.hp+rounded-awardedDrain,p.maxHP);awardedDrain=rounded;
             this.fx("heal",p.x,p.y,"#87efa4",.65,1);
           }
+          if(key==='red'&&landed&&enemy.hp>0)enemy.fighter_exposedUntil=this.time+config.status_duration;
+          if(key==='taunt'&&landed&&enemy.hp>0&&enemy!==this.boss){
+            const dx=Math.sin(angle),dy=-Math.cos(angle),reach=this.clearDistance(enemy,dx,dy,config.knockback);
+            const dest={x:enemy.x+dx*reach,y:enemy.y+dy*reach};
+            if(!this.gateBetween(enemy,dest)){enemy.x=dest.x;enemy.y=dest.y;}
+          }
           if(trigger&&landed)this.setLightningPulse(enemy,damage*totalHits);
         }
         if(target.hp>0&&key==='sever')target.fighter_weakenedUntil=this.time+config.status_duration;
-        if(target.hp>0&&key==='red')target.fighter_exposedUntil=this.time+config.status_duration;
         if(target.hp>0&&key==='stun')this.stun(target,config.status_duration);
       };
       if(hitTimes)for(const hit of hitTimes)this.meleeActions.push({at:this.time+hit*rate,action});

@@ -689,8 +689,7 @@
       const sample=Math.max(0,Math.min(1,elapsed/phase.duration))*(phase.count-1),index=Math.floor(sample);
       return [phase.start+index,phase.start+Math.min(index+1,phase.count-1),sample-index];
     }
-    drawBossWarning(shape,intensity,mine=null){
-      const c=this.ctx,brush=this.bossWarningBrush;
+    groundFootprint(shape){
       const point=(x,y)=>[x,y];
       const arc=(radius,heading,length,steps)=>Array.from({length:steps+1},(_,i)=>{
         const angle=heading+i/steps*length;
@@ -709,58 +708,56 @@
         paths=[arc(shape.radius,0,Math.PI*2,64)];
         if(shape.inner)paths.push(arc(shape.inner,0,Math.PI*2,36));
       }
-      c.save();
-      const progress=Math.max(0,Math.min(1,intensity));
-      if(mine){
-        c.beginPath();
-        for(const path of paths){
-          c.moveTo(...this.screen(...path[0],.10));
-          for(let index=0;index<path.length;index++){
-            const [ax,ay]=path[index],[bx,by]=path[(index+1)%path.length];
-            const steps=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/.8));
-            for(let step=1;step<=steps;step++)
-              c.lineTo(...this.screen(ax+(bx-ax)*step/steps,ay+(by-ay)*step/steps,.10));
-          }
-          c.closePath();
-        }
-        if(mine==="tornado"){
-          // Center both strokes on the hit radius. The outline renders above
-          // the native NIF so the exact footprint stays readable in flight.
-          c.lineJoin="round";
-          c.lineWidth=6;c.strokeStyle="#171122";c.stroke();
-          c.lineWidth=2.5;c.strokeStyle="#fff3ff";c.stroke();
-          c.restore();return;
-        }
-        c.globalAlpha=mine==="ice"?.21:.12+progress*.18;
-        c.fillStyle=mine==="storm"?"#da9cff":"#67d9ff";
-        c.fill("evenodd");
-        c.globalAlpha=mine==="ice"?.65:.65+progress*.35;
-        c.lineWidth=mine==="ice"?2:2.4;
-        if(mine==="ice"||intensity<.24)c.setLineDash([6,5]);
-        c.strokeStyle=mine==="storm"?"#f4acd3":"#8ce9ff";
-        c.stroke();c.restore();
-        return;
-      }
-      c.globalAlpha=.48+progress*.30;
+      const outline=new Path2D();
       for(const path of paths){
+        outline.moveTo(...this.screen(...path[0],.10));
         for(let i=0;i<path.length;i++){
           const [ax,ay]=path[i],[bx,by]=path[(i+1)%path.length];
-          const [sx,sy]=this.screen(ax,ay,.10+this.groundHeight(ax,ay)),[tx,ty]=this.screen(bx,by,.10+this.groundHeight(bx,by));
-          const span=Math.hypot(tx-sx,ty-sy),worldSpan=Math.hypot(bx-ax,by-ay);
-          if(span<.1||worldSpan<.001)continue;
-          const [ox,oy]=this.screen(ax-(by-ay)/worldSpan*.19,ay+(bx-ax)/worldSpan*.19,.10+this.groundHeight(ax,ay));
-          const thickness=Math.max(2,Math.abs((tx-sx)*(oy-sy)-(ty-sy)*(ox-sx))/span*2);
-          c.save();
-          c.translate(sx,sy);
-          c.rotate(Math.atan2(ty-sy,tx-sx));
-          if(brush.complete&&brush.naturalWidth)c.drawImage(brush,-.45,-thickness/2,span+.9,thickness);
-          else{
-            c.fillStyle="#ff9fdb";c.fillRect(0,-1,span,2);
-          }
-          c.restore();
+          const steps=Math.max(1,Math.ceil(Math.hypot(bx-ax,by-ay)/.8));
+          for(let j=1;j<=steps;j++)outline.lineTo(...this.screen(ax+(bx-ax)*j/steps,ay+(by-ay)*j/steps,.10));
         }
+        outline.closePath();
+      }
+      return outline;
+    }
+    drawBossWarning(shape,intensity,mine=null){
+      const outline=this.groundFootprint(shape);if(!outline)return;
+      const c=this.ctx,progress=Math.max(0,Math.min(1,intensity)),turn=Math.PI*2;
+      const ice=mine==="ice"||mine==="frost",color=ice?"139,224,255":mine?"235,151,250":"255,112,86";
+      c.save();c.clip(outline,"evenodd");
+      c.fillStyle="rgba("+color+","+(.14+.16*progress)+")";c.fill(outline,"evenodd");
+      const reach=shape.radius||Math.hypot(shape.length,shape.width);
+      for(let band=0;band<2;band++){
+        const phase=(this.step*.85+band*.5)%1,mid=reach*(.07+.96*phase);
+        c.beginPath();
+        for(const side of [1,-1])for(let i=0;i<=64;i++){
+          const a=turn*(side===1?i:64-i)/64;
+          const radius=Math.max(0,mid+reach*(.022*Math.sin(a*4-this.step*3+band)+side*.047));
+          const xy=this.screen(shape.x+Math.cos(a)*radius,shape.y+Math.sin(a)*radius,.10);
+          if(side===1&&i===0)c.moveTo(...xy);else c.lineTo(...xy);
+        }
+        c.closePath();c.fillStyle="rgba("+color+","+(.19+.34*Math.sin(Math.PI*phase))+")";c.fill();
+      }
+      c.restore();c.save();c.lineJoin="round";
+      c.lineWidth=mine==="tornado"?6:4;c.strokeStyle=mine==="tornado"?"#171122":"rgba(49,16,24,.75)";c.stroke(outline);
+      c.lineWidth=mine==="tornado"?2.5:2;c.strokeStyle=mine==="tornado"?"#fff3ff":ice?"#acefff":mine?"#ffd2fa":"#ffb19a";c.stroke(outline);
+      if(!mine&&this.bossWarningBrush.complete&&this.bossWarningBrush.naturalWidth){
+        this.warningPattern??=c.createPattern(this.bossWarningBrush,"repeat");
+        c.strokeStyle=this.warningPattern;c.lineWidth=1;c.stroke(outline);
       }
       c.restore();
+    }
+    drawMeleeSweep(f,age){
+      const c=this.ctx,shape=f.shape,outline=this.groundFootprint(shape);
+      c.save();c.clip(outline);c.fillStyle=f.color;c.globalAlpha=(1-age)*.18;c.fill(outline);
+      const heading=Math.atan2(shape.dy,shape.dx);
+      c.globalAlpha=1-age;c.lineWidth=3;c.strokeStyle=f.color;c.beginPath();
+      for(let i=0;i<=36;i++){
+        const a=heading+shape.spread*(2*i/36-1),radius=shape.radius*(.32+.67*age);
+        const xy=this.screen(shape.x+Math.cos(a)*radius,shape.y+Math.sin(a)*radius,.10);
+        if(i===0)c.moveTo(...xy);else c.lineTo(...xy);
+      }
+      c.stroke();c.restore();
     }
     bossMarker(point,symbol,color,offset=1.5){
       const [x,y]=this.screen(point.x,point.y,offset),c=this.ctx;
@@ -873,36 +870,24 @@
       c.restore();
     }
     drawBlessingAura(run){
-      const p=run.player,skill=FiestaBalance.player.skills.cleric.blessing;
-      const c=this.ctx,[cx,cy]=this.screen(p.x,p.y,.13),radius=skill.radius*this.px;
-      if(radius<=0)return;
+      const c=this.ctx,p=run.player,r=FiestaBalance.player.skills.cleric.blessing.radius;
       const t=run.time-(run.blessingAura?.start??0),turn=Math.PI*2;
-      c.save();c.translate(cx,cy);c.scale(1,this.sin);
-      const veil=c.createRadialGradient(0,0,0,0,0,radius);
-      veil.addColorStop(0,"rgba(255,244,179,.07)");veil.addColorStop(.58,"rgba(255,193,68,.13)");
-      veil.addColorStop(.91,"rgba(255,210,90,.23)");veil.addColorStop(1,"rgba(255,233,152,.35)");
-      c.fillStyle=veil;c.beginPath();c.arc(0,0,radius,0,turn);c.fill();
-      // The boundary stays at the actual damage radius while two overlapping bands
-      // run outward through the entire field. Each follows the cleric while moving.
-      for(let band=0;band<2;band++){
-        const phase=(t/(2*skill.pulse_interval)+band*.5)%1;
-        const alpha=Math.sin(Math.PI*phase);
-        const mid=radius*(.12+.78*phase),width=radius*(.045+.035*phase);
-        c.beginPath();
-        for(const side of [1,-1])for(let i=0;i<=64;i++){
-          const a=turn*(side===1?i:64-i)/64;
-          const ripple=radius*.025*Math.sin(a*4-t*3+band);
-          const r=mid+ripple+side*width;
-          const x=r*Math.cos(a),y=r*Math.sin(a);
-          if(side===1&&i===0)c.moveTo(x,y);else c.lineTo(x,y);
-        }
-        c.closePath();c.fillStyle="rgba(255,227,130,"+(.48*alpha)+")";c.fill();
-      }
-      c.beginPath();c.arc(0,0,radius,0,turn);c.lineWidth=3.5;c.strokeStyle="rgba(108,69,18,.64)";c.stroke();
-      c.lineWidth=1.8;c.strokeStyle="#ffe19a";c.stroke();
+      // Linked upright arches, with rising motes, form a sanctuary around the cleric.
+      c.save();c.lineCap="round";
+      const anchor=(a,z)=>this.screen(p.x+Math.cos(a)*r,p.y+Math.sin(a)*r,z);
       for(let i=0;i<8;i++){
-        const a=t*.55+i*turn/8;
-        c.beginPath();c.arc(0,0,radius*.98,a-.10,a+.10);c.lineWidth=3;c.strokeStyle="#fff6c9";c.stroke();
+        const start=i*turn/8+t*.57;
+        c.beginPath();
+        for(let j=0;j<=16;j++){
+          const u=j/16,xy=anchor(start+u*turn/8,.13+(.52+.3*Math.sin(t*3+i*1.35))*Math.sin(Math.PI*u));
+          if(j===0)c.moveTo(...xy);else c.lineTo(...xy);
+        }
+        c.lineWidth=4;c.strokeStyle="rgba(39,93,76,.8)";c.stroke();
+        c.lineWidth=2;c.strokeStyle="#afffde";c.stroke();
+        const rise=(t*.85+i*.37)%1,[x,y]=anchor(start,.2+rise*1.35);
+        const size=this.px*(.10+.08*Math.sin(Math.PI*rise));
+        c.beginPath();c.moveTo(x,y-size*1.7);c.lineTo(x+size*.6,y);c.lineTo(x,y+size*1.7);c.lineTo(x-size*.6,y);c.closePath();
+        c.fillStyle="#fff6bb";c.fill();
       }
       c.restore();
     }
@@ -955,6 +940,7 @@
       }
       c.save();c.globalCompositeOperation="lighter";
       for(const f of run.effects){if(f.type==="spell"||f.type==="damage")continue;const age=1-f.life/f.max;c.globalAlpha=Math.max(0,1-age);
+        if(f.type==="sweep"){this.drawMeleeSweep(f,age);continue;}
         if(f.type==="ring"){ring(f.x,f.y,.12,Math.max(.05,f.size*age),f.color,2.2);continue;}
         const [x,y]=this.screen(f.x,f.y,.68);
         if(f.type==="thorns"){

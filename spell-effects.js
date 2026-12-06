@@ -175,6 +175,11 @@
       const gl=this.gl,r=this.r,l=this.loc;
       gl.useProgram(this.program);gl.enable(gl.BLEND);gl.disable(gl.DEPTH_TEST);gl.depthMask(false);
       gl.uniform2f(l.uPitch,r.sin,r.cos);gl.uniform4f(l.uView,2*r.px/r.w,2*r.px/r.h,r.px*r.dpr,0);
+      const blessing=run.player.cleric_blessingUntil>run.time&&this.clips.cleric_blessing?.cast;
+      if(blessing&&!ground){
+        const age=run.time-(run.blessingAura?.start??0),period=blessing.duration;
+        this.clip("cleric_blessing","cast",run.player.x,run.player.y,.10,0,age%period,.016,0,false,identityBasis,.35);
+      }
       for(const f of run.effects){
         if(f.type!=="spell")continue;
         const age=run.time-f.start-(f.delay||0);if(age<0)continue;

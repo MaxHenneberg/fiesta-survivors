@@ -272,7 +272,7 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
       slot.children[1].style.setProperty("--cooldown", (duration > 0 ? 100 * seconds / duration : 0) + "%");
       slot.children[2].textContent = seconds > 0 ? String(Math.ceil(seconds)) : "";
       slot.setAttribute("aria-label", skill.name + " Rang " + rank + (seconds > 0 ? ", Abklingzeit " + Math.ceil(seconds) + " Sekunden" : ""));
-      const describe=["fighter_shout","fighter_triple","cleric_blessing","cleric_mental"].includes(id);
+      const describe=["fighter_shout","fighter_triple","fighter_red","fighter_taunt","cleric_blessing","cleric_mental"].includes(id);
       slot.title = skill.name + " · Rang " + rank + (describe?"\n"+skill.text:"");
     }
   }
@@ -395,7 +395,6 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
     if(run.phase==="playing"){
       const n=Math.ceil(dt/(1/50));for(let i=0;i<n;i++)run.tick(dt/n,controls());
       for(const event of run.events.splice(0)){
-        if(event==="learned-shout")toast("Stufe 20 · Demoralisierender Schrei erlernt!",3);
         if(event==="door")toast("Das Gitter öffnet sich! Entkomme dem Giftnebel.");
         if(event==="mine-door"){sound("mineDoor");toast("Das Tor hebt sich.");}
         if(event==="mine-door-open")toast("Das Tor ist offen.");

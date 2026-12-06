@@ -11,6 +11,29 @@ module.exports=async function verifySkillMotion(page){
   const metrics=await page.evaluate(async ({record,legacy})=>{
     const proto=FiestaRenderer.prototype,frame=proto.frame;
     const [r,active]=await new Promise(resolve=>{proto.frame=function(run,...args){proto.frame=frame;frame.call(this,run,...args);resolve([this,run]);};});
+    // Sample actual painted alpha on a flat projection. The safe hole of a ring
+    // and both sides of each cone/line stay unpainted at every animation phase.
+    const surface=document.createElement("canvas");surface.width=surface.height=320;
+    const context=surface.getContext("2d",{willReadFrequently:true});
+    const warning=Object.create(r);warning.ctx=context;warning.screen=(x,y)=>[160+x*25,160+y*25];
+    const warnings=[
+      {shape:{type:"circle",radius:4},yes:[1,1],no:[4.4,0]},
+      {shape:{type:"circle",radius:4,inner:2},yes:[3,0],no:[0,0]},
+      {shape:{type:"cone",dx:1,dy:0,radius:4,spread:Math.PI/4},yes:[2,.5],no:[-2,0]},
+      {shape:{type:"line",dx:1,dy:0,length:4,width:1},yes:[2,.5],no:[2,1.4]},
+    ];
+    for(const item of warnings){
+      let last=null;
+      for(const t of [.1,.45,.83]){
+        context.clearRect(0,0,320,320);warning.step=t;
+        warning.drawBossWarning({x:0,y:0,...item.shape},.5);
+        const alpha=xy=>context.getImageData(...warning.screen(...xy),1,1).data[3];
+        if(alpha(item.yes)<20||alpha(item.no)!==0)throw Error("Incorrect warning footprint "+item.shape.type);
+        const pixels=context.getImageData(0,0,320,320).data;
+        if(last&&!pixels.some((v,i)=>i%4===3&&Math.abs(v-last[i])>18))throw Error("Static warning "+item.shape.type);
+        last=pixels;
+      }
+    }
     if(legacy)delete r.spellEffects.clips.cleric_heal.impact;
     const names=["fighter_triple","cleric_heal","blessingAura","thorns"];
     const cases=names.map((id,i)=>{

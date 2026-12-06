@@ -770,6 +770,11 @@
                   "minimum": 0,
                   "description": "Anteil tatsächlich entzogener Lebenspunkte des Hauptziels als Heilung.",
                   "maximum": 1
+                },
+                "cone_half_angle": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 90
                 }
               },
               "required": [
@@ -777,7 +782,8 @@
                 "weapon_modifier",
                 "rank_damage_modifier",
                 "cooldown_rank_reduction",
-                "life_steal"
+                "life_steal",
+                "cone_half_angle"
               ],
               "additionalProperties": false
             },
@@ -847,6 +853,11 @@
                   "type": "number",
                   "minimum": 0,
                   "maximum": 1
+                },
+                "cone_half_angle": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "maximum": 90
                 }
               },
               "required": [
@@ -855,7 +866,8 @@
                 "status_duration",
                 "rank_damage_modifier",
                 "cooldown_rank_reduction",
-                "damage_bonus"
+                "damage_bonus",
+                "cone_half_angle"
               ],
               "additionalProperties": false
             },
@@ -910,13 +922,18 @@
                 "cooldown_rank_reduction": {
                   "type": "number",
                   "minimum": 0
+                },
+                "knockback": {
+                  "type": "number",
+                  "minimum": 0
                 }
               },
               "required": [
                 "cooldown",
                 "weapon_modifier",
                 "rank_damage_modifier",
-                "cooldown_rank_reduction"
+                "cooldown_rank_reduction",
+                "knockback"
               ],
               "additionalProperties": false
             },

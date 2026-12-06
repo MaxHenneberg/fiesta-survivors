@@ -335,7 +335,8 @@
         "weapon_modifier": 1.5,
         "rank_damage_modifier": 0.2,
         "cooldown_rank_reduction": 0,
-        "life_steal": 0.2
+        "life_steal": 0.2,
+        "cone_half_angle": 50
       },
       "sever": {
         "cooldown": 15,
@@ -351,7 +352,8 @@
         "status_duration": 5,
         "rank_damage_modifier": 0.2,
         "cooldown_rank_reduction": 0,
-        "damage_bonus": 0.15
+        "damage_bonus": 0.15,
+        "cone_half_angle": 50
       },
       "stun": {
         "cooldown": 20,
@@ -362,9 +364,10 @@
       },
       "taunt": {
         "cooldown": 5,
-        "weapon_modifier": 0,
+        "weapon_modifier": 0.9,
         "rank_damage_modifier": 0.2,
-        "cooldown_rank_reduction": 0
+        "cooldown_rank_reduction": 0,
+        "knockback": 2
       },
       "shout": {
         "cooldown": 12,

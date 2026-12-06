@@ -108,7 +108,7 @@ test('fighter and cleric deal close-range damage and use their own skills',()=>{
     const run=new Run(nav,()=>.9);run.start(0,0,0,cls);run.enemies=[];
     assert.equal(run.classId,cls);assert(meleeUpgrades[cls].some(x=>x.id===attack));
     const enemy={x:run.player.x+1,y:run.player.y,type:'slime',hp:200,maxHP:200,hit:0,id:1};
-    run.player[attack]=1;run.castMelee(0,[{e:enemy,dist:1}]);
+    run.enemies=[enemy];run.player[attack]=1;run.castMelee(0,[{e:enemy,dist:1}]);
     assert(enemy.hp<200);assert(run.damageMeter.totals[attack]>0);
     assert(run.spellClocks[attack]>0);
     run.xp=run.need;run.levelUp();assert(run.choices.every(choice=>choice.id.startsWith(cls+'_')));
@@ -168,7 +168,8 @@ test('class set bonuses add targets and lightning pulses only to their matching 
       run.castHunter(0,nearby);assert.equal(run.shots.length,17);run.spawnClock=999;run.attackClock=999;run.tick(.01);
       assert(enemies.every(e=>e.lightningPulse));
     }else{
-      run.castMelee(0,nearby);assert.equal(enemies.filter(e=>e.hp<1000).length,3);assert.equal(enemies.filter(e=>e.lightningPulse).length,3);
+      const expected=cls==="fighter"?17:3;
+      run.castMelee(0,nearby);assert.equal(enemies.filter(e=>e.hp<1000).length,expected);assert.equal(enemies.filter(e=>e.lightningPulse).length,expected);
     }
   }
 });
