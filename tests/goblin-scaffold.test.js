@@ -4,7 +4,7 @@ for(const [area,armor,boss,pool,weapons] of [
   ['goblin',['1512','1513','1514','1515'],'goblinking',['goblin','goblinmage','werebear'],['powerstaff','spiritwand']],
   ['scaffold',['1516','1517','1518','1519'],'torturerking',['prisoner','torturer','karatempler'],['spiritstaff','fairywand']]
 ])test(area+' drops its own set and boss weapons',()=>{
- const profile=forge.fresh();for(const id of armor){const a=forge.armorDrop('mage',area,profile.armorItems,[],()=>0);assert.equal(a.id,id);assert(forge.acquireArmor(profile,'mage',id));assert(forge.equipArmor(profile,'mage',id));}
+ const profile=forge.fresh();forge.clearShadow(profile,'mage');for(const id of armor){const a=forge.armorDrop('mage',area,profile.armorItems,[],()=>0);assert.equal(a.id,id);assert(forge.acquireArmor(profile,'mage',id));assert(forge.equipArmor(profile,'mage',id));}
  assert.equal(forge.armorDrop('mage',area,profile.armorItems,[],()=>0),null);assert.equal(forge.armorDrop('hunter',area).classId,'hunter');
  assert.deepEqual(forge.bossWeaponDrops('mage',area,300,()=>0.1),[weapons[0]]);assert.deepEqual(forge.bossWeaponDrops('mage',area,300,()=>0.099),weapons);
  const m=balance.maps[area].mob;assert(m.wave_scaling.every(w=>w.duration===30));assert.equal(m.spawn.boss,boss);assert.deepEqual(m.spawn.pool.map(x=>x.mob),pool);

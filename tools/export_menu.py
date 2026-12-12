@@ -26,7 +26,7 @@ def boss_art(sprites, base):
         (x, y), image = target[name]
         health.alpha_composite(image, (x - 4, y - 27))
     result = {'bossFrame': png(frame), 'bossHealth': png(health)}
-    portraits = {actor for actor, _, _ in game.ACTORS.values()} - {'Mage-m'}
+    portraits = {actor for key, (actor, _, _) in game.ACTORS.items() if key not in game.PROMOTION_ACTORS} - {'Mage-m'}
     portraits.update(('DT_Devildom','SW_ICitrie','SW_SCitrie','SW_S_IMurumuru','SW_S_SMurumuru'))
     for actor in sorted(portraits):
         path = base / 'MobPortrait' / (actor + '.png')

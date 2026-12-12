@@ -259,6 +259,7 @@
       try{
         await this.loadTextures(pack.textures,owned.textures);
         this.scenes[id]=field.scene.map(m=>this.mesh(m));
+        this.questPortraits=field.portraits;
         for(const [key,parts] of Object.entries(pack.actors))this.actors[key]=parts.map(m=>this.mesh(m));
         this.assets.bossAttacks=pack.bossAttacks;this.assets.enemyAttacks=pack.enemyAttacks;
         this.bossProps=Object.fromEntries(Object.entries(pack.bossProps).map(([k,parts])=>[k,parts.map(m=>this.mesh(m))]));
@@ -288,14 +289,14 @@
       for(const key of owned.effects)delete this.spellEffects.clips[key];
       delete this.scenes[owned.id];delete this.terrains[owned.id];
       this.scene=[];this.mineDoors=[];this.shadowDoor=null;this.thresholds=null;this.bossProps={};
-      this.assets.bossAttacks={};this.assets.enemyAttacks={};this.activeTerrain=null;this.mineGuide=null;this.mapResources=null;
+      this.assets.bossAttacks={};this.assets.enemyAttacks={};this.questPortraits=null;this.activeTerrain=null;this.mineGuide=null;this.mapResources=null;
     }
     buffer(data,target=this.gl.ARRAY_BUFFER){const gl=this.gl,b=gl.createBuffer();this.mapResources?.buffers.push(b);gl.bindBuffer(target,b);gl.bufferData(target,data,gl.STATIC_DRAW);return b;}
-    setMap(id){if(!this.scenes[id])throw Error('Gebiet fehlt: '+id);this.scene=this.scenes[id];this.forceCamera=true;}
+    setMap(id){if(!this.scenes[id])throw Error('Gebiet fehlt: '+id);this.scene=this.scenes[id];if(!this.mapResources)this.questPortraits=this.assets.maps?.[id]?.portraits;this.forceCamera=true;}
     mesh(m){
       const gl=this.gl,indices=binary(m.i,Uint16Array);
       const mesh={p:this.buffer(binary(m.p,Float32Array)),n:this.buffer(binary(m.n,Int8Array)),
-        uv:this.buffer(binary(m.uv,Float32Array)),i:this.buffer(indices,gl.ELEMENT_ARRAY_BUFFER),count:indices.length,t:m.t,bounds:m.bounds,mineShell:m.mineShell,mineRoof:m.mineRoof,water:m.water,opacity:m.opacity?this.buffer(binary(m.opacity,Uint8Array)):null,terrain:m.t?.includes("/terrain-"),effectAnchors:m.effectAnchors,effectAxes:m.effectAxes,weaponId:m.weaponId,weaponSockets:m.weaponSockets,armorSlot:m.armorSlot,armorSet:m.armorSet};
+        uv:this.buffer(binary(m.uv,Float32Array)),i:this.buffer(indices,gl.ELEMENT_ARRAY_BUFFER),count:indices.length,t:m.t,bounds:m.bounds,mineShell:m.mineShell,mineRoof:m.mineRoof,water:m.water,nativeHall:m.nativeHall,opacity:m.opacity?this.buffer(binary(m.opacity,Uint8Array)):null,terrain:m.t?.includes("/terrain-"),effectAnchors:m.effectAnchors,effectAxes:m.effectAxes,weaponId:m.weaponId,weaponSockets:m.weaponSockets,armorSlot:m.armorSlot,armorSet:m.armorSet};
       if(m.frames?.length){
         // KF positions are stored as signed 1/4096 units. One compact VBO contains
         // all poses of this mesh; switching a frame changes only the attribute offset.
@@ -431,7 +432,10 @@
       this.activeTerrain=title?null:this.terrains[run.area];
       this.drawOnTerrain=false;
       const dungeon=!title&&run.area==='specialization', mine=!title&&run.area==='mine';
-      if(mine)gl.clearColor(.027,.036,.055,1);
+      if(!title&&run.area==="promotion"){
+        if(run.promotion?.scene==="grove")gl.clearColor(.045,.085,.081,1);
+        else gl.clearColor(.059,.041,.093,1);
+      }else if(mine)gl.clearColor(.027,.036,.055,1);
       else gl.clearColor(dungeon?.025:.14,dungeon?.02:.37,dungeon?.055:.40,1);gl.uniform1f(l.uDungeon,dungeon?1:0);gl.uniform1f(l.uMirror,0);
       const state=dungeon&&run.dungeon;
       gl.uniform1f(l.uDarkness,state?.darkness||0);
@@ -494,18 +498,19 @@
         this.ctx.clearRect(0,0,this.w,this.h);
         return;
       }
-      if(!dungeon&&!['moon','goblin','scaffold','mine'].includes(run.area))this.drawMesh(this.water,0,0,-8.0,1,0,1);
+      if(!dungeon&&!['moon','goblin','scaffold','mine','promotion'].includes(run.area))this.drawMesh(this.water,0,0,-8.0,1,0,1);
       if(mine){
         const [sx,sy]=this.screen(p.x,p.y,.85);
         const relativeY=-(p.x-c.x)*Math.sin(c.angle)+(p.y-c.y)*Math.cos(c.angle);
         const depth=.5+(relativeY*this.cos-(this.groundHeight(p.x,p.y)+.85-c.z)*this.sin)/320;
         gl.uniform3f(l.uMineFocus,sx*this.dpr,(this.h-sy)*this.dpr,depth);
       }
-      const mineShells=[];
+      const mineShells=[],rouletteDice=[];
       for(const m of this.scene){
         const [x0,y0,x1,y1]=m.bounds;
         if(x1<c.x-radius||y1<c.y-radius||x0>c.x+radius||y0>c.y+radius)continue;
         if(mine&&m.mineShell){if(!m.mineRoof)mineShells.push(m);continue;}
+        if(m.nativeHall?.startsWith("die")){rouletteDice.push(m);continue;}
         if(m.water){
           gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
           const {frames,duration}=m.water;
@@ -530,6 +535,7 @@
         for(const mesh of this.dropMeshes.experience||[])this.drawMesh(mesh,g.x,g.y,.38+.09*Math.sin(g.age*5),height,g.age*1.2);
       }
       this.spellEffects.draw(run,true);
+      for(const die of rouletteDice)this.drawMesh(die,0,0,0);
       if(!title)for(const gate of run.boss?.gates||[]){
         for(const mesh of this.bossProps.gate||[])this.drawMesh(mesh,gate.x,gate.y,.02,gate.half/this.bossGateHalf,gate.horizontal?0:Math.PI/2);
       }
@@ -545,6 +551,10 @@
       }
       if(!title&&run.area==="mine"){
         actors.push(...(run.dungeon?.npcs||[]));
+      }
+      if(!title&&run.promotion){
+        for(const ally of run.promotion.defenders)
+          if(ally.hp>0)actors.push({...ally,stationary:true,z:0,h:2.32,seed:0});
       }
       if(!title)actors.push({type:run.classId,x:p.x,y:p.y,z:0,h:2.18,angle:p.angle,hit:0,seed:0});
       // The original corridor vaults can sit between the overhead camera and
@@ -569,7 +579,8 @@
         const tint=a.stationary&&a.color?a.color.match(/[a-f0-9]{2}/gi).map(hex=>parseInt(hex,16)/255):[0,0,0];
         gl.uniform3f(l.uEchoTint,...tint);
         gl.uniform1f(l.uMirror,a.type==="mirror"?1:0);
-        this.actor(a.type==='mirror'?a.classId:(FiestaGame.creatures[a.type]?.model||a.type),a.x,a.y,a.z+.09,a.h,a.angle,this.step*(player?(p.move?1.75:.5):1.5)+a.seed,idle,a.hit>0?.75:0,false,cast,attackFrame);
+        const model=a.type==='mirror'?a.classId:FiestaGame.creatures[a.type]?.model||a.type;
+        this.actor(model,a.x,a.y,a.z+.09,a.h,a.angle,this.step*(player?(p.move?1.75:.5):1.5)+a.seed,idle,a.hit>0?.75:0,false,cast,attackFrame);
         gl.uniform1f(l.uMirror,0);
       }
       gl.uniform3f(l.uEchoTint,0,0,0);
@@ -585,8 +596,9 @@
       }
       if((this.portraitClock=(this.portraitClock||0)-dt)<=0){this.portraitClock=.25;this.portrait(run.classId,document.getElementById('hudPortrait'));}
       this.ctx.clearRect(0,0,this.w,this.h);
-      if(run.boss?.hp>0 && FiestaBalance.maps[run.area || 'roumen'].mob[run.boss.type].portrait==='player' && this.lastMirrorPortrait!==run.boss){
-        this.portrait(run.boss.classId || run.classId,document.getElementById('bossMirror'),true);
+      const bossPortrait=FiestaBalance.maps[run.area||'roumen'].mob[run.boss?.type]?.portrait;
+      if(run.boss?.hp>0&&this.lastMirrorPortrait!==run.boss&&bossPortrait==="player"){
+        this.portrait(run.boss.classId||run.classId,document.getElementById('bossMirror'),true);
         this.lastMirrorPortrait=run.boss;
       }
       this.spellEffects.draw(run,false,this.weaponAnchor);this.effects(run);
@@ -765,6 +777,79 @@
       c.strokeStyle="#211815";c.lineWidth=5;c.strokeText(symbol,x,y);
       c.fillStyle=color;c.fillText(symbol,x,y);
     }
+    drawTimeWheel(trial){
+      if(!["roulette","spin","result"].includes(trial.phase))return;
+      const ctx=this.ctx;
+      for(const [index,emblem] of trial.emblems.entries()){
+        const result=trial.phase==="result"&&trial.spin.result===index;
+        const picked=trial.selected===index,height=(emblem.z??.43)+.82;
+        if(!picked&&!result){
+          this.bossMarker(emblem,emblem.mark,"#fff1c8",height);
+          continue;
+        }
+        const [x,y]=this.screen(emblem.x,emblem.y,(emblem.z??.43)-.40);
+        const ring=new Path2D(),radius=this.px*.57;
+        ring.ellipse(x,y,radius,radius*this.sin,0,0,Math.PI*2);
+        ctx.save();
+        ctx.lineWidth=2;
+        ctx.strokeStyle=result?"#ffdb7c":"#9de9ff";
+        ctx.stroke(ring);
+        ctx.restore();
+        this.bossMarker(emblem,emblem.mark,result?"#ffdb7c":"#9de9ff",height);
+      }
+    }
+    drawJokerMagic(run){
+      const boss=run.boss,cast=boss?.cast;
+      if(boss?.type!=="jokerking"||!cast?.shape)return;
+      const ctx=this.ctx,{start,impact,end,shape}=cast;
+      const windup=Math.max(0,Math.min(1,(run.time-start)/(impact-start)));
+      const released=run.time>=impact,flight=released?Math.min(1,(run.time-impact)/(end-impact)):0;
+      const fan=cast.skill.id==="jokerFan",ink=fan?"#ffe298":"#e7b6ff";
+      const heading=Math.atan2(shape.dy??1,shape.dx??0);
+      ctx.save();
+      ctx.globalAlpha=released?1-flight*.82:.35+.65*windup;
+      ctx.shadowColor=ink;ctx.shadowBlur=released?18:9;ctx.strokeStyle=ink;
+      if(!fan){
+        const radius=released?shape.inner+(shape.radius-shape.inner)*flight:1.3+1.1*windup;
+        const wave=this.groundFootprint({type:"circle",x:shape.x,y:shape.y,radius,inner:Math.max(0,radius-.32)});
+        ctx.fillStyle=ink;ctx.fill(wave,"evenodd");
+      }
+      for(let i=0;i<7;i++){
+        const yaw=released?(fan?heading+shape.spread*(i/3-1):i*Math.PI*2/7+windup)
+          :run.time*(fan?7:-6)+i*Math.PI*2/7;
+        const radius=released?(fan?1.5+flight*(shape.radius-1.5):shape.inner+(shape.radius-shape.inner)*flight):1.6+.7*windup;
+        const [x,y]=this.screen(boss.x+radius*Math.cos(yaw),boss.y+radius*Math.sin(yaw),released?.45:1.3+.52*Math.sin(i+run.time*8));
+        ctx.save();ctx.translate(x,y);ctx.rotate(yaw+run.time*5);
+        ctx.fillStyle=ink;ctx.fillRect(-6,-9,12,18);
+        ctx.fillStyle=fan?"#a34846":"#5f2675";
+        ctx.beginPath();ctx.moveTo(0,-5);ctx.lineTo(3.2,0);ctx.lineTo(0,5);ctx.lineTo(-3.2,0);ctx.closePath();ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+    drawPromotionObjective(run){
+      const trial=run.promotion,ctx=this.ctx;
+      if(trial.scene==="hall"){
+        this.drawTimeWheel(trial);
+        if(trial.phase==="portal")this.bossMarker(trial.portal,"Zeitportal","#f1d6ff",3.9);
+        return;
+      }
+      const fire={x:66,y:2.4};
+      for(let i=0;i<8;i++){
+        const age=(run.time*.8+i/8)%1,[x,y]=this.screen(fire.x+Math.sin(i*3)*age*.56,fire.y,.42+age*2.15);
+        ctx.save();ctx.globalAlpha=(1-age)*.8;ctx.fillStyle=i%2?"#ffd891":"#ff8b57";
+        ctx.beginPath();ctx.arc(x,y,Math.max(1,3.8*(1-age)),0,Math.PI*2);ctx.fill();ctx.restore();
+      }
+      if(trial.phase==="rally"){
+        const {x,y}=trial.camp,path=this.groundFootprint({type:"circle",x,y,radius:1.07});
+        ctx.strokeStyle="#ffe0a2";ctx.lineWidth=2;ctx.stroke(path);
+        this.bossMarker(trial.camp,"Treffpunkt","#fff1c8",.6);
+      }
+      if(trial.respiteUntil!=null)
+        for(const entry of run.defenseEntrances(trial.defenseWave+1))this.bossMarker(entry,"!","#ffcb82",1.15);
+      for(const defender of trial.defenders)
+        if(defender.hp>0)this.bossMarker(defender,defender.name,"#e5f4ce",2.7);
+    }
     drawMineObjective(run){
       const objective=run.mineObjective();
       if(!objective?.target)return;
@@ -906,6 +991,8 @@
       const ring=(x,y,z,r,color,width=1.5)=>{const a=this.screen(x,y,z);
         c.strokeStyle=color;c.lineWidth=width;c.beginPath();c.ellipse(a[0],a[1],r*scale,r*scale*this.sin,0,0,Math.PI*2);c.stroke();};
       this.drawBossMechanics(run,ring);
+      if(run.area==="promotion")this.drawJokerMagic(run);
+      if(run.promotion&&run.phase==="playing")this.drawPromotionObjective(run);
       if(run.area==="mine")this.drawMineObjective(run);
       ring(p.x,p.y,.08,.54,p.inv>0?"#fff2a5":"rgba(137,255,224,.82)");
       for(const g of run.gems){

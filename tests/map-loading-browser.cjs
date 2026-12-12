@@ -6,7 +6,7 @@ const client=process.env.FIESTA_CLIENT_DIR||"C:/Program Files (x86)/Glyph/Games/
 (async()=>{
  const scratch=path.join(root,".build-tools");fs.mkdirSync(scratch,{recursive:true});
  const temp=fs.mkdtempSync(path.join(scratch,"map-entry-")),folder=path.join(temp,"DE"),userData=path.join(temp,"profile");
- const manifest=require("../tools/map-files.json"),screens=["Rou.PNG","RouCos03.PNG","Job1_Dn01.PNG","EldCem01.PNG","EldGbl01.PNG","EldPri02.PNG","WarBL.png"];
+ const manifest=require("../tools/map-files.json"),screens=["Rou.PNG","RouCos03.PNG","Job1_Dn01.PNG","EldCem01.PNG","EldGbl01.PNG","EldPri02.PNG","WarBL.png","Job2_Dn01.PNG"];
  for(const rel of new Set([...Object.values(manifest).flat(),...screens.map(s=>"resmenu/loading/"+s),"ressound/Interface/SFX_Click.wav"])){
    const out=path.join(folder,rel);fs.mkdirSync(path.dirname(out),{recursive:true});fs.copyFileSync(path.join(client,rel),out);
  }
