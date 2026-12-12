@@ -3,6 +3,7 @@ from collections import defaultdict
 import re
 
 import numpy as np
+from pyffi.object_models.xml.array import Array
 
 from export_bay import navigation, terrain
 
@@ -13,6 +14,44 @@ SPAWN = ((2343-ORIGIN[0])/50, (2416-ORIGIN[1])/50)
 VENDORS = (('heba', 2408, 4460), ('ardni', 2654, 7485))
 RECT = (15, 88, 83, 223)
 VIEW = (9, 29, 89, 175)
+
+
+def read_scenery(api, path):
+    # The original Streets.nif embeds over 100 MB of textures. PyFFI normally
+    # allocates a Python object per byte, which exceeds the browser worker heap.
+    # Preserve the exact bytes as one native byte string per face instead.
+    read_array, array_size = Array.read, Array.get_size
+
+    def pixels(array):
+        parent = array._parent() if array._parent else None
+        return isinstance(parent, api.N.ATextureRenderData) and array is parent._pixel_data_value_
+
+    def read(array, stream, context):
+        if not pixels(array):
+            return read_array(array, stream, context)
+        del array[:]
+        count = array._len1()
+        if not 0 <= count <= 0x10000000:
+            raise ValueError(f'Invalid texture face count in {path.name}')
+        for face in range(count):
+            length = array._len2(face)
+            if not 0 <= length <= 0x10000000:
+                raise ValueError(f'Invalid texture length in {path.name}')
+            data = stream.read(length)
+            if len(data) != length:
+                raise ValueError(f'Truncated embedded texture in {path.name}')
+            array.append(data)
+
+    def size(array, data=None):
+        if pixels(array):
+            return sum(map(len, array))
+        return array_size(array, data)
+
+    Array.read, Array.get_size = read, size
+    try:
+        return api.read(path)
+    finally:
+        Array.read, Array.get_size = read_array, array_size
 
 
 def scenery(api, field, view):
@@ -37,7 +76,7 @@ def scenery(api, field, view):
             places[api.CLIENT/match[1].replace('\\','/')].append(matrix)
     result = []
     for path, transforms in places.items():
-        data = api.read(path)
+        data = read_scenery(api, path)
         for part in data.blocks:
             if not api.valid_geom(part) or not api.source(part) or part.flags&1:
                 continue

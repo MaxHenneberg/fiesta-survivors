@@ -201,7 +201,7 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
     if(Math.hypot(run.player.x-merchant.x,run.player.y-merchant.y)>2.7){
       run.walkToVendor(merchant);
       hubTarget=type;renderer.hubTarget=type;
-      $("hubTravelStatus").textContent="Auf dem Weg zu "+merchantNames[type]+".";
+      $("hubTravelStatus").textContent=type==="heba"?"Auf dem Weg zu Heba.":"Auf dem Weg zum Schmied.";
       return;
     }
     clearInput();run.hubPath=[];hubTarget=null;renderer.hubTarget=null;

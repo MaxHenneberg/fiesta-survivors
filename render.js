@@ -498,7 +498,7 @@
         this.ctx.clearRect(0,0,this.w,this.h);
         return;
       }
-      if(!dungeon&&!['moon','goblin','scaffold','mine','promotion'].includes(run.area))this.drawMesh(this.water,0,0,-8.0,1,0,1);
+      if(!dungeon&&!['moon','goblin','scaffold','mine','promotion','valtara'].includes(run.area))this.drawMesh(this.water,0,0,-8.0,1,0,1);
       if(mine){
         const [sx,sy]=this.screen(p.x,p.y,.85);
         const relativeY=-(p.x-c.x)*Math.sin(c.angle)+(p.y-c.y)*Math.cos(c.angle);
@@ -597,8 +597,8 @@
       }
       if((this.portraitClock=(this.portraitClock||0)-dt)<=0){this.portraitClock=.25;this.portrait(run.classId,document.getElementById('hudPortrait'));}
       this.ctx.clearRect(0,0,this.w,this.h);
-      const bossPortrait=FiestaBalance.maps[run.area||'roumen'].mob[run.boss?.type]?.portrait;
-      if(run.boss?.hp>0&&this.lastMirrorPortrait!==run.boss&&bossPortrait==="player"){
+      if(run.boss?.hp>0&&this.lastMirrorPortrait!==run.boss&&
+        FiestaBalance.maps[run.area||'roumen']?.mob[run.boss.type]?.portrait==="player"){
         this.portrait(run.boss.classId||run.classId,document.getElementById('bossMirror'),true);
         this.lastMirrorPortrait=run.boss;
       }

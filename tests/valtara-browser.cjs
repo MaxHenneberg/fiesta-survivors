@@ -93,6 +93,7 @@ const save="fiesta-survivors.gear.v2",screens=["Rou.PNG","RouCos03.PNG","Job1_Dn
   }finally{
     await browser?.close();
     server.kill();
-    fs.rmSync(temp,{recursive:true,force:true});
+    if(fs.existsSync(temp)&&path.dirname(fs.realpathSync(temp))===fs.realpathSync(scratch))
+      fs.rmSync(temp,{recursive:true,force:true});
   }
 })().catch(error=>{console.error(error);process.exitCode=1;});
