@@ -3,7 +3,9 @@ window.mountForge = function mountForge(data, profile, storeGear, sound, getClas
   const dialog = $("forge"), board = $("forgeBoard"), canvas = $("forgeCanvas");
   const ctx = canvas.getContext("2d"), api = window.FiestaForge;
   const images = {}, tints = new Map(), stoneSlots = [];
-  let slot = 0, animation = 0, busy = false, selected=null;
+  const hub=window.FiestaHub,walletAmounts=$("forgeWalletAmounts");
+  let slot = 0, animation = 0, busy = false, selected=null, merchant=false, opener;
+
   for (const [key, uri] of Object.entries({...data.art,...data.sprites})) {
     images[key] = new Image();
     images[key].src = uri;
@@ -33,7 +35,7 @@ window.mountForge = function mountForge(data, profile, storeGear, sound, getClas
     if(src&&(!images[iconId]||images[iconId].src!==src)){images[iconId]=new Image();images[iconId].src=src;images[iconId].onload=invalidation;}
     showSprite(images[iconId]?iconId:getClass()==="hunter"&&images.bow?"bow":"weapon",...data.slots[8]);
     const material = api.stone(rank());
-    if (busy || (rank()<api.maxUpgrade && api.materialBag(profile,tier())[material])) {
+    if (!merchant && (busy || (rank()<api.maxUpgrade && api.materialBag(profile,tier())[material]))) {
       const [x,y]=data.slots[slot];
       showSprite(busy ? board.dataset.material : material,x,y,30);
       ctx.save();ctx.font="bold 11px sans-serif";ctx.textAlign="right";ctx.textBaseline="bottom";
@@ -41,7 +43,7 @@ window.mountForge = function mountForge(data, profile, storeGear, sound, getClas
       const label=String(busy?board.dataset.tier:tier());
       ctx.strokeText(label,x+14,y+14);ctx.fillText(label,x+14,y+14);ctx.restore();
     }
-    if (active>=0) showSprite(stamp?"SlotBomb":"SlotOn",...data.slots[active],34);
+    if (!merchant && active>=0) showSprite(stamp?"SlotBomb":"SlotOn",...data.slots[active],34);
   }
   function refresh(n=rank()) {
     const type=selected.type==='weapon'?'weapon':'armor',material=api.stone(n), quantity=api.materialBag(profile,tier())[material], rules=api.rates(type,tier());
@@ -49,15 +51,32 @@ window.mountForge = function mountForge(data, profile, storeGear, sound, getClas
     $("forgeWeapon").textContent=weaponName()+" +"+n;
     weaponSlot.setAttribute('aria-label',weaponName()+': Gegenstandsdetails anzeigen');
     const value=selected.type==='jewelry'?api.jewelryValue(profile,selected.id):selected.type==='armor'?Math.round(base*(1+n*FiestaBalance.player.enhancement.bonus_per_level)):base+bonus;
-    $("forgeStats").textContent=value+(selected.type==='weapon'?" Grundschaden":" "+stat)+(n<api.maxUpgrade?" · "+Math.round((rules?.success_rate[n]||0)*100)+" % Erfolg · "+Math.round((rules?.downgrade_rate[n]||0)*100)+" % Rückstufung bei Fehlschlag":"");
+    $("forgeStats").textContent=value+(selected.type==='weapon'?" Grundschaden":" "+stat)+(!merchant&&n<api.maxUpgrade?" · "+Math.round((rules?.success_rate[n]||0)*100)+" % Erfolg · "+Math.round((rules?.downgrade_rate[n]||0)*100)+" % Rückstufung bei Fehlschlag":"");
     const tip=$("weaponTooltip");tip.replaceChildren();
     for(const [text,cls,key] of api.equipmentTooltip(profile,getClass(),selected.type,selected.id)){
       const row=document.createElement('span');row.textContent=text;if(cls)row.className=cls;if(key)row.id=key;tip.append(row);
     }
-    $("forgeCost").textContent=n>=api.maxUpgrade?"Höchste Stufe erreicht":material+" T"+tier()+" × 1 · Vorrat "+quantity;
-    $("enhance").disabled=busy || n>=api.maxUpgrade || !quantity || !rules;
+    const price=merchant?hub.forgePrice(n,tier()):null;
+    $("forgeCost").textContent=n>=api.maxUpgrade?"Höchste Stufe erreicht":merchant?hub.describe(price):material+" T"+tier()+" × 1 · Vorrat "+quantity;
+    $("forgeWallet").hidden=!merchant;
+    const shortOfFunds=merchant&&n<api.maxUpgrade&&!hub.affordable(profile.hub,price);
+    if(merchant){
+      const icon=itemIcons[selected.id]||(hunter?bowIcon:null)||data.art.weapon;
+      weaponSlot.style.setProperty("--merchant-item",'url("'+icon+'")');
+      walletAmounts.replaceChildren(...hub.ids.map(id=>{
+        const pair=document.createElement("div"),name=document.createElement("dt"),value=document.createElement("dd");
+        name.textContent=hub.currencies[id].name;
+        value.textContent=profile.hub.wallet[id].toLocaleString("de-DE");
+        pair.append(name,value);return pair;
+      }));
+    }
+    $("forgeAvailability").hidden=!shortOfFunds;
+    $("forgeGuarantee").hidden=!merchant||n>=api.maxUpgrade;
+    $("enhance").disabled=busy||n>=api.maxUpgrade||(merchant?shortOfFunds:!quantity||!rules);
+
     stoneSlots.forEach((b,i)=>{
-      b.disabled=busy || n>=api.maxUpgrade || !quantity || !rules;
+      b.hidden=merchant;
+      b.disabled=merchant||busy||n>=api.maxUpgrade||!quantity||!rules;
       b.setAttribute("aria-pressed",String(i===slot));
       b.setAttribute("aria-label",material+" auf Feld "+(i+1)+" legen");
     });
@@ -75,12 +94,16 @@ window.mountForge = function mountForge(data, profile, storeGear, sound, getClas
   function close() {
     cancelAnimationFrame(animation);busy=false;weaponSlot.classList.remove("show-tooltip");board.dataset.phase="idle";dialog.hidden=true;
     character?.detachFromForge();
-    $("forgeOpen").focus();
+    opener?.focus();
   }
-  $("forgeOpen").onclick=()=>{
+  function open(purchase=false,source=$("forgeOpen")){
+    merchant=purchase;opener=source;dialog.dataset.mode=merchant?"merchant":"stones";
+    $("forgeTitle").textContent=merchant?"Schmied Ardni":"Verstärkung";
+    $("enhance").textContent=merchant?"Kaufen":"Beginnen";
     selected={type:'weapon',id:api.weaponState(profile,getClass()).selected};slot=0;board.dataset.phase="idle";$("forgeResult").textContent="";
     dialog.hidden=false;character?.attachForForge($("forgeCharacter"),item=>{selected=item;$("forgeResult").textContent="";board.dataset.phase='idle';refresh();},()=>!busy);refresh();($("enhance").disabled?$("forgeClose"):$("enhance")).focus();
-  };
+  }
+  $("forgeOpen").onclick=()=>open();
   $("forgeClose").onclick=close;$("forgeCross").onclick=close;
   dialog.onkeydown=e=>{
     if(e.key==="Escape"){e.stopPropagation();if(!$("gearVariants").hidden){$("gearVariantsClose").click();return;}close();return;}
@@ -140,8 +163,13 @@ window.mountForge = function mountForge(data, profile, storeGear, sound, getClas
   }
   $("enhance").onclick=()=>{
     if(busy)return;
-    const result=selected.type==='weapon'?api.enhanceWeapon(profile,selected.id,Math.random,getClass()):selected.type==='armor'?api.enhanceArmor(profile,selected.id,Math.random,getClass()):api.enhanceJewelry(profile,selected.id,Math.random);if(!result)return;
-    storeGear();character?.refreshForForge();busy=true;board.dataset.material=result.material;board.dataset.tier=result.tier;board.dataset.phase="rolling";
+    const result=selected.type==='weapon'?api.enhanceWeapon(profile,selected.id,Math.random,getClass(),merchant):selected.type==='armor'?api.enhanceArmor(profile,selected.id,Math.random,getClass(),merchant):api.enhanceJewelry(profile,selected.id,Math.random,merchant);if(!result)return;
+    storeGear();character?.refreshForForge();
+    if(merchant){
+      $("forgeResult").textContent=weaponName()+" auf +"+result.after+" verstärkt.";
+      refresh();if($("enhance").disabled)$("forgeClose").focus();return;
+    }
+    busy=true;board.dataset.material=result.material;board.dataset.tier=result.tier;board.dataset.phase="rolling";
     const effect=result.after>result.before+1?"double":result.after>result.before?"success":"failure";
     const reduced=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const list=reduced?[]:particles(data.effects[effect]);
@@ -167,4 +195,5 @@ window.mountForge = function mountForge(data, profile, storeGear, sound, getClas
     }
     animation=requestAnimationFrame(animate);
   };
+  return {open};
 };

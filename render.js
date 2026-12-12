@@ -498,7 +498,7 @@
         this.ctx.clearRect(0,0,this.w,this.h);
         return;
       }
-      if(!dungeon&&!['moon','goblin','scaffold','mine','promotion'].includes(run.area))this.drawMesh(this.water,0,0,-8.0,1,0,1);
+      if(!dungeon&&!['moon','goblin','scaffold','mine','promotion','valtara'].includes(run.area))this.drawMesh(this.water,0,0,-8.0,1,0,1);
       if(mine){
         const [sx,sy]=this.screen(p.x,p.y,.85);
         const relativeY=-(p.x-c.x)*Math.sin(c.angle)+(p.y-c.y)*Math.cos(c.angle);
@@ -530,7 +530,7 @@
       this.drawOnTerrain=!!this.activeTerrain;
       for(const g of run.gems){
         if(g.pet){for(const mesh of this.petMeshes[g.pet]||[])this.drawMesh(mesh,g.x,g.y,.3+.08*Math.sin(g.age*4),.7,g.age);continue;}
-        if(g.material||g.armor||g.weapon)continue;
+        if(g.material||g.armor||g.weapon||g.currency)continue;
         const height=g.value>2?1.1:.85;
         for(const mesh of this.dropMeshes.experience||[])this.drawMesh(mesh,g.x,g.y,.38+.09*Math.sin(g.age*5),height,g.age*1.2);
       }
@@ -552,6 +552,7 @@
       if(!title&&run.area==="mine"){
         actors.push(...(run.dungeon?.npcs||[]));
       }
+      if(!title&&run.area==="valtara")actors.push(...(run.nav.vendors||[]));
       if(!title&&run.promotion){
         for(const ally of run.promotion.defenders)
           if(ally.hp>0)actors.push({...ally,stationary:true,z:0,h:2.32,seed:0});
@@ -596,8 +597,8 @@
       }
       if((this.portraitClock=(this.portraitClock||0)-dt)<=0){this.portraitClock=.25;this.portrait(run.classId,document.getElementById('hudPortrait'));}
       this.ctx.clearRect(0,0,this.w,this.h);
-      const bossPortrait=FiestaBalance.maps[run.area||'roumen'].mob[run.boss?.type]?.portrait;
-      if(run.boss?.hp>0&&this.lastMirrorPortrait!==run.boss&&bossPortrait==="player"){
+      if(run.boss?.hp>0&&this.lastMirrorPortrait!==run.boss&&
+        FiestaBalance.maps[run.area||'roumen']?.mob[run.boss.type]?.portrait==="player"){
         this.portrait(run.boss.classId||run.classId,document.getElementById('bossMirror'),true);
         this.lastMirrorPortrait=run.boss;
       }
@@ -986,6 +987,18 @@
       }
       c.restore();
     }
+    drawVendors(run){
+      const c=this.ctx;
+      for(const npc of run.nav.vendors||[]){
+        const [x,y]=this.screen(npc.x,npc.y,npc.h+.18);
+        if(x<0||x>this.w||y<0||y>this.h)continue;
+        c.save();c.font="bold 13px Verdana";c.textAlign="center";c.textBaseline="bottom";
+        const name=npc.type==="heba"?"Heba":"Schmied Ardni",w=c.measureText(name).width+14;
+        c.fillStyle=this.hubTarget===npc.type?"#312d24ec":"#11272be8";c.fillRect(x-w/2,y-19,w,22);
+        c.fillStyle=npc.type==="heba"?"#c5efff":"#ffe6a1";c.fillText(name,x,y);
+        c.restore();
+      }
+    }
     effects(run){
       const c=this.ctx,scale=this.px,p=run.player;
       const ring=(x,y,z,r,color,width=1.5)=>{const a=this.screen(x,y,z);
@@ -994,10 +1007,21 @@
       if(run.area==="promotion")this.drawJokerMagic(run);
       if(run.promotion&&run.phase==="playing")this.drawPromotionObjective(run);
       if(run.area==="mine")this.drawMineObjective(run);
+      if(run.area==="valtara")this.drawVendors(run);
       ring(p.x,p.y,.08,.54,p.inv>0?"#fff2a5":"rgba(137,255,224,.82)");
       for(const g of run.gems){
         if(g.weapon||g.armor){const [x,y]=this.screen(g.x,g.y,.4+.09*Math.sin(g.age*5)),s=Math.max(20,scale*.7),icon=this.itemDropIcons[g.weapon||g.armor];
           if(icon)c.drawImage(icon,x-s/2,y-s/2,s,s);else {c.save();c.fillStyle='#25304a';c.strokeStyle='#e6ca84';c.lineWidth=2;c.fillRect(x-s/2,y-s/2,s,s);c.strokeRect(x-s/2,y-s/2,s,s);c.fillStyle='#fff';c.font=`bold ${Math.round(s*.7)}px sans-serif`;c.textAlign='center';c.textBaseline='middle';c.fillText('?',x,y);c.restore();}continue;}
+        if(g.currency){
+          const denomination=window.FiestaHub.currencies[g.currency], gem=g.currency==="gem";
+          const [x,y]=this.screen(g.x,g.y,.4+.09*Math.sin(g.age*5)),r=Math.max(6,scale*.21);
+          c.save();c.translate(x,y);c.beginPath();
+          if(gem){c.moveTo(0,-r);c.lineTo(r*.8,0);c.lineTo(0,r);c.lineTo(-r*.8,0);c.closePath();}
+          else c.ellipse(0,0,r*.85,r,0,0,Math.PI*2);
+          c.fillStyle=denomination.color;c.strokeStyle="#402e29";c.lineWidth=2;c.fill();c.stroke();
+          c.fillStyle="#342a33";c.font="bold "+Math.ceil(r*1.25)+"px Verdana";c.textAlign="center";c.textBaseline="middle";
+          c.fillText(denomination.name[0],0,0);c.restore();continue;
+        }
         if(!g.material)continue;
         const [x,y]=this.screen(g.x,g.y,.32+.09*Math.sin(g.age*5)),size=Math.max(20,scale*.7),icon=this.dropIcons[g.material];
         if(icon){c.drawImage(icon,x-size/2,y-size/2,size,size);c.save();c.font=`bold ${Math.max(9,Math.round(size*.35))}px sans-serif`;c.textAlign="right";c.textBaseline="bottom";c.lineWidth=3;c.strokeStyle="#111";c.fillStyle="#fff";const label=String(g.tier||1);c.strokeText(label,x+size/2,y+size/2);c.fillText(label,x+size/2,y+size/2);c.restore();}

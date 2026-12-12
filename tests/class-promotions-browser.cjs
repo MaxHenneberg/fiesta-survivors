@@ -76,7 +76,7 @@ const point=(page,key)=>page.evaluate(name=>{
 
     if(streamed){
       const client=process.env.FIESTA_CLIENT_DIR||"C:/Program Files (x86)/Glyph/Games/FiestaOnline/DE";
-      const screens=["Rou.PNG","RouCos03.PNG","Job1_Dn01.PNG","EldCem01.PNG","EldGbl01.PNG","EldPri02.PNG","WarBL.png","Job2_Dn01.PNG"];
+      const screens=["Rou.PNG","RouCos03.PNG","Job1_Dn01.PNG","EldCem01.PNG","EldGbl01.PNG","EldPri02.PNG","WarBL.png","Job2_Dn01.PNG","Valtara.png"];
       const manifest=require("../tools/map-files.json");
       const sourceSet=new Set([...Object.values(manifest).flat(),...screens.map(screen=>"resmenu/loading/"+screen)]);
       const sourcePath=path.join(dir,"DE"),binaries=["Job2_Dn01.mp3","Job2_Dn02.mp3","SFX_StickSpin.WAV"];

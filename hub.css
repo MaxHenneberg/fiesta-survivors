@@ -1,0 +1,41 @@
+#hubHud{position:absolute;left:50%;bottom:22px;z-index:3;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 338px);padding:10px 14px 9px;border:1px solid #dcbf7c88;background:#142725f5;box-shadow:0 4px 20px #111c2c75;color:#fff4d8;text-align:center}
+#hubHud h2{color:#f4dfa5;font:700 18px Georgia,serif;margin:0 0 3px}
+#hubWallet,#hubTravelStatus{margin:0;font:12px/1.4 Verdana,Arial,sans-serif}
+#hubTravelStatus:not(:empty){margin-top:6px;color:#c6e7dc}
+.hub-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-top:8px}
+.hub-actions button,#hebaShop button{font:600 12px Verdana,Arial,sans-serif;padding:7px 10px}
+#hebaShop{width:min(552px,calc(100vw - 42px));max-height:calc(100vh - 45px);padding:17px 19px;border:1px solid #ab8e62;color:#fff4d8;background:linear-gradient(145deg,#2c2a36,#171c2d);box-shadow:0 12px 55px #000b}
+#hebaShop::backdrop{background:#0b141abb}
+.heba-heading,.heba-offer{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.heba-heading h2{color:#f4dfa5;margin:0 0 5px}
+.heba-heading p,#hebaWallet,#hebaStatus{margin:0;font:13px/1.4 Verdana,Arial,sans-serif}
+#hebaWallet{padding:9px 0;margin-top:7px;border-bottom:1px solid #dcbf7c60;color:#f4dfa5}
+#hebaOffers{list-style:none;padding:0;margin:6px 0}
+.heba-offer{border-bottom:1px solid #dcbf7c40;padding:10px 0}
+.heba-offer strong,.heba-offer small{display:block}
+.heba-offer small{margin-top:4px;color:#e5ddcb;font:12px/1.4 Verdana,Arial,sans-serif}
+.heba-offer button{flex:none}
+.heba-offer button:disabled{opacity:.7}
+#hebaStatus{min-height:1.4em;color:#d4efad}
+#forge[data-mode="merchant"] #forgeBoard{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:clamp(245px,31vw,334px);aspect-ratio:auto;padding:17px 17px 15px;gap:8px 10px;background:linear-gradient(145deg,#243936,#151e27) !important;border:1px solid #dcbf7c88;box-shadow:0 12px 40px #0008;color:#fff4d8;text-shadow:none}
+#forge[data-mode="merchant"] #forgeBoard canvas{display:none}
+#forge[data-mode="merchant"] :is(#forgeTitle,#forgeSummary,#forgeWallet,#forgeCost,#forgeGuarantee,#forgeAvailability,#forgeResult){position:static;width:auto;grid-column:1/-1;margin:0;text-align:left}
+#forge[data-mode="merchant"] #forgeTitle{grid-row:1;color:#f4dfa5;font:700 20px Georgia,serif;padding:0 24px 8px 0;border-bottom:1px solid #dcbf7c55;text-shadow:none}
+#forge[data-mode="merchant"] #forgeBoard #forgeWeaponSlot{position:static;grid-column:1;grid-row:2;width:46px;height:44px;background:var(--merchant-item) center/32px 32px no-repeat #101d24;border:1px solid #dcbf7c85}
+#forge[data-mode="merchant"] #weaponTooltip{left:60px;top:73px;width:min(230px,calc(100% - 65px))}
+#forge[data-mode="merchant"] #forgeSummary{grid-row:2;align-self:center;padding-left:56px;pointer-events:none;font:14px/1.35 Verdana,Arial,sans-serif}
+#forge[data-mode="merchant"] #forgeStats{color:#c6e7dc;font-size:12px}
+#forge[data-mode="merchant"] #forgeWallet{grid-row:3;padding:9px 10px;background:#1021239c;border:1px solid #dcbf7c38}
+#forgeWalletTitle{margin:0 0 6px;color:#f4dfa5;font:700 12px Verdana,Arial,sans-serif}
+#forgeWalletAmounts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 12px;margin:0}
+#forgeWalletAmounts>div{display:flex;justify-content:space-between;align-items:baseline;gap:4px;padding-block:2px;color:#f4ebd2;font:11px/1.3 Verdana,Arial,sans-serif}
+#forgeWalletAmounts dd{margin:0;font-variant-numeric:tabular-nums;font-weight:700}
+#forge[data-mode="merchant"] #forgeCost{grid-row:4;color:#ffedaf;font:700 14px/1.4 Verdana,Arial,sans-serif}
+#forge[data-mode="merchant"] #forgeGuarantee{grid-row:5;color:#e5ddcb;font:12px/1.25 Verdana,Arial,sans-serif}
+#forge[data-mode="merchant"] #forgeAvailability{grid-row:6;color:#ffcdab;font:12px/1.25 Verdana,Arial,sans-serif}
+#forge[data-mode="merchant"] #forgeResult{grid-row:7;color:#d4efad;font:12px/1.3 Verdana,Arial,sans-serif}
+#forge[data-mode="merchant"] #forgeResult:empty{display:none}
+#forge[data-mode="merchant"] #forgeBoard :is(#enhance,#forgeClose){position:static;grid-row:8;width:auto;min-height:32px;padding:4px 8px;font:700 12px Verdana,Arial,sans-serif}
+#forge[data-mode="merchant"] #forgeBoard #forgeCross{left:auto;right:11px;top:11px;width:25px;height:25px}
+body[data-area="valtara"] :is(.kill-count,#damageMeter,#dash,#skillBar,#pause,#xpBar,#hudExpOrbs,#xpText){display:none}
+@media (max-width:760px){#hubHud{left:auto;right:9px;bottom:15px;transform:none;max-width:calc(100vw - 170px)}}

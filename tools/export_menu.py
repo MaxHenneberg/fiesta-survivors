@@ -57,7 +57,7 @@ def damage_font():
 
 def map_images(only=None):
     maps = {}
-    for area, filename in (('Roumen', 'Rou.DDS'), ('Bay', 'RouCos03.DDS'), ('Moon', 'EldCem01.DDS'), ('Goblin', 'EldGbl01.DDS'), ('Scaffold', 'EldPri02.DDS'), ('Mine', 'WarBL.dds')):
+    for area, filename in (('Roumen', 'Rou.DDS'), ('Bay', 'RouCos03.DDS'), ('Moon', 'EldCem01.DDS'), ('Goblin', 'EldGbl01.DDS'), ('Scaffold', 'EldPri02.DDS'), ('Mine', 'WarBL.dds'), ('Valtara', 'Valtara.dds')):
         if only and area.lower()!=only:
             continue
         path = game.CLIENT / 'resmenu/minimap' / filename
