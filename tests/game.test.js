@@ -16,11 +16,13 @@ function pick(run){
 }
 test("converted Roumen meshes have valid indices, UVs, current materials and distinct KF poses",()=>{
   assert.deepEqual(Object.keys(assets.actors).sort(),[
-    'mage','hunter','fighter','cleric','slime','kebing','bat','mushroom','kingslime','jokerking','youngRoumen','youngElderine','cloverGuard','diamondGuard','timeElf','timeLizard',
+    'mage','hunter','fighter','cleric','slime','kebing','bat','mushroom','kingslime','jokerking','youngRoumen','youngElderine','cloverGuard','diamondGuard','timeElf','timeLizard','ardni','heba',
     'devilwarrior','icemurumuru','stormmurumuru','icecitra','stormcitra','forasworker','foraschief','goblin','goblinmage','goblinking','werebear','prisoner','torturer','karatempler','zombie','ghost','flyingstaff','maracrew','marasailor','maraelite','mara','skeleton','skelarcher','skelknight','skelwarrior'
   ].sort());
   assert(assets.sources.includes("resmap/field/Rou/Rou.shmd"));
   assert(assets.sources.includes("resmap/field/Rou/rou_market.nif"));
+  assert(assets.actors.heba.some(part=>new Set(part.frames.slice(10)).size>3));
+  assert(assets.actors.ardni.some(part=>new Set(part.frames.slice(10)).size>3));
   assert(assets.sources.includes("reschar/JokerTrumpy/JokerTrumpy.nif"));
   assert(assets.maps.promotion.portraits.JokerTrumpy.startsWith("data:image/png;base64,"));
   const nativeHall=assets.maps.promotion.scene.filter(mesh=>mesh.nativeHall);

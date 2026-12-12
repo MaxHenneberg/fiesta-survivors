@@ -32,6 +32,12 @@ const save="fiesta-survivors.gear.v2",screens=["Rou.PNG","RouCos03.PNG","Job1_Dn
         value.Run=class extends Original{constructor(...args){super(...args);window.testRun=this;}};
         Object.defineProperty(window,"FiestaGame",{value,configurable:true});
       }});
+      Object.defineProperty(window,"mountCharacter",{configurable:true,set(value){
+        Object.defineProperty(window,"mountCharacter",{value:(profile,...args)=>{
+          window.testProfile=profile;
+          return value(profile,...args);
+        },configurable:true});
+      }});
       Object.defineProperty(window,"FiestaRenderer",{configurable:true,set(value){
         const Original=value;
         Object.defineProperty(window,"FiestaRenderer",{value:class extends Original{
@@ -82,6 +88,23 @@ const save="fiesta-survivors.gear.v2",screens=["Rou.PNG","RouCos03.PNG","Job1_Dn
     const stored=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),save);
     assert.deepEqual(stored.hub,{wallet:{copper:0,silver:0,gold:0,gem:0},scrolls:["vitality"]});
     assert.equal(stored.weapon,1);
+    await page.setViewportSize({width:1100,height:720});
+    await page.evaluate(()=>{for(const id of FiestaHub.ids)testProfile.hub.wallet[id]=999999;});
+    await page.locator("#hubArdni").press("Space");
+    const wallet=await page.locator("#forgeWallet").evaluate(panel=>{
+      const bounds=panel.getBoundingClientRect(),cost=document.querySelector("#forgeCost").getBoundingClientRect();
+      return {withinPanel:[...panel.querySelectorAll("dt,dd")].every(node=>{
+        const text=node.getBoundingClientRect();
+        return node.scrollWidth<=node.clientWidth&&text.left>=bounds.left&&text.right<=bounds.right;
+      }),separate:bounds.bottom<=cost.top,values:[...panel.querySelectorAll("dd")].map(node=>node.textContent)};
+    });
+    assert(wallet.withinPanel&&wallet.separate);
+    assert.deepEqual(wallet.values,Array(4).fill("999.999"));
+    if(process.env.TEST_VALTARA_SCREEN_DIR){
+      fs.mkdirSync(process.env.TEST_VALTARA_SCREEN_DIR,{recursive:true});
+      await page.screenshot({path:path.join(process.env.TEST_VALTARA_SCREEN_DIR,"ardni-max-1100.png")});
+    }
+    await page.keyboard.press("Escape");
     await page.reload();
     await enter("#selectHunter");
     assert.equal(await page.evaluate(()=>testRun.player.maxHP-FiestaGame.maxHealth(1,"hunter")),12);

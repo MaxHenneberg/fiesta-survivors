@@ -18,6 +18,7 @@ test("the selection manifest excludes all field terrain and the mine tornado", (
   }
   assert(!manifest.roumen.some(file=>file.includes("JokerTrumpy")));
   assert(manifest.valtara.includes("resmap/field/Valtara/Valtara.shbd"));
+  assert(manifest.valtara.includes("resmap/field/Valtara/WalkMesh.nif"));
   assert(manifest.valtara.includes("reschar/IceArdni/IceArdni_idle.kf"));
   assert(manifest.valtara.includes("reschar/IceHeba/IceHeba_idle.kf"));
   assert(manifest.valtara.includes("resmenu/minimap/Valtara.dds"));
@@ -85,7 +86,10 @@ test("cached areas from an earlier split catalog restore empty dictionaries", as
   const scope={};
   vm.runInNewContext(fs.readFileSync(path.join(__dirname,"..","map-cache.js"),"utf8")+";this.cache=FiestaMapCache;",scope);
   const fields=[["field","scene","scene"],["field","nav","nav"],["bossProps",null,"props"]];
-  const values=new Map([["source/map-pack-v1/specialization",fields],["scene",[]],["nav",{}],["props",{}]]);
+  const values=new Map([["source/map-pack-v1/specialization",fields],
+    ["source/map-pack-v1/valtara",[["field","nav","old-nav"]]],
+    ["source/valtara-walkmesh-v2/valtara",[["field","nav","walkmesh-nav"]]],
+    ["scene",[]],["nav",{}],["props",{}],["old-nav",{}],["walkmesh-nav",{terrain:{z:"native"}}]]);
   const db={transaction(){
     const tx={objectStore(){return {get(key){return {result:values.get(key)};}};}};
     queueMicrotask(()=>tx.oncomplete());
@@ -97,4 +101,5 @@ test("cached areas from an earlier split catalog restore empty dictionaries", as
   assert.deepEqual(Object.keys(pack.spellEffects),[]);
   assert.deepEqual(Object.keys(pack.bossProps),[]);
   assert.deepEqual(Object.keys(pack.field),["scene","nav"]);
+  assert.equal((await scope.cache.readPack(db,"source","valtara")).field.nav.terrain.z,"native");
 });

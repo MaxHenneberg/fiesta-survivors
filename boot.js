@@ -19,7 +19,7 @@
   }
   function diskLibrary(record,groups){
     return {
-      valtaraAvailable:record.groups?.valtara?.includes('resmap/field/Valtara/Valtara.shbd')===true,
+      valtaraAvailable:record.groups?.valtara?.includes('resmap/field/Valtara/WalkMesh.nif')===true,
       promotionAvailable:[
         "reschar/MapLinkGate/MapLinkGate3_Root_Idle.kf",
         "reschar/Job2_GamOb_stick-up/Job2_GamOb_stick-up_Dummy02_move6.kf"

@@ -3,7 +3,7 @@ window.mountForge = function mountForge(data, profile, storeGear, sound, getClas
   const dialog = $("forge"), board = $("forgeBoard"), canvas = $("forgeCanvas");
   const ctx = canvas.getContext("2d"), api = window.FiestaForge;
   const images = {}, tints = new Map(), stoneSlots = [];
-  const hub=window.FiestaHub;
+  const hub=window.FiestaHub,walletAmounts=$("forgeWalletAmounts");
   let slot = 0, animation = 0, busy = false, selected=null, merchant=false, opener;
 
   for (const [key, uri] of Object.entries({...data.art,...data.sprites})) {
@@ -59,9 +59,20 @@ window.mountForge = function mountForge(data, profile, storeGear, sound, getClas
     const price=merchant?hub.forgePrice(n,tier()):null;
     $("forgeCost").textContent=n>=api.maxUpgrade?"Höchste Stufe erreicht":merchant?hub.describe(price):material+" T"+tier()+" × 1 · Vorrat "+quantity;
     $("forgeWallet").hidden=!merchant;
-    if(merchant)$("forgeWallet").textContent="Guthaben · "+hub.describe(profile.hub.wallet);
-    $("enhance").disabled=busy||n>=api.maxUpgrade||(merchant?!hub.affordable(profile.hub,price):!quantity||!rules);
-    $("enhance").title=merchant&&n<api.maxUpgrade&&$("enhance").disabled?"Guthaben reicht nicht aus":"";
+    const shortOfFunds=merchant&&n<api.maxUpgrade&&!hub.affordable(profile.hub,price);
+    if(merchant){
+      const icon=itemIcons[selected.id]||(hunter?bowIcon:null)||data.art.weapon;
+      weaponSlot.style.setProperty("--merchant-item",'url("'+icon+'")');
+      walletAmounts.replaceChildren(...hub.ids.map(id=>{
+        const pair=document.createElement("div"),name=document.createElement("dt"),value=document.createElement("dd");
+        name.textContent=hub.currencies[id].name;
+        value.textContent=profile.hub.wallet[id].toLocaleString("de-DE");
+        pair.append(name,value);return pair;
+      }));
+    }
+    $("forgeAvailability").hidden=!shortOfFunds;
+    $("forgeGuarantee").hidden=!merchant||n>=api.maxUpgrade;
+    $("enhance").disabled=busy||n>=api.maxUpgrade||(merchant?shortOfFunds:!quantity||!rules);
 
     stoneSlots.forEach((b,i)=>{
       b.hidden=merchant;
@@ -86,7 +97,7 @@ window.mountForge = function mountForge(data, profile, storeGear, sound, getClas
     opener?.focus();
   }
   function open(purchase=false,source=$("forgeOpen")){
-    merchant=purchase;opener=source;
+    merchant=purchase;opener=source;dialog.dataset.mode=merchant?"merchant":"stones";
     $("forgeTitle").textContent=merchant?"Schmied Ardni":"Verstärkung";
     $("enhance").textContent=merchant?"Kaufen":"Beginnen";
     selected={type:'weapon',id:api.weaponState(profile,getClass()).selected};slot=0;board.dataset.phase="idle";$("forgeResult").textContent="";

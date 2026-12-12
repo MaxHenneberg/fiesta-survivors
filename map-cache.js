@@ -49,7 +49,8 @@ const FiestaMapCache = (() => {
       return [p,r.result];
     }));
   }
-  const packKey=(id,group)=>id+"/"+(group==="shared"?"shared-cues-v2":group==="promotion"?"promotion-room-v2":version)+"/"+group;
+  const packVersions={shared:"shared-cues-v2",promotion:"promotion-room-v2",valtara:"valtara-walkmesh-v2"};
+  const packKey=(id,group)=>id+"/"+(packVersions[group]||version)+"/"+group;
   async function saveParts(db,id,group,parts,signal) {
     const prefix=packKey(id,group),generation=crypto.randomUUID(),fields=[];
     // Publish only the final catalog. Concurrent tabs never mix or expose partial sections.

@@ -112,6 +112,33 @@ def scenery(api, field, view):
     return result
 
 
+def walking_surface(api, field, terrain_heights):
+    # The original rendered plazas and stairs sit above the painted heightmap.
+    # Sample the separate native walk mesh for actors and camera elevation.
+    data = api.read(field/'WalkMesh.nif')
+    shape = next(part for part in data.blocks if isinstance(part, api.N.NiTriStrips))
+    transform = np.array(shape.get_transform(data.roots[0]).as_list())
+    points = np.array([[v.x,v.y,v.z,1] for v in shape.data.vertices]) @ transform
+    points[:,:2] /= 50
+    surface = np.full(terrain_heights.shape, -np.inf)
+    for indices in shape.data.get_triangles():
+        a,b,c = points[list(indices),:3]
+        u,v = b-a,c-a
+        det = u[0]*v[1]-u[1]*v[0]
+        if abs(det) < 1e-8:
+            continue
+        low = np.maximum(np.ceil(np.minimum(np.minimum(a,b),c)[:2]).astype(int),VIEW[:2])
+        high = np.minimum(np.floor(np.maximum(np.maximum(a,b),c)[:2]).astype(int),VIEW[2:])
+        if np.any(low > high):
+            continue
+        x,y = np.meshgrid(np.arange(low[0],high[0]+1),np.arange(low[1],high[1]+1))
+        s = ((x-a[0])*v[1]-(y-a[1])*v[0])/det
+        t = (u[0]*(y-a[1])-u[1]*(x-a[0]))/det
+        z = np.where((s>=-1e-8)&(t>=-1e-8)&(s+t<=1+1e-8),a[2]+s*u[2]+t*v[2],-np.inf)
+        surface[y,x] = np.maximum(surface[y,x],z)
+    return np.where(np.isfinite(surface),surface,terrain_heights)
+
+
 def export(api):
     field = api.CLIENT/'resmap/field/Valtara'
     file = field/'Valtara.HTD'
@@ -119,7 +146,8 @@ def export(api):
     heights = np.frombuffer(file.read_bytes(),dtype='<f4',offset=4,count=257**2).reshape(257,257)
     scene = terrain(api,field,heights,VIEW,ORIGIN)
     scene.extend(scenery(api,field,VIEW))
-    nav = navigation(api,field,[],heights,VIEW,RECT,ORIGIN,SPAWN)
+    walk_heights = walking_surface(api,field,heights)
+    nav = navigation(api,field,[],walk_heights,VIEW,RECT,ORIGIN,SPAWN)
     nav['vendors'] = [dict(type=kind,x=(x-ORIGIN[0])/50,y=(y-ORIGIN[1])/50,
                            h=2.3,z=0,angle=0,seed=0,stationary=True) for kind,x,y in VENDORS]
     nav['mapOrigin'] = dict(x=ORIGIN[0]/50,y=ORIGIN[1]/50)
