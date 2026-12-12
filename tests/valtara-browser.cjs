@@ -84,7 +84,7 @@ const save="fiesta-survivors.gear.v2",screens=["Rou.PNG","RouCos03.PNG","Job1_Dn
     assert(await page.locator("#enhance").isDisabled());
     await page.keyboard.press("Escape");
     assert(await page.locator("#forge").isHidden());
-    assert.match(await page.locator("#hubWallet").innerText(),/0 Kupfer/);
+    await page.waitForFunction(()=>document.querySelector("#hubWallet").textContent.startsWith("0 Kupfer ·"));
     const stored=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),save);
     assert.deepEqual(stored.hub,{wallet:{copper:0,silver:0,gold:0,gem:0},scrolls:["vitality"]});
     assert.equal(stored.weapon,1);
