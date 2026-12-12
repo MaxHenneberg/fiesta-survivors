@@ -6,7 +6,7 @@ try{fs.mkdirSync(screens,{recursive:true});for(const viewport of [{width:1100,he
   const page=await browser.newPage({viewport}),errors=[];page.on("pageerror",e=>errors.push(e.message));
   await page.setContent(fs.readFileSync(path.join(root,"index.html"),"utf8"));await page.evaluate(config=>{window.FiestaBalance=config},require('../balancing'));
   for(const name of ["style.css","character.css"])await page.addStyleTag({path:path.join(root,name)});
-  for(const name of ["armor-data.js","forge.js","character.js"])await page.addScriptTag({path:path.join(root,name)});
+  for(const name of ["armor-data.js","hub.js","forge.js","character.js"])await page.addScriptTag({path:path.join(root,name)});
   const art=window.FIESTA_ASSETS.character;
   await page.evaluate(art=>{document.querySelector('#welcome').hidden=true;document.querySelector('#title').hidden=false;window.testProfile=FiestaForge.fresh();testProfile.armor=Array.from({length:20},(_,i)=>i+1);testProfile.hunter.armor=[10];testProfile.hunter.bows.push('battlebow','crossbow');testProfile.pets=['honeying','puppet'];window.saved=null;window.selected='mage';mountCharacter(testProfile,()=>window.saved=JSON.stringify(testProfile),()=>{},art,null,()=>({level:1,hp:80,maxHP:80,damage:16+FiestaForge.weaponBonus(testProfile,selected)}),()=>selected);},art);
   await page.locator('#characterOpen').click();await page.locator('#gearPageNext').click();await page.locator('#gearPageNext').click();await page.getByRole('button',{name:'Alte Rüstung Stufe 20',exact:true}).click();

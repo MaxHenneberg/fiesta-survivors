@@ -21,7 +21,7 @@ def terrain(api, field, heights, view, origin=ORIGIN):
     config = field / (field.name + '.ini')
     api.sources.add(config.relative_to(api.CLIENT).as_posix())
     settings = config.read_text(encoding='latin1')
-    files = {p.name.lower(): p for directory in [field, field.parent.parent / 'fieldTexture']
+    files = {p.name.lower(): p for directory in [field, field.parent.parent / 'fieldTexture', field / 'mask'] if directory.is_dir()
              for p in directory.iterdir() if p.is_file()}
 
     def load(filename, mode):

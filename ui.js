@@ -7,10 +7,15 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
     document.body.classList.add('native-menu');
   }
   let nav=mapLoader?null:new Harbor(FIESTA_ASSETS.nav),area='roumen',selectedClass='mage';const run=new Run(nav);run.hunterClips=FIESTA_ASSETS.hunterAttack?.skills;run.meleeClips=FIESTA_ASSETS.meleeAttack;
-  const forge=FiestaForge,profileKey="fiesta-survivors.gear.v2";
+  const forge=FiestaForge,hub=FiestaHub,profileKey="fiesta-survivors.gear.v2";
   let profile=forge.fresh(),settled=false;
   try{profile=forge.restore(JSON.parse(localStorage.getItem(profileKey)));}catch{}
   function storeGear(){try{localStorage.setItem(profileKey,JSON.stringify(profile));return true;}catch{$("record").textContent="Ausrüstung kann in diesem Browser nicht dauerhaft gespeichert werden.";}}
+  run.onCurrencyPickup=id=>{
+    if(!hub.credit(profile.hub,id))return;
+    run.currencies[id]=(run.currencies[id]||0)+1;
+    storeGear();run.events.push("currency:"+id);
+  };
   run.onArmorDrop=(current,enemy)=>{
     const gear=forge.classGear(profile,current.classId);
     const drop=forge.armorDrop(current.classId,current.area||'roumen',gear.armorItems,current.gems.filter(g=>g.armor).map(g=>g.armor),current.random,current.time,enemy.type===FiestaBalance.maps[current.area||'roumen'].mob.spawn.boss);if(!drop)return;
@@ -54,17 +59,27 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
     document.querySelector(".kit").textContent=(rank?rank+". Spezialisierung":"Stufe 1")+" · "+state.catalog[state.selected].name+" +"+gear.weapon;
   }
   function characterStats(){
-    if(run.phase!=="ready")return {level:run.level,hp:run.player.hp,maxHP:run.player.maxHP,damage:run.basicDamage()*(1+run.jewelry.damage/100)};
+    if(run.phase!=="ready")return {level:run.level,hp:run.player.hp,maxHP:run.player.maxHP,damage:run.basicDamage()*(1+run.jewelry.damage/100)*(1+run.scrolls.damage/100)};
     const {damage,hp}=forge.jewelryStats(profile,selectedClass);
     const settings=FiestaBalance.player,hunter=selectedClass==="hunter";
-    const maxHP=FiestaGame.maxHealth(1,selectedClass,hp);
+    const scrolls=hub.buffs(profile.hub),maxHP=FiestaGame.maxHealth(1,selectedClass,hp+scrolls.hp);
     const baseWeapon=settings.weapon_power[{mage:'shortstaff',hunter:'shortbow',fighter:'shortsword',cleric:'shortmace'}[selectedClass]];
     const weapon=baseWeapon+forge.weaponBonus(profile,selectedClass);
     const modifier=selectedClass==='mage'?settings.skills.mage.power_weapon_modifier:settings.skills[selectedClass].basic_weapon_modifier;
-    return {level:1,hp:maxHP,maxHP,damage:weapon*modifier*(1+damage/100)};
+    return {level:1,hp:maxHP,maxHP,damage:weapon*modifier*(1+damage/100)*(1+scrolls.damage/100)};
   }
-  const character=mountCharacter(profile,storeGear,()=>{const gear=forge.classGear(profile,selectedClass),bonus=forge.weaponBonus(profile,selectedClass);run.armorLevel=gear.equippedArmor;run.armorEquipment=gear.equippedArmorSlots;run.player.defense=forge.armorDefense(profile,selectedClass);run.weaponId=forge.weaponState(profile,selectedClass).selected;run.weaponType=forge.weaponType(forge.weaponState(profile,selectedClass).selected)==='crossbow'?'crossbow':'bow';if(run.phase!=="ready"){run.player.power+=bonus-(run.weaponBonus||0);run.weaponBonus=bonus;run.weaponLevel=gear.weapon;run.setJewelry(forge.jewelryStats(profile,selectedClass));run.petSystem.start(run,profile.pet);}else updateClassTitle();},FIESTA_ASSETS.character,FIESTA_ASSETS.forge.art.weapon,characterStats,()=>selectedClass,FIESTA_ASSETS);
-  function bank(){if(run.bossOnly||run.promotion||settled||run.time<=0)return;settled=true;forge.collect(profile,run.materials);storeGear();}
+  function refreshActiveGear(){
+    const gear=forge.classGear(profile,selectedClass),bonus=forge.weaponBonus(profile,selectedClass);
+    run.armorLevel=gear.equippedArmor;run.armorEquipment=gear.equippedArmorSlots;run.player.defense=forge.armorDefense(profile,selectedClass);
+    run.weaponId=forge.weaponState(profile,selectedClass).selected;
+    run.weaponType=forge.weaponType(run.weaponId);
+    if(run.phase==="ready"){updateClassTitle();return;}
+    run.player.power+=bonus-(run.weaponBonus||0);run.weaponBonus=bonus;run.weaponLevel=gear.weapon;
+    run.setJewelry(forge.jewelryStats(profile,selectedClass),area==="valtara");
+    run.petSystem.start(run,profile.pet);
+  }
+  const character=mountCharacter(profile,storeGear,refreshActiveGear,FIESTA_ASSETS.character,FIESTA_ASSETS.forge.art.weapon,characterStats,()=>selectedClass,FIESTA_ASSETS);
+  function bank(){if(run.area==="valtara"||run.bossOnly||run.promotion||settled||run.time<=0)return;settled=true;forge.collect(profile,run.materials);storeGear();}
   const bossOnlyToggle=$("bossOnly"),bossOnlyKey="fiesta-survivors.dev.bossOnly";
   try{bossOnlyToggle.checked=localStorage.getItem(bossOnlyKey)==="1";}catch{}
   bossOnlyToggle.onchange=()=>{
@@ -97,14 +112,19 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
   };
   function loot(){
     const bags=[[1,run.materials],...Object.entries(run.materials.byTier||{})];
-    return bags.flatMap(([tier,bag])=>forge.names.filter(n=>bag[n]>0).map(n=>bag[n]+" "+n+(tier>1?" T"+tier:""))).join(" · ")||"Keine Steine gesammelt";
+    const stones=bags.flatMap(([tier,bag])=>forge.names.filter(n=>bag[n]>0).map(n=>bag[n]+" "+n+(tier>1?" T"+tier:"")));
+    return [...stones,hub.describe(run.currencies)].filter(Boolean).join(" · ")||"Keine Beute gesammelt";
   }
   document.documentElement.style.setProperty('--fiesta-forge-icon',`url("${FIESTA_ASSETS.forge.art.weapon}")`);
-  mountForge(FIESTA_ASSETS.forge,profile,storeGear,sound,()=>selectedClass,FIESTA_ASSETS.character?.bowIcon,{...FIESTA_ASSETS.dropIcons,...FIESTA_ASSETS.armorIcons},character);
+  const forgePanel=mountForge(FIESTA_ASSETS.forge,profile,()=>{
+    const saved=storeGear();
+    if(area==="valtara")refreshActiveGear();
+    return saved;
+  },sound,()=>selectedClass,FIESTA_ASSETS.character?.bowIcon,{...FIESTA_ASSETS.dropIcons,...FIESTA_ASSETS.armorIcons},character);
   const pressed=new Set();let last=0,lastPhase="",toastTime=0,muted=false,best=0,renderer;
   const clock=n=>Math.floor(n/60)+":"+String(Math.floor(n%60)).padStart(2,"0");
   try{best=Number(localStorage.getItem("fiesta-survivors.best.v2"))||0;muted=localStorage.getItem("fiesta-survivors.muted")==="1";}catch{}
-  const areaNames={roumen:"Roumen",bay:"Bucht der Gier",specialization:"Schattenverlies",moon:"Mondscheingrab",goblin:"Goblinlager",scaffold:"Schafottplatz",mine:"Teufelsmine",promotion:"Zwischen Zeit und Raum"};
+  const areaNames={valtara:"Valtara",roumen:"Roumen",bay:"Bucht der Gier",specialization:"Schattenverlies",moon:"Mondscheingrab",goblin:"Goblinlager",scaffold:"Schafottplatz",mine:"Teufelsmine",promotion:"Zwischen Zeit und Raum"};
   const music=new Audio();music.loop=true;music.volume=.19;
   function sound(name){if(!muted&&media[name]){const a=new Audio(media[name]);a.volume=.26;a.play().catch(()=>{});}}
   function syncAudio(){const text=muted?"Ton einschalten":"Ton ausschalten";$("audio").title=text;$("audio").setAttribute("aria-label",text);$("audio").setAttribute("aria-pressed",String(!muted));$("audio").style.opacity=muted?".65":"1";
@@ -125,14 +145,18 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
     $("world").setAttribute("aria-label","3D-Spielwelt: "+name);
   }
   function launch(){
-    const gear=forge.classGear(profile,selectedClass);clearInput();settled=false;run.start(forge.weaponBonus(profile,selectedClass),gear.weapon,forge.armorDefense(profile,selectedClass),selectedClass,forge.weaponType(forge.weaponState(profile,selectedClass).selected)==='crossbow'?'crossbow':'bow',{bossOnly:bossOnlyToggle.checked,jewelry:forge.jewelryStats(profile,selectedClass)});run.armorLevel=gear.equippedArmor;run.armorEquipment=gear.equippedArmorSlots;run.weaponId=forge.weaponState(profile,selectedClass).selected;run.petSystem.start(run,profile.pet);sound("start");
-    const track=area==="promotion"?media.promotionHallMusic:area==="mine"?media.mineMusic:area==="moon"?media.moonMusic:area==="goblin"?media.goblinMusic:media.music;
+    const gear=forge.classGear(profile,selectedClass);clearInput();settled=false;run.start(forge.weaponBonus(profile,selectedClass),gear.weapon,forge.armorDefense(profile,selectedClass),selectedClass,forge.weaponType(forge.weaponState(profile,selectedClass).selected)==='crossbow'?'crossbow':'bow',{bossOnly:area!=="valtara"&&bossOnlyToggle.checked,jewelry:forge.jewelryStats(profile,selectedClass),scrolls:hub.buffs(profile.hub)});run.armorLevel=gear.equippedArmor;run.armorEquipment=gear.equippedArmorSlots;run.weaponId=forge.weaponState(profile,selectedClass).selected;run.petSystem.start(run,profile.pet);sound("start");
+    if(area==="valtara"){
+      hubTarget=null;renderer.hubTarget=null;$("hubTravelStatus").textContent="";
+    }
+    const track=area==="valtara"?media.valtaraMusic:area==="promotion"?media.promotionHallMusic:area==="mine"?media.mineMusic:area==="moon"?media.moonMusic:area==="goblin"?media.goblinMusic:media.music;
     startMusic(track);renderer.forceCamera=true;
     if(area==="promotion")showAreaName("Kartenhalle");
     document.querySelector('.stats-label span').textContent=forge.classTitle(profile,selectedClass).toUpperCase();
     if(area==="promotion")clearToast();
     else toast(area==="roumen"?"Der Hafenmarkt":areaNames[area],2);
     sync();
+    if(area==="valtara")$("hubHeba").focus();
   }
   function releaseArea(){
     if(!mapLoader)return;
@@ -142,6 +166,51 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
   }
   function home(){bank();clearInput();releaseArea();run.reset();sync();}
   function pause(){clearInput();run.pause();sync();}
+  const hebaShop=$("hebaShop"),hubButtons={heba:$("hubHeba"),ardni:$("hubArdni")};
+  const merchantNames={heba:"Heba",ardni:"Schmied Ardni"};
+  let hubTarget,shopOpener;
+  function refreshHeba(){
+    $("hebaWallet").textContent=hub.describe(profile.hub.wallet);
+    const list=$("hebaOffers");
+    list.replaceChildren();
+    for(const [id,offer] of Object.entries(hub.scrolls)){
+      const row=document.createElement("li"),copy=document.createElement("div"),name=document.createElement("strong"),detail=document.createElement("small"),buy=document.createElement("button");
+      const owned=profile.hub.scrolls.includes(id),affordable=hub.affordable(profile.hub,offer.price);
+      row.className="heba-offer";name.textContent=offer.name;
+      detail.textContent=offer.detail+" · "+hub.describe(offer.price);
+      buy.className="secondary";buy.type="button";buy.disabled=owned||!affordable;
+      buy.textContent=owned?"Aktiv":affordable?"Kaufen":"Guthaben fehlt";
+      buy.setAttribute("aria-label",offer.name+" "+(owned?"ist aktiv":affordable?"kaufen":"· Guthaben fehlt"));
+      buy.onclick=()=>{
+        if(!hub.buyScroll(profile.hub,id))return;
+        const saved=storeGear();
+        $("hebaStatus").textContent=offer.name+" ist für alle Klassen aktiv."+(saved?"":" Der Browser konnte den Kauf nicht speichern.");
+        run.scrolls=hub.buffs(profile.hub);
+        run.player.speed=FiestaBalance.player.movement.speed*(1+run.scrolls.speed);
+        run.setJewelry(forge.jewelryStats(profile,selectedClass),true);
+        $("hubWallet").textContent=hub.describe(profile.hub.wallet);
+        refreshHeba();hebaShop.querySelector("button").focus();
+      };
+      copy.append(name,detail);row.append(copy,buy);list.append(row);
+    }
+  }
+  hebaShop.addEventListener("close",()=>shopOpener?.focus());
+  function visitVendor(type,opener=hubButtons[type]){
+    const merchant=nav?.vendors?.find(v=>v.type===type);
+    if(!merchant)return;
+    if(Math.hypot(run.player.x-merchant.x,run.player.y-merchant.y)>2.7){
+      run.walkToVendor(merchant);
+      hubTarget=type;renderer.hubTarget=type;
+      $("hubTravelStatus").textContent="Auf dem Weg zu "+merchantNames[type]+".";
+      return;
+    }
+    clearInput();run.hubPath=[];hubTarget=null;renderer.hubTarget=null;
+    $("hubTravelStatus").textContent="";
+    if(type==="ardni"){forgePanel.open(true,opener);return;}
+    shopOpener=opener;$("hebaStatus").textContent="";refreshHeba();hebaShop.showModal();
+  }
+  for(const [type,control] of Object.entries(hubButtons))control.onclick=()=>visitVendor(type);
+  $("hubTravel").onclick=()=>{home();worldmap.open();};
   const promotionAccess=()=>forge.specialization(profile,selectedClass)>0
     ?null:"Schließe mit dieser Klasse das Schattenverlies für die erste Spezialisierung ab.";
   const worldmap=FiestaWorldMap.create({assets:FIESTA_ASSETS.worldmap,
@@ -155,21 +224,22 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
     if(entering)return;
     if(id==="mine"&&forge.mineAccess(profile,selectedClass))return;
     if(id==="promotion"&&promotionAccess())return;
+    const needsHubAssets=id==="valtara"&&(mapLoader?mapLoader.valtaraAvailable===false:!FIESTA_ASSETS.maps?.valtara?.nav.vendors);
     const needsQuestAssets=id==='promotion'&&(mapLoader?mapLoader.promotionAvailable===false:(!FIESTA_ASSETS.maps?.promotion?.nav.rouletteDice||!FIESTA_ASSETS.spellEffects?.promotionPortal));
     if(['moon','goblin','scaffold'].includes(id)&&!forge.shadowClearedFor(profile,selectedClass))return;
-    if(mapLoader||needsQuestAssets){
+    if(mapLoader||needsQuestAssets||needsHubAssets){
       entering=true;
       const panel=$("mapLoading"),img=$("mapLoadingImage"),state=$("mapLoadingState"),retry=$("mapRetry"),back=$("mapBack");
       let artUrl;
       const close=()=>{img.removeAttribute("src");if(artUrl)URL.revokeObjectURL(artUrl);panel.close();entering=false;};
       retry.hidden=back.hidden=true;$("mapLoadingName").textContent=areaNames[id];
       state.textContent="Gebiet wird geladen …";img.hidden=true;
-      panel.classList.toggle("map-loading-message",needsQuestAssets);
+      panel.classList.toggle("map-loading-message",needsQuestAssets||needsHubAssets);
       panel.showModal();
       panel.oncancel=e=>e.preventDefault();
       retry.textContent="Erneut versuchen";
-      if(needsQuestAssets){
-        state.textContent="Lies deinen Fiesta-Ordner erneut ein, um den originalen Rouletteraum, das Fiesta-Portal und die Originalmodelle der Aufstiegsquest zu laden.";
+      if(needsQuestAssets||needsHubAssets){
+        state.textContent=needsHubAssets?"Lies deinen Fiesta-Ordner erneut ein, um die Originalkarte und Händler von Valtara zu laden. Dein Spielstand bleibt erhalten.":"Lies deinen Fiesta-Ordner erneut ein, um den originalen Rouletteraum, das Fiesta-Portal und die Originalmodelle der Aufstiegsquest zu laden.";
         retry.textContent="Fiesta-Ordner neu einlesen";
         retry.hidden=back.hidden=false;retry.focus();
         retry.onclick=()=>{close();$("reimport").click();};
@@ -208,16 +278,16 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
     const phase=run.phase,options=$("options");
     options.replaceChildren();
     const location=area==='roumen'?'HAFENMARKT':areaNames[area].toUpperCase();
-    const runLoot=run.bossOnly?"Übungskampf ohne Beute oder Fortschritt.":run.promotion?"":"Beute: "+loot()+".";
+    const runLoot=run.bossOnly?"Übungskampf ohne Beute oder Fortschritt.":"Beute: "+loot()+".";
     let info={
       upgrade:["STUFE "+run.level,"Wähle eine Fähigkeit","Eine dieser Fähigkeiten begleitet dich durch den restlichen Kampf."],
-      paused:[location,"Pause",run.promotion?run.promotionObjective():run.bossOnly?runLoot:"Gesammelte Beute: "+loot()],
+      paused:[location,"Pause",run.promotion?(run.promotionObjective()+" Gesammelte Beute: "+loot()):run.bossOnly?runLoot:"Gesammelte Beute: "+loot()],
       lost:[location,"Gefallen","Du hast "+clock(run.time)+" überlebt und "+run.kills+" Gegner besiegt. "+runLoot],
       won:[location,area==='specialization'?"Schatten bezwungen":area==='bay'?"Bucht verteidigt":area==='moon'?"Zombiekönig bezwungen":area==='goblin'?"Goblinkönig bezwungen":area==='scaffold'?"Folterkönig bezwungen":area==='mine'?"Die Foras sind frei":"Roumen ist gerettet",(bossDefinition().name+" ist gefallen. ")+run.kills+(run.kills===1?" besiegter Gegner in ":" besiegte Gegner in ")+clock(run.time)+". "+runLoot+run.bossRewards.map(text=>" "+text).join("")]
     }[phase];if(!info)return;
     if(area==="promotion"&&phase==="won"){
       info=[location,run.bossOnly?"Glücksspielkönig bezwungen":"Aufstiegsquest abgeschlossen",
-        run.bossOnly?runLoot:"Roumen und Elderine sind in Sicherheit. "+(run.bossRewards[0]||"Diese Klasse hat ihre zweite Spezialisierung bereits erhalten.")];
+        run.bossOnly?runLoot:"Roumen und Elderine sind in Sicherheit. "+(run.bossRewards[0]||"Diese Klasse hat ihre zweite Spezialisierung bereits erhalten.")+" "+runLoot];
     }
     if(area==="promotion"&&phase==="lost"&&run.promotion?.fallen)
       info=[location,"Verteidigung gescheitert",run.promotion.fallen+" ist gefallen. Halte in der nächsten Runde die Angreifer von beiden Verbündeten fern."];
@@ -235,12 +305,15 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
     }else{
       button(phase==="paused"?"Weiterspielen":"Erneut spielen",phase==="paused"?pause:launch,true);
       if(phase==="paused")button("Charakter & Ausrüstung",character.open);
+      if(phase==="lost"||phase==="won")button("Nach Valtara",()=>{home();enterArea("valtara");});
       button(phase==="paused"&&!run.bossOnly?(run.promotion?"Aufstiegsquest verlassen":"Run beenden & Beute sichern"):"Zur Charakterauswahl",home);
     }
     options.querySelector("button")?.focus({preventScroll:true});
   }
   function sync(){
     const phase=run.phase,title=phase==="ready",show=["upgrade","paused","lost","won"].includes(phase);
+    document.body.dataset.area=title?"":area;
+    $("hubHud").hidden=title||area!=="valtara";
     document.body.dataset.mode=title?"title":"game";$("title").hidden=!title;$("title-foot").hidden=!title;
     $("hud").hidden=title;$("pause").hidden=phase!=="playing";$("bottom").hidden=title||show;$("overlay").hidden=!show;
     $("toast").hidden=title||show;
@@ -267,6 +340,11 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
   }
   window.addEventListener("keydown",e=>{
     if(e.ctrlKey||e.metaKey||e.altKey)return;
+    if(area==="valtara"&&e.code==="Space"&&e.target?.closest?.("button"))return;
+    if(area==="valtara"&&run.phase==="playing"&&(!$("forge").hidden||hebaShop.open))return;
+    if(area==="valtara"&&run.phase==="playing"&&(e.code==="Escape"||e.code==="KeyP")){
+      if(e.code==="Escape"&&!e.repeat)home();return;
+    }
     if(run.phase==="upgrade" && /^[123]$/.test(e.key)){e.preventDefault();choose(+e.key-1);return;}
     if(e.code==="Escape"||e.code==="KeyP"){
       if(run.phase==="playing"||run.phase==="paused"){e.preventDefault();if(!e.repeat)pause();}return;
@@ -277,16 +355,25 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
       if(e.key==="Enter"&&document.activeElement?.tagName!=="BUTTON"){e.preventDefault();run.spinTimeWheel();return;}
     }
     if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","Space","KeyW","KeyA","KeyS","KeyD"].includes(e.code)){
-      e.preventDefault();pressed.add(e.code);if(e.code==="Space"&&!e.repeat)run.dash();
+      e.preventDefault();pressed.add(e.code);if(e.code==="Space"&&!e.repeat&&area!=="valtara")run.dash();
     }
   });
   window.addEventListener("keyup",e=>pressed.delete(e.code));
-  function inactive(){if(run.phase==="playing")pause();else clearInput();}
+  function inactive(){if(run.phase==="playing"&&area!=="valtara")pause();else clearInput();}
   window.addEventListener("blur",inactive);document.addEventListener("visibilitychange",()=>{if(document.hidden)inactive();});
   const canvas=$("world"),wheelButtons=[...$("promotionSectors").querySelectorAll("button")];
   wheelButtons.forEach((button,index)=>button.onclick=()=>run.chooseTimeSector(index));
   $("promotionSpin").onclick=()=>run.spinTimeWheel();
   canvas.addEventListener("pointerup",event=>{
+    if(area==="valtara"&&run.phase==="playing"){
+      const rect=canvas.getBoundingClientRect();
+      const merchant=nav?.vendors?.find(v=>{
+        const [x,y]=renderer.screen(v.x,v.y,1.35);
+        return Math.hypot(event.clientX-rect.x-x,event.clientY-rect.y-y)<34;
+      });
+      if(merchant)visitVendor(merchant.type);
+      return;
+    }
     if(run.promotion?.phase!=="roulette")return;
     const rect=canvas.getBoundingClientRect();
     const [x,y]=[event.clientX-rect.x,event.clientY-rect.y];
@@ -305,7 +392,7 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
     if(e.shiftKey&&document.activeElement===b[0]){e.preventDefault();b.at(-1).focus();}else if(!e.shiftKey&&document.activeElement===b.at(-1)){e.preventDefault();b[0].focus();}});
   const map=$("map").getContext("2d"),mapBase=document.createElement("canvas");
   const mapImages={},mapMarker=new Image();
-  if(!mapLoader)for(const id of ['roumen','bay','moon','goblin','scaffold','mine']){
+  if(!mapLoader)for(const id of ['roumen','bay','moon','goblin','scaffold','mine','valtara']){
     const url=FIESTA_ASSETS.menu['minimap'+id[0].toUpperCase()+id.slice(1)];
     if(url){const img=mapImages[id]=new Image();img.src=url;}
   }
@@ -422,6 +509,7 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
   }
   $("damageReset").onclick=()=>{run.resetDamageMeter();updateDamageMeter();};
   function hud(){
+    if(area==="valtara"){updateHub();return;}
     updateSkills();updateDamageMeter();
     const p=run.player,hp=Math.max(0,Math.min(100,p.hp/p.maxHP*100)),xp=run.level>=Object.keys(FiestaBalance.character).length?100:Math.max(0,Math.min(100,run.xp/run.need*100));
     displayHealth($("hpProgress"), $("hpText"), p.hp, p.maxHP);
@@ -489,12 +577,40 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
       if(run.boss&&run.boss.hp>0){map.fillStyle="#ff9679";map.fillRect((run.boss.x-nav.x)/nav.step/nav.w*size-2,size-(run.boss.y-nav.y)/nav.step/nav.h*size-2,5,5);}
     }
   }
+  function updateHub(){
+    $("hubWallet").textContent=hub.describe(profile.hub.wallet);
+    document.querySelector(".quest-timer").hidden=true;
+    const player=run.player;
+    displayHealth($("hpProgress"),$("hpText"),player.hp,player.maxHP);
+    $("hpBar").style.width="100%";$("level").textContent=run.level;$("xpText").textContent="";
+    const mapImage=mapImages.valtara;
+    map.fillStyle="#162a36";map.fillRect(0,0,138,138);
+    const origin=nav.mapOrigin,scale=(mapImage?.naturalWidth||512)/256;
+    const px=x=>(x+origin.x)*scale,py=y=>(256-y-origin.y)*scale;
+    const x=px(player.x),y=py(player.y);
+    if(mapImage?.complete&&mapImage.naturalWidth)map.drawImage(mapImage,x-69,y-69,138,138,0,0,138,138);
+    if(mapMarker.complete&&mapMarker.naturalWidth)map.drawImage(mapMarker,59,60.5,20,17);
+    for(const v of nav.vendors){
+      const close=Math.hypot(player.x-v.x,player.y-v.y)<=2.7;
+      const label=close?(v.type==="heba"?"Hebas Schriftrollen":"Bei Ardni verstärken"):(v.type==="heba"?"Zu Heba":"Zum Schmied");
+      if(hubButtons[v.type].textContent!==label)hubButtons[v.type].textContent=label;
+      const tx=clamp(69+px(v.x)-x,8,130),ty=clamp(69+py(v.y)-y,8,130);
+      map.fillStyle=v.type==="heba"?"#a7edff":"#ffd15a";
+      map.beginPath();map.arc(tx,ty,4,0,Math.PI*2);map.fill();
+    }
+    if(hubTarget&&!run.hubPath.length){
+      const merchant=nav.vendors.find(v=>v.type===hubTarget);
+      const close=Math.hypot(player.x-merchant.x,player.y-merchant.y)<=2.7;
+      $("hubTravelStatus").textContent=close?merchantNames[hubTarget]+" ist in Reichweite.":"";
+      hubTarget=null;renderer.hubTarget=null;
+    }
+  }
   let hudClock=0;
   function frame(now){
     const dt=last?Math.min(.10,(now-last)/1000):.016;last=now;
     // The full-screen loading dialog covers the terrace while conversion and uploads run.
     if(entering){requestAnimationFrame(frame);return;}
-    if(run.phase==="playing"){
+    if(run.phase==="playing"&&!(area==="valtara"&&(!$("forge").hidden||hebaShop.open))){
       const n=Math.ceil(dt/(1/50));for(let i=0;i<n;i++)run.tick(dt/n,controls());
       for(const event of run.events.splice(0)){
         if(event==="promotion-portal")clearToast();
@@ -511,6 +627,7 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
         if(event==="mine-finish")toast("Der Foras-Häuptling dankt dir.",3);
         if(event==="wave")toast("Welle "+run.wave);if(event==="boss")toast(bossDefinition().name+" erscheint!");
         if(event.startsWith("jewelry:"))toast(event.slice(8)+" erhalten");
+        if(event.startsWith("currency:"))toast("+1 "+hub.currencies[event.slice(9)].name,1.1);
         if(event.startsWith("stone:"))toast("+1 "+event.slice(6),1.1);
         if(event.startsWith("armor:"))toast((forge.armorCatalog.items[event.slice(6)]?.name||"Rüstung")+" gefunden",1.5);
       }

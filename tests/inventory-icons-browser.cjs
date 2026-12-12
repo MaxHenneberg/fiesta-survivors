@@ -5,7 +5,7 @@ const root=path.resolve(__dirname,'..');
     const page=await browser.newPage({viewport}),errors=[];page.on('pageerror',e=>errors.push(e.message));
     await page.setContent(fs.readFileSync(path.join(root,'index.html'),'utf8'));await page.evaluate(config=>{window.FiestaBalance=config},require('../balancing'));
     for(const n of ['style.css','character.css'])await page.addStyleTag({path:path.join(root,n)});
-    for(const n of ['armor-data.js','forge.js','character.js'])await page.addScriptTag({path:path.join(root,n)});
+    for(const n of ['armor-data.js','hub.js','forge.js','character.js'])await page.addScriptTag({path:path.join(root,n)});
     await page.evaluate(()=>{
       document.querySelector('#welcome').hidden=true;document.querySelector('#title').hidden=false;
       window.profile=FiestaForge.fresh();window.chosen='mage';

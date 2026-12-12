@@ -15,7 +15,7 @@ const {character,armorIcons,dropIcons}=window.FIESTA_ASSETS;
       await page.setContent(fs.readFileSync(path.join(root,'index.html'),'utf8'));
       await page.evaluate(config=>window.FiestaBalance=config,require('../balancing'));
       for(const f of ['style.css','character.css'])await page.addStyleTag({path:path.join(root,f)});
-      for(const f of ['armor-data.js','forge.js','pets.js','character.js'])await page.addScriptTag({path:path.join(root,f)});
+      for(const f of ['armor-data.js','hub.js','forge.js','pets.js','character.js'])await page.addScriptTag({path:path.join(root,f)});
       await page.evaluate(({art,armorIcons,dropIcons})=>{
         document.querySelector('#welcome').hidden=true;
         document.querySelector('#title').hidden=false;

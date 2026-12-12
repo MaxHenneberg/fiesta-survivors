@@ -3,10 +3,10 @@
   const $=id=>document.getElementById(id);
   const media={forgeSlot:"ressound/Interface/SFX_SlotOne.WAV",forgesuccess:"ressound/Interface/SFX_UpGood.wav",
     forgedouble:"ressound/Interface/SFX_UpBest.wav",forgefailure:"ressound/Interface/SFX_UpWorst.wav",music:"ressound/Field_BRIGHT02.mp3",moonMusic:"ressound/PK_Horror01.mp3",goblinMusic:"ressound/Field_DARK04.mp3",mineMusic:"ressound/WarBL.mp3",mineDoor:"ressound/WarBL_Door_Open.wav",start:"ressound/Interface/SFX_Click.wav",
-    promotionHallMusic:"ressound/Job2_Dn01.mp3",promotionForestMusic:"ressound/Job2_Dn02.mp3",timeWheel:"ressound/SFX_StickSpin.WAV",
+    valtaraMusic:"ressound/EldN.mp3",promotionHallMusic:"ressound/Job2_Dn01.mp3",promotionForestMusic:"ressound/Job2_Dn02.mp3",timeWheel:"ressound/SFX_StickSpin.WAV",
     upgrade:"ressound/Interface/SFX_LearnSkill.wav",won:"ressound/Interface/KDSUCCESS.wav",lost:"ressound/Interface/KDFAIL.wav"};
   const cache=FiestaMapCache;
-  const screens={roumen:'Rou.PNG',bay:'RouCos03.PNG',specialization:'Job1_Dn01.PNG',moon:'EldCem01.PNG',goblin:'EldGbl01.PNG',scaffold:'EldPri02.PNG',mine:'WarBL.png',promotion:'Job2_Dn01.PNG'};
+  const screens={roumen:'Rou.PNG',bay:'RouCos03.PNG',specialization:'Job1_Dn01.PNG',moon:'EldCem01.PNG',goblin:'EldGbl01.PNG',scaffold:'EldPri02.PNG',mine:'WarBL.png',promotion:'Job2_Dn01.PNG',valtara:'Valtara.png'};
   const artPath=id=>'resmenu/loading/'+screens[id];
   let db,controller,job=0,folderInputOnly=false,existing;
   const status=(s,p=null)=>{$("importStatus").textContent=s;if(p!==null){$("progress").setAttribute("aria-valuenow",Math.round(p));$("progress").firstElementChild.style.width=p+"%";}};
@@ -19,6 +19,7 @@
   }
   function diskLibrary(record,groups){
     return {
+      valtaraAvailable:record.groups?.valtara?.includes('resmap/field/Valtara/Valtara.shbd')===true,
       promotionAvailable:[
         "reschar/MapLinkGate/MapLinkGate3_Root_Idle.kf",
         "reschar/Job2_GamOb_stick-up/Job2_GamOb_stick-up_Dummy02_move6.kf"
@@ -49,13 +50,13 @@
       const blob=typeof stored==='function'?await stored():stored;
       return blob?URL.createObjectURL(blob):null;
     };
-    for(const key of Object.keys(media).filter(k=>!['music','moonMusic','mineMusic','goblinMusic','mineDoor','promotionHallMusic','promotionForestMusic','timeWheel'].includes(k))){
+    for(const key of Object.keys(media).filter(k=>!['music','moonMusic','mineMusic','goblinMusic','mineDoor','valtaraMusic','promotionHallMusic','promotionForestMusic','timeWheel'].includes(k))){
       const url=await localUrl(key);if(url)urls[key]=url;
     }
-    const musicKey=id=>({moon:'moonMusic',mine:'mineMusic',goblin:'goblinMusic'}[id]||'music');
+    const musicKey=id=>({moon:'moonMusic',mine:'mineMusic',goblin:'goblinMusic',valtara:'valtaraMusic'}[id]||'music');
     let mapUrls=[];
     const loader={
-      art:library.art,promotionAvailable:library.promotionAvailable===true,
+      art:library.art,valtaraAvailable:library.valtaraAvailable===true,promotionAvailable:library.promotionAvailable===true,
       async load(id,signal,progress){
         const pack=await library.group(id,signal,progress);
         const keys=id==="promotion"?["promotionHallMusic","promotionForestMusic","timeWheel"]:[musicKey(id)];

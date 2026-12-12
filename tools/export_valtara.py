@@ -1,0 +1,87 @@
+"""Convert the original west promenade between Valtara's arrival and traders."""
+from collections import defaultdict
+import re
+
+import numpy as np
+
+from export_bay import navigation, terrain
+
+
+# MapInfo and MobCoordinate in the German client use native world units.
+ORIGIN = np.array([2350., 2400., -936.])
+SPAWN = ((2343-ORIGIN[0])/50, (2416-ORIGIN[1])/50)
+VENDORS = (('heba', 2408, 4460), ('ardni', 2654, 7485))
+RECT = (15, 88, 83, 223)
+VIEW = (9, 29, 89, 175)
+
+
+def scenery(api, field, view):
+    source = field/'Valtara.shmd'
+    api.sources.add(source.relative_to(api.CLIENT).as_posix())
+    lines = source.read_text(encoding='latin1').splitlines()
+    places = defaultdict(list)
+    # Native street meshes contain the tiled platforms and the paved connectors.
+    for stem in ('Streets', 'Wall', 'IceWater'):
+        places[field/(stem+'.nif')].append(np.eye(4))
+    for index, line in enumerate(lines):
+        match = re.fullmatch(r'(resmap[^ ]+\.nif)\s+(\d+)', line.strip(), re.I)
+        if not match:
+            continue
+        for row in lines[index+1:index+1+int(match[2])]:
+            x,y,z,qx,qy,qz,qw,scale = map(float,row.split())
+            if not (view[0]*50 <= x <= view[2]*50 and view[1]*50 <= y <= view[3]*50):
+                continue
+            matrix = np.eye(4)
+            matrix[:3,:3] = api.quat(qw,qx,qy,qz)*scale
+            matrix[3,:3] = [x,y,z]
+            places[api.CLIENT/match[1].replace('\\','/')].append(matrix)
+    result = []
+    for path, transforms in places.items():
+        data = api.read(path)
+        for part in data.blocks:
+            if not api.valid_geom(part) or not api.source(part) or part.flags&1:
+                continue
+            parsed = api.source(part)
+            # Static billboards for lights and particles have separate native controllers.
+            if not parsed.pixel_data or part.flags&2:
+                continue
+            vertices, normals, uv, indices = api.raw_geometry(part)
+            try:
+                local = np.array(part.get_transform(data.roots[0]).as_list())
+            except ValueError:
+                # The NIF contains detached meshes used by inactive controllers.
+                continue
+            for transform in transforms:
+                model = local @ transform
+                world = (vertices @ model)[:,:3]
+                low, high = world.min(0), world.max(0)
+                if high[0] < view[0]*50 or low[0] > view[2]*50 or high[1] < view[1]*50 or low[1] > view[3]*50:
+                    continue
+                keep = world[indices]
+                intersects = ((keep.max(1)[:,:2] >= np.array(view[:2])*50) &
+                              (keep.min(1)[:,:2] <= np.array(view[2:])*50)).all(1)
+                selected = indices[intersects]
+                if not len(selected):
+                    continue
+                active, faces = np.unique(selected, return_inverse=True)
+                positions = (world[active]-ORIGIN)/50
+                color = api.texture(parsed, 'valtara/'+path.stem.lower())
+                mesh = api.mesh(positions, normals[active] @ model[:3,:3], uv[active],
+                                faces.reshape(-1,3), color)
+                mesh['bounds'] = [*positions[:,:2].min(0), *positions[:,:2].max(0)]
+                result.append(mesh)
+    return result
+
+
+def export(api):
+    field = api.CLIENT/'resmap/field/Valtara'
+    file = field/'Valtara.HTD'
+    api.sources.add(file.relative_to(api.CLIENT).as_posix())
+    heights = np.frombuffer(file.read_bytes(),dtype='<f4',offset=4,count=257**2).reshape(257,257)
+    scene = terrain(api,field,heights,VIEW,ORIGIN)
+    scene.extend(scenery(api,field,VIEW))
+    nav = navigation(api,field,[],heights,VIEW,RECT,ORIGIN,SPAWN)
+    nav['vendors'] = [dict(type=kind,x=(x-ORIGIN[0])/50,y=(y-ORIGIN[1])/50,
+                           h=2.3,z=0,angle=0,seed=0,stationary=True) for kind,x,y in VENDORS]
+    nav['mapOrigin'] = dict(x=ORIGIN[0]/50,y=ORIGIN[1]/50)
+    return dict(scene=scene,nav=nav)

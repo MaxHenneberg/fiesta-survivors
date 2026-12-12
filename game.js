@@ -2,6 +2,7 @@
 (() => {
   "use strict";
   const balance=()=>typeof module!=="undefined"?require("./balancing.js"):window.FiestaBalance;
+  const hub=typeof module!=="undefined"?require("./hub.js"):window.FiestaHub;
   const hpValue=(value,max=Infinity)=>Math.min(max,Math.max(0,Math.round(value)));
   const maxHealth=(level,classId,jewelry=0)=>Math.max(1,hpValue(balance().character[level].hp*balance().player.classes[classId].hp_modifier+jewelry));
   const mapOf=area=>balance().maps[area||"roumen"];
@@ -227,8 +228,8 @@
     }
   }
   class Run {
-    constructor(nav,random=Math.random){
-      this.nav=nav;this.random=random;this.reset();
+    constructor(nav,random=Math.random,currencyRandom=Math.random){
+      this.nav=nav;this.random=random;this.currencyRandom=currencyRandom;this.reset();
     }
     reset(){
       const point=this.nav?this.nav.point(this.nav.origin):{x:0,y:0};
@@ -239,6 +240,9 @@
         blessingAura:null,damageMeter:{startedAt:0,totals:{}},spawnClock:0,hunterCastUntil:0,meleeCastUntil:0,attackClock:balance().player.initial_attack_delay,pulseClock:balance().player.initial_aura_delay,spellClocks:{fire:0,ice:0,lightning:0},bossRewards:[],jewelry:{hp:0,damage:0,lightningJumps:false,lightningPulse:false},bossOnly:false,bossSent:false,boss:null,lastEcho:null,routeClock:0});
       this.dungeon=null;
       this.promotion=null;
+      this.hubPath=[];
+      this.currencies={};
+      this.scrolls={hp:0,damage:0,speed:0};
       if(['specialization','mine'].includes(this.area)&&this.nav?.rooms){
         this.dungeon={room:0,elapsed:0,cleared:[],crossing:false,darkness:0,poisonDamage:0};
         this.nav.setDoors(0);
@@ -246,7 +250,7 @@
       }
       this.nav?.route(this.nav.origin);
     }
-    start(weaponBonus=0,weaponLevel=0,defense=0,classId="mage",weaponType="bow",{bossOnly=false,jewelry={hp:0,damage:0,lightningJumps:false,lightningPulse:false}}={}){
+    start(weaponBonus=0,weaponLevel=0,defense=0,classId="mage",weaponType="bow",{bossOnly=false,jewelry={hp:0,damage:0,lightningJumps:false,lightningPulse:false},scrolls={hp:0,damage:0,speed:0}}={}){
       this.reset();
       this.classId=['mage','hunter','fighter','cleric'].includes(classId)?classId:'mage';
       this.weaponId={mage:'shortstaff',hunter:'shortbow',fighter:'shortsword',cleric:'shortmace'}[this.classId];
@@ -262,8 +266,11 @@
         this.player.power+=stats.power-balance().player.classes.mage.power;
         for(const {id} of meleeUpgrades[this.classId])this.player[id]=0;
       }else this.ranks.power=1;
+      this.scrolls=scrolls;
+      this.player.speed*=1+scrolls.speed;
       this.setJewelry(jewelry,true);
       this.phase="playing";
+      if(this.area==="valtara")return;
       const mob=mapOf(this.area).mob,spawn=mob.spawn;
       if(this.dungeon?.stage===0&&!bossOnly)this.placeMineWorkers();
       if(this.area==="promotion"&&!bossOnly){
@@ -278,7 +285,7 @@
     }
     setJewelry(stats,fill=false){
       const player=this.player;
-      player.maxHP=maxHealth(this.level,this.classId,stats.hp);
+      player.maxHP=maxHealth(this.level,this.classId,stats.hp+this.scrolls.hp);
       player.hp=fill?player.maxHP:hpValue(player.hp,player.maxHP);
       this.jewelry=stats;
       if(!stats.lightningPulse)for(const e of this.enemies)delete e.lightningPulse;
@@ -287,7 +294,7 @@
       this.level=level;
       const stats=balance().character[this.level];
       this.need=stats.xp_needed;
-      this.player.hp=this.player.maxHP=maxHealth(this.level,this.classId,this.jewelry.hp);
+      this.player.hp=this.player.maxHP=maxHealth(this.level,this.classId,this.jewelry.hp+this.scrolls.hp);
       const abilities=this.classId==="hunter"?hunterUpgrades:meleeUpgrades[this.classId]||upgrades;
       for(const ability of abilities){
         const ranks=rankOf(ability);
@@ -1252,7 +1259,7 @@
       const time=share?.time??this.time;
       const blessing=this.player.cleric_blessingUntil>time?1+balance().player.skills.cleric.blessing.damage_bonus:1;
       const exposure=e.fighter_exposedUntil>time?1+balance().player.skills.fighter.red.damage_bonus:1;
-      let damage=Math.max(0,Math.round(baseDamage*blessing*exposure*(1+this.jewelry.damage/100)*(critical?balance().player.critical.multiplier:1)));
+      let damage=Math.max(0,Math.round(baseDamage*blessing*exposure*(1+this.jewelry.damage/100)*(1+this.scrolls.damage/100)*(critical?balance().player.critical.multiplier:1)));
       if(share){
         // Round the accrued share of full-strength integer hits. Four equal exposures
         // sum exactly to the former two-second hit, including very small crits.
@@ -1283,6 +1290,7 @@
       const final=e.type===mapOf(this.area).mob.spawn.boss, boss=final||e===this.boss;
       if(!this.bossOnly){
         this.dropLoot(e,boss);
+        this.dropCurrency(e,boss);
         if(e.lootEncounter)this.onEncounterReward?.(this,e.lootEncounter);
       }
       if(this.area==="mine"&&boss){this.dungeon.hazards=[];this.dungeon.followups=[];}
@@ -1301,6 +1309,13 @@
         }
         this.phase="won";this.events.push("end");
       }
+    }
+    dropCurrency(enemy,boss){
+      if(!this.onCurrencyPickup)return;
+      const id=hub.roll(this.currencyRandom,boss);
+      if(!id)return;
+      if(boss)this.onCurrencyPickup(id);
+      else this.gems.push({x:enemy.x+.55,y:enemy.y+.35,currency:id,age:0});
     }
     dropLoot(e,boss){
       const loot=mapOf(this.area).loot,wave=waveAt(this.area,this.combatTime());
@@ -1335,7 +1350,7 @@
     levelUp(){
       if(this.level>=Object.keys(balance().character).length)return;
       this.xp-=this.need;this.level++;this.need=balance().character[this.level].xp_needed;
-      const max=maxHealth(this.level,this.classId,this.jewelry.hp);this.player.hp=hpValue(this.player.hp+max-this.player.maxHP,max);this.player.maxHP=max;
+      const max=maxHealth(this.level,this.classId,this.jewelry.hp+this.scrolls.hp);this.player.hp=hpValue(this.player.hp+max-this.player.maxHP,max);this.player.maxHP=max;
       this.phase="upgrade";
       const options=(this.classId==="hunter"?hunterUpgrades:meleeUpgrades[this.classId]||upgrades).filter(u=>(this.ranks[u.id]||0)<u.max);
       if(!options.length){this.xp=0;this.phase="playing";return;}
@@ -1515,6 +1530,21 @@
       }
       if(this.time>=expires)this.blessingAura=null;
     }
+    walkToVendor(merchant){
+      const nav=this.nav;
+      nav.route(nav.cell(merchant.x,merchant.y));
+      this.hubPath=nav.pathFrom(nav.cell(this.player.x,this.player.y));
+      this.hubPath.unshift({x:merchant.x,y:merchant.y});
+    }
+    hubInput(input,dt){
+      if(input.x||input.y){this.hubPath=[];return input;}
+      const p=this.player;
+      while(this.hubPath.length&&separation(p,this.hubPath.at(-1))<.09)this.hubPath.pop();
+      const next=this.hubPath.at(-1);
+      if(!next)return input;
+      const dx=next.x-p.x,dy=next.y-p.y,distance=Math.hypot(dx,dy);
+      return {x:dx/distance,y:dy/distance,limit:distance/dt};
+    }
     tick(dt,input={x:0,y:0}){
       if(this.phase!=="playing")return;
       const p=this.player;
@@ -1522,16 +1552,19 @@
       for(const queued of this.meleeActions.filter(item=>item.at<=this.time))queued.action();
       this.meleeActions=this.meleeActions.filter(item=>item.at>this.time);
       if(this.phase!=="playing")return;
-      const nextWave=waveAt(this.area,this.combatTime()).index;
+      const nextWave=this.area==="valtara"?this.wave:waveAt(this.area,this.combatTime()).index;
       if(!this.dungeon&&!this.promotion&&nextWave!==this.wave){this.wave=nextWave;this.events.push("wave");}
       p.inv=Math.max(0,p.inv-dt);p.dash=Math.max(0,p.dash-dt);p.dashTime=Math.max(0,p.dashTime-dt);
+      if(this.area==="valtara")input=this.hubInput(input,dt);
       const len=Math.hypot(input.x,input.y);p.move=len>.02||p.dashTime>0;
       if(len>.02 && p.dashTime===0){p.dx=input.x/len;p.dy=input.y/len;p.angle=Math.atan2(p.dx,-p.dy);}
       if(p.move){
         const slowed=this.dungeon?.hazards?.some(hazard=>hazard.kind==="ice"&&hazard.until>this.time&&inBossShape(hazard,p));
         const speed=p.dashTime>0?balance().player.movement.dash_speed:p.speed*(slowed?.62:1);
-        this.movePlayer(p.dx*speed*dt,p.dy*speed*dt);
+        const step=Math.min(speed,input.limit??Infinity)*dt;
+        this.movePlayer(p.dx*step,p.dy*step);
       }
+      if(this.area==="valtara")return;
       if(this.promotion){this.updatePromotion();if(this.phase!=="playing")return;}
       if(this.dungeon&&this.area!=="mine"){this.updateDungeon(dt);if(this.phase!=="playing")return;}
       this.routeClock-=dt;
@@ -1693,6 +1726,7 @@
         if(dist<balance().player.pickup_radius){if(gem.pet){this.petSystem?.collect(this,gem);}
           else if(gem.weapon){this.onWeaponPickup?.(gem.weapon);}
           else if(gem.armor){this.onArmor?.(gem.armor);this.events.push("armor:"+gem.armor);}
+          else if(gem.currency)this.onCurrencyPickup?.(gem.currency);
           else if(gem.material){this.collectMaterial(gem.material,gem.tier);this.events.push("stone:"+gem.material);}
           else this.xp+=gem.value;gem.taken=true;}
         else if(dist<p.magnet){const amount=Math.min(dist,dt*(balance().player.pickup_speed_base+balance().player.pickup_speed_gain*(p.magnet-dist)));

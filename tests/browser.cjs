@@ -170,7 +170,7 @@ async function verifyBossOnly(page,dir){
   let server,browser;
   try{
     fs.mkdirSync(site,{recursive:true});
-    for(const name of ["balancing","balancing.js","index.html","armor-data.js","style.css","welcome.css","character.css","character.js","worldmap.css","worldmap.js","pets.js","game.js","spell-effects.js","render.js","ui.js","boot.js","forge.js","forge-ui.js","forge.css","import-worker.js","import-loader.js","map-cache.js","map-legacy.js","import-files.json","tools","vendor","server.cjs"]){
+    for(const name of ["balancing","balancing.js","index.html","armor-data.js","style.css","welcome.css","character.css","character.js","worldmap.css","worldmap.js","pets.js","game.js","spell-effects.js","render.js","ui.js","boot.js","hub.js","hub.css","forge.js","forge-ui.js","forge.css","import-worker.js","import-loader.js","map-cache.js","map-legacy.js","import-files.json","tools","vendor","server.cjs"]){
       fs.cpSync(path.join(app,name),path.join(site,name),{recursive:true});
     }
     fs.copyFileSync(path.join(app,'assets','roumen.js'),path.join(site,'qa-full-fixture.js'));
