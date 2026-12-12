@@ -20,6 +20,7 @@ test('the Zombie King awards the tier-two staff and rolls the independent sceptr
 
 test('all four original Delight pieces can be collected, equipped and enhanced with tier-two loot',()=>{
   const profile=forge.fresh(),owned=profile.armorItems;
+  forge.clearShadow(profile,"mage");
   const nav=new Harbor({x:0,y:0,w:16,h:16,step:1,bits:Buffer.alloc(32).toString('base64')});
   const run=new Run(nav);run.area='moon';run.start();run.collectMaterial('Elrue',2);
   forge.collect(profile,run.materials);

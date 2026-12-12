@@ -32,7 +32,10 @@
     skelwarrior:{size:1.95,color:"#c7c0a2"},
     skelarcher:{size:1.85,color:"#9fb8b8"},
     skelknight:{size:2.18,color:"#afa6c6"},
-    mirror:{size:2.18, color:"#ac8ad4"}
+    mirror:{size:2.18, color:"#ac8ad4"},
+    jokerking:{size:3.1,color:"#e3a778"},
+    cloverGuard:{size:1.9,color:"#99ce91"}, diamondGuard:{size:1.95,color:"#f3a5a9"},
+    timeElf:{size:2.1,color:"#8bcbb6"}, timeLizard:{size:1.8,color:"#a6bf78"}
   };
   for(const [id,creature] of Object.entries(creatures))for(const [field,key] of [["name","name"],["hp","base_hp"],["damage","base_dmg"],["speed","speed"],["xp","xp"]])Object.defineProperty(creature,field,{enumerable:true,get(){for(const map of Object.values(balance().maps))if(map.mob[id])return map.mob[id][key];}});
   // Ranks and icons are keyed to the original ActiveSkillView/PassiveSkillView tables.
@@ -62,6 +65,10 @@
   });
   const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
   const bossSkills = {
+    jokerking:[
+      {id:"jokerFan",name:"Kartenfächer",hint:"Seitlich aus dem Fächer laufen",wait:2.2,windup:1.4,shape:"cone",radius:8,spread:1.02,damage:1.45},
+      {id:"jokerRing",name:"Gezinkter Kreis",hint:"In die Mitte oder aus dem Ring laufen",wait:2.2,windup:1.55,shape:"circle",radius:7.8,inner:2.4,damage:1.65}
+    ],
     kingslime: [
       {id:"slimeLeap", name:"Königssprung", hint:"Seitlich ausweichen", wait:3, windup:1.55, shape:"line", length:8, width:1.45, leap:true, damage:1.35},
       {id:"slimeWave", name:"Schleimwelle", hint:"Abstand nehmen", wait:2.6, windup:1.65, shape:"circle", radius:5.2, damage:1.2}
@@ -120,6 +127,10 @@
     {color:"#a1ed8e",symbol:"■",name:"Grün"}
   ];
   const separation=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+  const wheelMarks=["I","II","III","IV","V","VI"],wheelStep=Math.PI/3;
+  const wheelAngle=index=>Math.PI/2+index*wheelStep;
+  const timeWheelSpinDuration=2.1;
+  const jokerSpawn=[7.2,-.65];
   function inBossShape(shape, {x,y}){
     const dx=x-shape.x,dy=y-shape.y,range=Math.hypot(dx,dy);
     if(shape.type==="circle")return range<=shape.radius&&range>=(shape.inner||0);
@@ -200,16 +211,16 @@
         if(this.fits(a.x,a.y+dy/parts,r)&&allows(a.x,a.y+dy/parts))a.y+=dy/parts;
       }
     }
-    toward(e,player){
+    toward(e,player,distance=this.distance){
       const current=this.cell(e.x,e.y), direct=Math.hypot(e.x-player.x,e.y-player.y);
       if(direct<1.1)return player;
-      let best=current,cost=this.distance[current];
+      let best=current,cost=distance[current];
       for(const off of [-1,1,-this.w,this.w,-this.w-1,-this.w+1,this.w-1,this.w+1]){
         if(Math.abs(off)>1 && Math.abs(off)!==this.w){
           const horizontal=(off+this.w*2)%this.w===1?1:-1;
           if(this.wall(current+horizontal)||this.wall(current+off-horizontal))continue;
         }
-        const i=current+off,d=this.distance[i];
+        const i=current+off,d=distance[i];
         if(d>=0 && d<cost){best=i;cost=d;}
       }
       return best===current?player:this.point(best);
@@ -227,6 +238,7 @@
         enemies:[],shots:[],enemyShots:[],meleeActions:[],gems:[],materials:{Elrue:0,Lix:0,Xir:0,Karis:0},effects:[],events:[],ranks:{},choices:[],nextId:0,
         blessingAura:null,damageMeter:{startedAt:0,totals:{}},spawnClock:0,hunterCastUntil:0,meleeCastUntil:0,attackClock:balance().player.initial_attack_delay,pulseClock:balance().player.initial_aura_delay,spellClocks:{fire:0,ice:0,lightning:0},bossRewards:[],jewelry:{hp:0,damage:0,lightningJumps:false,lightningPulse:false},bossOnly:false,bossSent:false,boss:null,lastEcho:null,routeClock:0});
       this.dungeon=null;
+      this.promotion=null;
       if(['specialization','mine'].includes(this.area)&&this.nav?.rooms){
         this.dungeon={room:0,elapsed:0,cleared:[],crossing:false,darkness:0,poisonDamage:0};
         this.nav.setDoors(0);
@@ -254,6 +266,10 @@
       this.phase="playing";
       const mob=mapOf(this.area).mob,spawn=mob.spawn;
       if(this.dungeon?.stage===0&&!bossOnly)this.placeMineWorkers();
+      if(this.area==="promotion"&&!bossOnly){
+        this.preparePromotion(mob.trial);
+        return;
+      }
       if(bossOnly){
         this.prepareBossOnly(mob);
         return;
@@ -267,17 +283,20 @@
       this.jewelry=stats;
       if(!stats.lightningPulse)for(const e of this.enemies)delete e.lightningPulse;
     }
-    prepareBossOnly(mob){
-      this.level=20;
+    prepareLoadout(level,rankOf){
+      this.level=level;
       const stats=balance().character[this.level];
       this.need=stats.xp_needed;
       this.player.hp=this.player.maxHP=maxHealth(this.level,this.classId,this.jewelry.hp);
       const abilities=this.classId==="hunter"?hunterUpgrades:meleeUpgrades[this.classId]||upgrades;
       for(const ability of abilities){
-        const ranks=5;
+        const ranks=rankOf(ability);
         for(let rank=this.ranks[ability.id]||0;rank<ranks;rank++)ability.apply(this.player);
         this.ranks[ability.id]=ranks;
       }
+    }
+    prepareBossOnly(mob){
+      this.prepareLoadout(20,()=>5);
       const waves=mob.wave_scaling;
       this.wave=waves.length;
       if(this.dungeon){
@@ -294,7 +313,188 @@
         Object.assign(this.player,nav.point(center));
         nav.route(center);
       }
-      this.startBoss(mob.spawn.boss);
+      this.startBoss(mob.spawn.boss,this.area==="promotion"?jokerSpawn:null);
+    }
+    preparePromotion(rules){
+      this.prepareLoadout(rules.starting_level,ability=>Math.min(ability.max,rules.starting_skill_rank));
+      const point=(x,y)=>this.nav.point(this.nav.nearest(x,y));
+      const wheel={x:0,y:0};
+      this.promotion={
+        phase:"briefing",scene:"hall",point,wheel,defenders:[],defenseWave:0,attempts:0,selected:null,
+        portal:point(0,9.3),emblems:wheelMarks.map((mark,index)=>({
+          ...(this.nav.rouletteDice?.[index]||{x:Math.cos(wheelAngle(index))*2,y:Math.sin(wheelAngle(index))*2}),mark
+        }))
+      };
+    }
+    chooseTimeSector(index){
+      const trial=this.promotion;
+      if(this.phase!=="playing"||trial?.phase!=="roulette"||!Number.isInteger(index)||!trial.emblems[index])return false;
+      trial.selected=index;
+      return true;
+    }
+    spinTimeWheel(){
+      const trial=this.promotion;
+      if(this.phase!=="playing"||trial?.phase!=="roulette"||trial.selected===null)return false;
+      // A missed first spin charges the next activation. The wheel still spins to the new choice.
+      const result=trial.attempts++===0?Math.floor(this.random()*wheelMarks.length):trial.selected;
+      trial.spin={result,start:this.time,progress:0};
+      trial.phase="spin";
+      this.events.push("promotion-spin");
+      return true;
+    }
+    updatePromotion(){
+      const trial=this.promotion,mob=mapOf(this.area).mob;
+      const touched=point=>separation(point,this.player)<1.07&&this.lineOfSight(this.player,point);
+      switch(trial.phase){
+        case "briefing":
+          if(separation(trial.wheel,this.player)<5.2)trial.phase="roulette";
+          break;
+        case "spin": {
+          const roll=trial.spin;
+          roll.progress=clamp((this.time-roll.start)/timeWheelSpinDuration,0,1);
+          if(roll.progress===1){trial.phase="result";trial.resultAt=this.time;}
+          break;
+        }
+        case "result":
+          if(this.time-trial.resultAt<1)return;
+          if(trial.selected===trial.spin.result){
+            trial.phase="joker";
+            this.startBoss(mob.spawn.boss,jokerSpawn);
+          }else{
+            trial.phase="guards";
+            for(const [x,y,type] of [[-6,5,"cloverGuard"],[6,5,"cloverGuard"],[-5,-3,"diamondGuard"],[5,-3,"diamondGuard"]])
+              this.spawn(type,0,0,[x,y]);
+          }
+          break;
+        case "guards":
+          if(!this.enemies.some(enemy=>enemy.hp>0)){
+            trial.phase="roulette";
+            trial.selected=null;
+          }
+          break;
+        case "portal":
+          if(touched(trial.portal))this.rallyDefenders();
+          break;
+        case "rally":
+          if(touched(trial.camp)){
+            trial.phase="defense";
+            this.spawnDefenseWave();
+          }
+          break;
+        case "defense": {
+          this.attackWithDefenders();
+          if(this.enemies.some(enemy=>enemy.hp>0)){
+            const duration=mob.wave_scaling[trial.defenseWave-1].duration;
+            if(!trial.reinforced&&this.time>=trial.waveStarted+duration){
+              trial.reinforced=true;
+              this.spawnDefenseReinforcements();
+              this.events.push("promotion-reinforced");
+            }
+          }else if(trial.defenseWave===mob.wave_scaling.length){
+            trial.phase="complete";
+            this.phase="won";this.events.push("end");
+            this.onPromotionReward?.(this);
+          }else if(trial.respiteUntil===null){
+            trial.respiteUntil=this.time+1.4;
+          }else if(this.time>=trial.respiteUntil){
+            this.spawnDefenseWave();
+          }
+          break;
+        }
+      }
+    }
+    rallyDefenders(){
+      const trial=this.promotion,{defender_health:hp}=mapOf(this.area).mob.trial;
+      const {x,y}=this.nav.grove||{x:0,y:0};
+      trial.phase="rally";trial.scene="grove";
+      trial.camp=trial.point(x,y+3.3);
+      trial.defenders=[
+        {...trial.point(x-3.1,y+4.4),name:"Roumen",type:"youngRoumen",hp,maxHP:hp,angle:-Math.PI/2,range:2.1,damage:12},
+        {...trial.point(x+3.1,y+4.4),name:"Elderine",type:"youngElderine",hp,maxHP:hp,angle:Math.PI/2,range:7.2,damage:9}
+      ];
+      Object.assign(this.player,trial.point(x,y));
+      this.shots=[];this.enemyShots=[];this.effects=[];this.meleeActions=[];
+      this.routeClock=0;
+      this.player.inv=Math.max(this.player.inv,.6);
+      this.events.push("promotion-grove");
+      for(const defender of trial.defenders){
+        this.nav.route(this.nav.cell(defender.x,defender.y));
+        defender.distance=this.nav.distance.slice();
+      }
+      this.nav.route(this.nav.cell(this.player.x,this.player.y));
+      this.boss=null;
+      this.player.hp=this.player.maxHP;
+    }
+    defenseEntrances(wave){
+      const {camp,point}=this.promotion;
+      const directions=[[-.8,1.1],[.58,-.8],[.9,-1.05],[-1.05,.75]];
+      const pair=directions[(wave-1)%directions.length];
+      return pair.map((offset,side)=>point(camp.x+(side===0?-1:1)*8.4,camp.y+offset*4));
+    }
+    spawnDefenseWave(){
+      const trial=this.promotion,index=++trial.defenseWave;
+      trial.waveStarted=this.time;trial.respiteUntil=null;trial.reinforced=false;
+      this.wave=index;this.events.push("wave");
+      for(const [side,entrance] of this.defenseEntrances(index).entries()){
+        const defender=trial.defenders[side];
+        defender.hp=Math.min(defender.maxHP,defender.hp+(index>1?24:0));
+        for(let n=0;n<index+1;n++){
+          const {x,y}=trial.point(entrance.x+(side===0?-1:1)*(n%2)*1.25,entrance.y+(n%3-1)*1.55);
+          const enemy=this.spawn((n+side+index)%2===0?"timeElf":"timeLizard",0,0,[x,y]);
+          enemy.defender=defender;
+        }
+      }
+    }
+    spawnDefenseReinforcements(){
+      const trial=this.promotion;
+      for(const [side,point] of this.defenseEntrances(trial.defenseWave+1).entries()){
+        const enemy=this.spawn(side?"timeElf":"timeLizard",0,0,[point.x,point.y]);
+        enemy.defender=trial.defenders[side];
+      }
+    }
+    attackWithDefenders(){
+      for(const ally of this.promotion.defenders){
+        if(ally.attackStart!==undefined&&this.time>=ally.attackStart+.42&&ally.target){
+          if(ally.target.hp>0&&separation(ally,ally.target)<=ally.range+.65)this.hurt(ally.target,ally.damage);
+          ally.target=null;
+        }
+        if(this.time<(ally.attackStart??-10)+1.85)continue;
+        const enemy=this.enemies.find(enemy=>enemy.hp>0&&separation(ally,enemy)<=ally.range&&this.lineOfSight(ally,enemy));
+        if(!enemy)continue;
+        ally.target=enemy;ally.attackStart=this.time;
+        ally.angle=Math.atan2(enemy.x-ally.x,ally.y-enemy.y);
+      }
+    }
+    promotionTarget(enemy,player){
+      const defender=enemy.defender;
+      if(!defender||separation(enemy,player)<3.1||enemy.threatUntil>this.time)return null;
+      return defender;
+    }
+    damageDefender(enemy,defender,damage){
+      if(enemy.nextDefenderHit>this.time)return;
+      enemy.nextDefenderHit=this.time+mapOf(this.area).mob.trial.defender_attack_interval;
+      defender.hp=hpValue(defender.hp-damage,defender.maxHP);
+      this.fx("ring",defender.x,defender.y,"#ff907e",.38,.9);
+      if(!defender.hp){
+        this.promotion.fallen=defender.name;
+        this.phase="lost";this.events.push("end");
+      }
+    }
+    promotionObjective(){
+      const trial=this.promotion;
+      if(!trial||!["playing","paused"].includes(this.phase))return null;
+      switch(trial.phase){
+        case "briefing":return "Nähere dich dem Zeitrad in der Mitte der Kartenhalle.";
+        case "roulette":return trial.attempts?"Das Zeitrad ist aufgeladen. Wähle einen Sektor und drehe erneut.":"Wähle einen Sektor und drehe das Zeitrad.";
+        case "spin":return "Das Zeitrad dreht sich …";
+        case "result":return "Das Rad steht auf "+trial.emblems[trial.spin.result].mark+".";
+        case "guards":return "Fehlwurf. Besiege die Kartenwächter, um das Zeitrad aufzuladen.";
+        case "joker":return "Besiege den Glücksspielkönig Joker.";
+        case "portal":return "Nutze das Zeitportal hinter dem Joker.";
+        case "rally":return "Triff Roumen und Elderine an der Waldlichtung.";
+        case "defense":return trial.respiteUntil!==null?"Welle geschafft. Die nächsten Angreifer kommen.":"Beschütze Roumen und Elderine. Jeder besiegte Angreifer bringt euch der nächsten Welle näher.";
+      }
+      return null;
     }
     placeMineWorkers(){
       const {x,y}=this.player;
@@ -556,6 +756,13 @@
       return Math.min(x-left,right-x,y-bottom,top-y)-depth;
     }
     combatTime(){
+      if(this.promotion){
+        const {defenseWave,waveStarted}=this.promotion;
+        if(!defenseWave)return 0;
+        const waves=mapOf(this.area).mob.wave_scaling;
+        const offset=waves.slice(0,defenseWave-1).reduce((time,wave)=>time+wave.duration,0);
+        return offset+Math.min(this.time-waveStarted,waves[defenseWave-1].duration-.001);
+      }
       if(!this.dungeon&&!this.bossOnly)return this.time;
       const waves=mapOf(this.area).mob.wave_scaling;
       if(!this.dungeon)return waves.reduce((time,wave)=>time+wave.duration,0)+this.time;
@@ -563,6 +770,10 @@
     }
     waveProgress(){
       const progress=waveAt(this.area,this.combatTime());
+      if(this.promotion){
+        progress.index=this.promotion.defenseWave;
+        progress.secondsLeft=this.promotion.respiteUntil==null?null:Math.max(0,this.promotion.respiteUntil-this.time);
+      }
       if(this.dungeon){
         const room=this.dungeon.stage??this.dungeon.room;
         progress.index=room+1;
@@ -1058,6 +1269,7 @@
       rows[lane]=this.time+life;
       this.effects.push({type:"damage",x:e.x,y:e.y,height:creatures[e.type].size+(e.type==="bat"?.68:0),
         amount:damage,critical,lane,life,max:life});
+      if(e.defender)e.threatUntil=this.time+3;
       this.hurt(e,damage);
       return true;
     }
@@ -1077,6 +1289,11 @@
       if(e.type==="icecitra"&&this.area==="mine")this.boss=null;
       if(e.mineGuard)this.completeMineRescue();
       if(final){
+        if(this.promotion){
+          this.promotion.phase="portal";this.promotion.portalOpened=this.time;this.boss=null;
+          this.events.push("promotion-portal");
+          return;
+        }
         if(this.area==="mine"){
           const {x,y}=this.player;
           this.dungeon.npcs=[{type:"foraschief",x,y:y+2,angle:0,h:2.2,z:0,seed:0,stationary:true}];
@@ -1306,7 +1523,7 @@
       this.meleeActions=this.meleeActions.filter(item=>item.at>this.time);
       if(this.phase!=="playing")return;
       const nextWave=waveAt(this.area,this.combatTime()).index;
-      if(!this.dungeon&&nextWave!==this.wave){this.wave=nextWave;this.events.push("wave");}
+      if(!this.dungeon&&!this.promotion&&nextWave!==this.wave){this.wave=nextWave;this.events.push("wave");}
       p.inv=Math.max(0,p.inv-dt);p.dash=Math.max(0,p.dash-dt);p.dashTime=Math.max(0,p.dashTime-dt);
       const len=Math.hypot(input.x,input.y);p.move=len>.02||p.dashTime>0;
       if(len>.02 && p.dashTime===0){p.dx=input.x/len;p.dy=input.y/len;p.angle=Math.atan2(p.dx,-p.dy);}
@@ -1315,6 +1532,7 @@
         const speed=p.dashTime>0?balance().player.movement.dash_speed:p.speed*(slowed?.62:1);
         this.movePlayer(p.dx*speed*dt,p.dy*speed*dt);
       }
+      if(this.promotion){this.updatePromotion();if(this.phase!=="playing")return;}
       if(this.dungeon&&this.area!=="mine"){this.updateDungeon(dt);if(this.phase!=="playing")return;}
       this.routeClock-=dt;
       if(this.routeClock<=0){this.nav.route(this.nav.cell(p.x,p.y));this.routeClock=.10;}
@@ -1324,8 +1542,8 @@
       if(this.area==="mine"&&state){this.updateMine(dt);if(this.phase!=="playing")return;}
       const waveEnded=state&&state.elapsed>=mapOf(this.area).mob.wave_scaling[state.stage??state.room].duration;
       const bossReady=state?state.room===this.nav.rooms.length-1&&waveEnded:this.time>=mapOf(this.area).mob.wave_scaling.reduce((total,wave)=>total+wave.duration,0);
-      if(this.area!=="mine"&&bossReady&&!this.bossSent)this.startBoss(spawn.boss);
-      if(this.area!=="mine" && !this.bossSent && !waveEnded && !state?.crossing && this.spawnClock<=0 && this.enemies.length<spawn.max_enemies){
+      if(this.area!=="mine"&&!this.promotion&&bossReady&&!this.bossSent)this.startBoss(spawn.boss);
+      if(this.area!=="mine" && !this.promotion && !this.bossSent && !waveEnded && !state?.crossing && this.spawnClock<=0 && this.enemies.length<spawn.max_enemies){
         const wave=mapOf(this.area).mob.wave_scaling[waveAt(this.area,this.combatTime()).index-1];
         this.spawnClock=Math.max(spawn.interval_min,spawn.interval_start-this.time*spawn.interval_per_second)/((spawn.speed_multiplier??1)*(wave.spawn_speed_multiplier??1));
         const eligible=spawn.pool.filter(e=>e.after===0||this.time>e.after);
@@ -1370,7 +1588,9 @@
             if(visible){const dx=(p.x-e.x)/dist,dy=(p.y-e.y)/dist;e.shotClock=rangedAttack.interval;e.attackStart=this.time;e.angle=Math.atan2(dx,-dy);this.enemyShots.push({owner:e,kind:rangedAttack.kind,x:e.x,y:e.y,dx,dy,speed:rangedAttack.speed,life:4,start:this.time,damage:stats.base_dmg*(e.strength||1)*balance().player.enemy_damage_multiplier});}
           }
         }
-        let target=this.nav.toward(e,p);
+        const defender=this.promotionTarget(e,p),victim=defender||p;
+        const victimDistance=defender?separation(e,defender):dist;
+        let target=this.nav.toward(e,victim,defender?.distance);
         const gates=this.boss?.gates;
         if(gates?.length){
           const gate=gates.find(g=>{
@@ -1385,15 +1605,17 @@
         const dx=target.x-e.x,dy=target.y-e.y,dl=Math.hypot(dx,dy)||1;
         e.slow=Math.max(0,(e.slow||0)-dt);
         const speed=stats.speed*waveAt(this.area,this.combatTime()).speed*(e.slow>0?balance().player.boss_abilities.slow_speed_modifier:1)*(p.hunter_protectionUntil>this.time?balance().player.skills.hunter.protection_speed_modifier:1);
-        if(dist>(rangedAttack?6:.33)&&(!rangedAttack||this.time-(e.attackStart??-Infinity)>=rangedAttack.cast)){
+        if(victimDistance>(rangedAttack?6:.33)&&(!rangedAttack||this.time-(e.attackStart??-Infinity)>=rangedAttack.cast)){
           const {x,y}=e;
           this.nav.move(e,dx/dl*speed*dt,dy/dl*speed*dt,.085,gates?.length?(x,y)=>this.gateAllows(gates,x,y):undefined);
           if(e===this.boss)e.moving=x!==e.x||y!==e.y;
           e.angle=Math.atan2(dx,-dy);
         }
-        if(!rangedAttack&&dist<(e.type==="kingslime"?balance().player.slime_hit_radius:balance().player.enemy_hit_radius)&&!this.gateBetween(e,p)){
+        if(!rangedAttack&&victimDistance<(e.type==="kingslime"?balance().player.slime_hit_radius:balance().player.enemy_hit_radius)&&!this.gateBetween(e,victim)){
           const multiplier=e.type===spawn.boss?1:balance().player.enemy_damage_multiplier;
-            this.damagePlayer(stats.base_dmg*(e.strength||1)*multiplier*(e.fighter_weakenedUntil>this.time?1-balance().player.skills.fighter.sever.damage_reduction:1),false,0,false,e);
+          const damage=stats.base_dmg*(e.strength||1)*multiplier*(e.fighter_weakenedUntil>this.time?1-balance().player.skills.fighter.sever.damage_reduction:1);
+          if(defender)this.damageDefender(e,defender,damage);
+          else this.damagePlayer(damage,false,0,false,e);
           if(this.phase!=="playing")return;
         }
       }

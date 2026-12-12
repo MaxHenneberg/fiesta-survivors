@@ -487,7 +487,7 @@ async function verifyBossOnly(page,dir){
       await page.getByRole('button',{name:'Zur Charakterauswahl'}).click();
       await page.evaluate(()=>{window.__testRun.random=Math.random;});
     }
-    await page.locator("#selectHunter").click();assert.equal(await page.locator("#className").innerText(),"Jäger");await page.locator("#start").click();await page.locator('[data-area="bay"]').click();await page.locator('#worldmapGo').click();await page.evaluate(()=>{const r=window.__testRun;r.need=100;r.xp=15;r.level=5;});await page.waitForTimeout(350);await page.screenshot({path:path.join(dir,'hud-progress-hunter.png')});
+    await page.locator("#selectHunter").click();assert.equal(await page.locator("#className").innerText(),"Fallensteller");await page.locator("#start").click();await page.locator('[data-area="bay"]').click();await page.locator('#worldmapGo').click();await page.evaluate(()=>{const r=window.__testRun;r.need=100;r.xp=15;r.level=5;});await page.waitForTimeout(350);await page.screenshot({path:path.join(dir,'hud-progress-hunter.png')});
     await page.keyboard.press("Space");await page.waitForFunction(()=>document.querySelector("#dash").disabled);
     await page.locator("#pause").click();assert.equal(await page.locator("#dialogTitle").innerText(),"Pause");
     await require("./hunter-effects-browser.cjs")(page);

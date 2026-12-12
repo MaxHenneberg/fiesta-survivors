@@ -21,14 +21,15 @@
     cleric:{shortmace:{name:'Kurzer Knüppel',level:1},longmace:{name:'Langer Knüppel',level:8},spikedclub:{name:'Stachelkeule',level:15},roumenmace:{name:'Roumen-Keule',level:20},stoutmace:{name:'Fette Keule',level:30,tier:2},horsemansflail:{name:'Dreschflegel',level:40,tier:2},morningstar:{name:'Morgenstern',level:50,tier:2},zombiemace:{name:'Stämmiger Totschläger des Zombiekönigs',level:30,tier:2},goblinmace:{name:'Dreschflegel des riesigen Goblinkönigs',level:40,tier:2},wardenmace:{name:'Morgenstern des Wachenanführers',level:50,tier:2}}
   };
   for(const catalog of Object.values(meleeWeapons))for(const [id,entry] of Object.entries(catalog))Object.defineProperty(entry,'power',{enumerable:true,get(){return balance().player.weapon_power[id];}});
+  const classTitles={mage:["Magier","Erzmagier","Beschwörer"],hunter:["Jäger","Fallensteller","Großwildjäger"],fighter:["Krieger","Highlander","Feldherr"],cleric:["Priester","Kleriker","Hohepriester"]};
   function freshMelee(classId){const start=classId==='fighter'?'shortsword':'shortmace';return {weapon:0,selected:start,weapons:[start],upgrades:{[start]:0},armor:[],equippedArmor:0,armorItems:[],armorUpgrades:{},equippedArmorSlots:{}};}
-  const fresh=()=>({version:1,shadowCleared:false,shadowClearedByClass:{mage:false,hunter:false,fighter:false,cleric:false},weapon:0,staff:'shortstaff',staffs:['shortstaff'],staffUpgrades:{shortstaff:0,longstaff:0,magicstaff:0,roumenstaff:0},runs:0,armor:[],equippedArmor:0,armorItems:[],armorUpgrades:{},equippedArmorSlots:{},pets:[],pet:null,hunter:{weapon:0,upgrades:{longbow:0,shortbow:0,lightbow:0,battlebow:0,crossbow:0},bows:['shortbow'],bow:'shortbow',armor:[],equippedArmor:0,armorItems:[],armorUpgrades:{},equippedArmorSlots:{}},fighter:freshMelee('fighter'),cleric:freshMelee('cleric'),materials:Object.fromEntries(names.map(n=>[n,0])),materialsByTier:{},jewelry:[],jewelryUpgrades:{},equippedJewelry:{mage:{},hunter:{},fighter:{},cleric:{}}});
+  const fresh=()=>({version:1,shadowCleared:false,shadowClearedByClass:{mage:false,hunter:false,fighter:false,cleric:false},promotionClearedByClass:{},weapon:0,staff:'shortstaff',staffs:['shortstaff'],staffUpgrades:{shortstaff:0,longstaff:0,magicstaff:0,roumenstaff:0},runs:0,armor:[],equippedArmor:0,armorItems:[],armorUpgrades:{},equippedArmorSlots:{},pets:[],pet:null,hunter:{weapon:0,upgrades:{longbow:0,shortbow:0,lightbow:0,battlebow:0,crossbow:0},bows:['shortbow'],bow:'shortbow',armor:[],equippedArmor:0,armorItems:[],armorUpgrades:{},equippedArmorSlots:{}},fighter:freshMelee('fighter'),cleric:freshMelee('cleric'),materials:Object.fromEntries(names.map(n=>[n,0])),materialsByTier:{},jewelry:[],jewelryUpgrades:{},equippedJewelry:{mage:{},hunter:{},fighter:{},cleric:{}}});
   const count=n=>Number.isFinite(n)?Math.max(0,Math.min(999999,Math.floor(n))):0;
   function restore(saved){
     const p=fresh();if(!saved||typeof saved!=="object")return p;
     p.weapon=Math.min(balance().player.enhancement.maximum,count(saved.weapon));p.runs=count(saved.runs);
     p.staffs=[...new Set(['shortstaff',...(Array.isArray(saved.staffs)?saved.staffs:[]).filter(id=>Object.hasOwn(staffs,id))])];
-    p.shadowCleared=saved.shadowCleared===true||p.staffs.includes('roumenstaff');
+    p.shadowCleared=saved.shadowCleared===true||(typeof saved.shadowClearedByClass?.mage!=='boolean'&&p.staffs.includes('roumenstaff'));
     for(const id of Object.keys(p.shadowClearedByClass))p.shadowClearedByClass[id]=saved.shadowClearedByClass?.[id]===true;
     p.shadowClearedByClass.mage ||= p.shadowCleared;
     p.staff=p.staffs.includes(saved.staff)?saved.staff:'shortstaff';
@@ -57,16 +58,17 @@
       gear.selected=gear.weapons.includes(source.selected)?source.selected:start;
       for(const id of Object.keys(catalog))gear.upgrades[id]=Math.min(balance().player.enhancement.maximum,count(source.upgrades?.[id]));
       gear.weapon=gear.upgrades[gear.selected];
-      restoreArmor(gear,source,classId);
+      restoreArmor(p,gear,source,classId);
     }
     const catalog=jewelryItems();
     p.jewelry=Object.keys(catalog).filter(id=>Array.isArray(saved.jewelry)&&saved.jewelry.includes(id));
     for(const id of p.jewelry){
       p.jewelryUpgrades[id]=Math.min(balance().player.enhancement.maximum,count(saved.jewelryUpgrades?.[id]));
       const {slot}=catalog[id];
-      for(const classId of ["mage","hunter","fighter","cleric"])if(saved.equippedJewelry?.[classId]?.[slot]===id)p.equippedJewelry[classId][slot]=id;
+      for(const classId of Object.keys(classTitles))if(shadowClearedFor(p,classId)&&saved.equippedJewelry?.[classId]?.[slot]===id)p.equippedJewelry[classId][slot]=id;
     }
-    restoreArmor(p,saved,"mage");restoreArmor(p.hunter,hunter||{},"hunter");
+    restoreArmor(p,p,saved,"mage");restoreArmor(p,p.hunter,hunter||{},"hunter");
+    for(const id of Object.keys(classTitles))if(saved.promotionClearedByClass?.[id]===true)clearPromotion(p,id);
     for(const name of names)p.materials[name]=count(saved.materials?.[name]);
     for(const [tier,bag] of Object.entries(saved.materialsByTier||{}))if(/^[1-9][0-9]*$/.test(tier)&&tier!=="1")p.materialsByTier[tier]=Object.fromEntries(names.map(n=>[n,count(bag?.[n])]));
     return p;
@@ -87,16 +89,21 @@
     }
   }
   function item(id){return armorCatalog?.items?.[id];}
-  function restoreArmor(gear,saved,classId){
+  function equipmentRequirement(profile,classId,type,id){
+    const requiresPromotion=type==="jewelry"||type==="armor"&&item(id)?.tier===2;
+    if(requiresPromotion&&!shadowClearedFor(profile,classId))return "Besiege das Spiegelbild im Schattenverlies für die erste Spezialisierung.";
+    return "";
+  }
+  function restoreArmor(profile,gear,saved,classId){
     gear.armorItems=[...new Set((Array.isArray(saved.armorItems)?saved.armorItems:[]).filter(id=>typeof id==="string"&&item(id)?.classId===classId))];
     gear.armorUpgrades={};for(const id of gear.armorItems)gear.armorUpgrades[id]=Math.min(balance().player.enhancement.maximum,count(saved.armorUpgrades?.[id]));
     gear.equippedArmorSlots={};
-    for(const [slot,id] of Object.entries(saved.equippedArmorSlots||{})){const a=item(id);if(a?.classId===classId&&a.slot===slot&&gear.armorItems.includes(id))gear.equippedArmorSlots[slot]=id;}
+    for(const [slot,id] of Object.entries(saved.equippedArmorSlots||{})){const a=item(id);if(a?.classId===classId&&a.slot===slot&&gear.armorItems.includes(id)&&!equipmentRequirement(profile,classId,"armor",id))gear.equippedArmorSlots[slot]=id;}
   }
   function acquireArmor(profile,classId,id){const gear=classGear(profile,classId),a=item(id);if(!a||a.classId!==classId||gear.armorItems.includes(id))return false;gear.armorItems.push(id);return true;}
-  function equipArmor(profile,classId,id){const gear=classGear(profile,classId),a=item(id);if(!a||a.classId!==classId||!gear.armorItems.includes(id))return false;gear.equippedArmor=0;gear.equippedArmorSlots[a.slot]=id;return true;}
+  function equipArmor(profile,classId,id){const gear=classGear(profile,classId),a=item(id);if(!a||a.classId!==classId||!gear.armorItems.includes(id)||equipmentRequirement(profile,classId,"armor",id))return false;gear.equippedArmor=0;gear.equippedArmorSlots[a.slot]=id;return true;}
   function unequipArmor(profile,classId,slot){const gear=classGear(profile,classId);if(!gear.equippedArmorSlots[slot])return false;delete gear.equippedArmorSlots[slot];return true;}
-  function armorDefense(profile,classId){const gear=classGear(profile,classId),slots=Object.values(gear.equippedArmorSlots);return slots.length?slots.reduce((sum,id)=>sum+Math.round((item(id)?.defense||0)*(1+(gear.armorUpgrades[id]||0)*balance().player.enhancement.bonus_per_level)),0):defense(gear.equippedArmor);}
+  function armorDefense(profile,classId){const gear=classGear(profile,classId),slots=Object.values(gear.equippedArmorSlots).filter(id=>!equipmentRequirement(profile,classId,"armor",id));return slots.length?slots.reduce((sum,id)=>sum+Math.round((item(id)?.defense||0)*(1+(gear.armorUpgrades[id]||0)*balance().player.enhancement.bonus_per_level)),0):defense(gear.equippedArmor);}
   function armorDrop(classId,area,owned=[],pending=[],random=Math.random,time=0,boss=false){
     const ids=Object.entries(balance().maps[area]?.loot||{}).filter(([id,v])=>v.category==='armor'&&v.class===classId&&(!v.boss_only||boss)&&time>=(v.available_after||0)).map(([id])=>id), unavailable=new Set([...owned,...pending]);
     const candidates=ids.filter(id=>!unavailable.has(id));
@@ -161,8 +168,11 @@
   function jewelryItems(){return balance().jewelry.items;}
   function toggleJewelry(profile,classId,id){
     if(!profile.jewelry.includes(id)||!Object.hasOwn(profile.equippedJewelry,classId))return false;
-    const {slot}=jewelryItems()[id], equipped=profile.equippedJewelry[classId];
+    const definition=jewelryItems()[id];
+    if(!definition)return false;
+    const {slot}=definition,equipped=profile.equippedJewelry[classId];
     if(equipped[slot]===id)delete equipped[slot];
+    else if(equipmentRequirement(profile,classId,"jewelry",id))return false;
     else equipped[slot]=id;
     return true;
   }
@@ -171,7 +181,7 @@
     return item.base+(profile.jewelryUpgrades[id]||0)*item.per_level;
   }
   function jewelryStats(profile,classId){
-    const equipped=Object.values(profile.equippedJewelry[classId]);
+    const equipped=shadowClearedFor(profile,classId)?Object.values(profile.equippedJewelry[classId]):[];
     const stats={hp:0,damage:0,pieces:equipped.length,lightningJumps:false,lightningPulse:false};
     for(const id of equipped)stats[jewelryItems()[id].stat]+=jewelryValue(profile,id);
     stats.lightningJumps=stats.pieces>=2;stats.lightningPulse=stats.pieces===Object.keys(jewelryItems()).length;
@@ -179,7 +189,7 @@
   }
   // Shared item data for inventory and forge tooltips; only values used by the game are shown.
   function equipmentTooltip(profile,classId,type,id){
-    const gear=classGear(profile,classId),hunter=classId==='hunter',mage=classId==='mage',className={mage:'Magier',hunter:'Jäger',fighter:'Krieger',cleric:'Kleriker'}[classId];
+    const gear=classGear(profile,classId),hunter=classId==='hunter',mage=classId==='mage',className=classTitles[classId][0];
     const definition=type==='weapon'?(mage?staffs:hunter?bows:meleeWeapons[classId])[id]:type==='armor'?item(id):jewelryItems()[id];
     const rank=type==='weapon'?(id===(mage?gear.staff:hunter?gear.bow:gear.selected)?gear.weapon:((mage?profile.staffUpgrades:gear.upgrades)[id]||0)):type==='armor'?(gear.armorUpgrades[id]||0):(profile.jewelryUpgrades[id]||0);
     const suffix=type==='armor'&&definition.sourceName.startsWith('Tuto')?' (Tutorial)':'';
@@ -200,6 +210,8 @@
       const stats=jewelryStats(profile,classId),pieces=stats.pieces,config=balance().jewelry.lightning_set,jumpStyle=stats.lightningJumps?'tip-set-active':'tip-set-missing',pulseStyle=stats.lightningPulse?'tip-set-active':'tip-set-missing',trigger={mage:'Blitz',hunter:'Mehrfachschuss',fighter:'Dreifachschlag',cleric:'Doppelschlag'}[classId];
       lines.push([`2 Teile (${pieces}/${setItems.length} · ${stats.lightningJumps?'aktiv':'nicht aktiv'})`,jumpStyle],[`${trigger}: +${config.extra_jumps} ${mage?'Übersprünge':'Ziele'}`,jumpStyle],['','tip-gap'],[`${setItems.length} Teile (${pieces}/${setItems.length} · ${stats.lightningPulse?'aktiv':'nicht aktiv'})`,pulseStyle],[`${mage?'':trigger+': '}Getroffene Gegner pulsieren ${config.pulse_duration} s`,pulseStyle],[`alle ${config.pulse_interval} s: ${Math.round(config.pulse_damage_modifier*100)} % Blitzschaden`,pulseStyle],[`im Radius ${config.pulse_radius}`,pulseStyle]);
     }
+    const requirement=equipmentRequirement(profile,classId,type,id);
+    if(requirement)lines.push(["","tip-gap"],[requirement,"tip-set-missing"]);
     return lines;
   }
   function enhanceJewelry(profile,id,random=Math.random){
@@ -220,13 +232,24 @@
   }
   function shadowClearedFor(profile,classId){return profile.shadowClearedByClass?.[classId]===true||(classId==="mage"&&profile.shadowCleared===true);}
   function clearShadow(profile,classId){
-    if(!Object.hasOwn(profile.shadowClearedByClass,classId))return false;
+    if(!Object.hasOwn(profile.shadowClearedByClass,classId)||shadowClearedFor(profile,classId))return false;
     profile.shadowClearedByClass[classId]=true;
     if(classId==="mage")profile.shadowCleared=true;
     return true;
   }
+  function specialization(profile,classId){
+    if(!shadowClearedFor(profile,classId))return 0;
+    return profile.promotionClearedByClass[classId]===true?2:1;
+  }
+  function classTitle(profile,classId){return classTitles[classId][specialization(profile,classId)];}
+  function clearPromotion(profile,classId){
+    if(specialization(profile,classId)!==1)return false;
+    profile.promotionClearedByClass[classId]=true;
+    return true;
+  }
   function mineAccess(profile,classId){
     if(!["mage","hunter","fighter","cleric"].includes(classId))return "Die Teufelsmine steht dieser Klasse noch nicht offen.";
+    if(!shadowClearedFor(profile,classId))return "Besiege zuerst das Spiegelbild im Schattenverlies.";
     const gear=classGear(profile,classId),armor=gear.equippedArmorSlots;
     const required={mage:{feet:'1516',head:'1517',legs:'1518',body:'1519'},hunter:{feet:'1016',head:'1017',legs:'1018',body:'1019'},fighter:{feet:'16',head:'17',legs:'18',body:'19'},cleric:{feet:'516',head:'517',legs:'518',body:'519'}}[classId];
     const eligible=classId==='mage'?["spiritstaff","fairywand"].includes(gear.staff):classId==='hunter'?["compositbow","torturercrossbow"].includes(gear.bow):classId==='fighter'?["edgedsword","wardensword"].includes(gear.selected):["morningstar","wardenmace"].includes(gear.selected);
@@ -234,6 +257,6 @@
       return `Rüste eine Schafottplatz-Waffe und alle vier ${{mage:'Seelenteile',hunter:'Räuberteile',fighter:'Mithrilteile',cleric:'heiligen Teile'}[classId]} mindestens auf +6 auf und lege sie an.`;
     return "";
   }
-  const api={meleeWeapons,selectMeleeWeapon,selectWeapon,weaponState,weaponType,shadowClearedFor,clearShadow,mineAccess,jewelryItems,toggleJewelry,jewelryValue,jewelryStats,equipmentTooltip,enhanceJewelry,awardBossJewelry,names,bows,staffs,selectStaff,weaponDrop,bossWeaponDrops,fresh,restore,unlockAll,stone,collect,bonus,weaponBonus,weaponCritBonus,classGear,selectBow,defense,enhance,enhanceWeapon,itemTier,materialBag,rates,enhanceArmor,get success(){return rates("weapon",1).success_rate},get maxUpgrade(){return balance().player.enhancement.maximum},armorCatalog,acquireArmor,equipArmor,unequipArmor,armorDefense,armorDrop};
+  const api={meleeWeapons,selectMeleeWeapon,selectWeapon,weaponState,weaponType,shadowClearedFor,clearShadow,clearPromotion,specialization,classTitle,equipmentRequirement,mineAccess,jewelryItems,toggleJewelry,jewelryValue,jewelryStats,equipmentTooltip,enhanceJewelry,awardBossJewelry,names,bows,staffs,selectStaff,weaponDrop,bossWeaponDrops,fresh,restore,unlockAll,stone,collect,bonus,weaponBonus,weaponCritBonus,classGear,selectBow,defense,enhance,enhanceWeapon,itemTier,materialBag,rates,enhanceArmor,get success(){return rates("weapon",1).success_rate},get maxUpgrade(){return balance().player.enhancement.maximum},armorCatalog,acquireArmor,equipArmor,unequipArmor,armorDefense,armorDrop};
   if(typeof module!=="undefined")module.exports=api;else window.FiestaForge=api;
 })();

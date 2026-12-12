@@ -247,6 +247,20 @@
       gl.useProgram(this.program);gl.enable(gl.BLEND);gl.disable(gl.DEPTH_TEST);gl.depthMask(false);
       gl.uniform2f(l.uPitch,r.sin,r.cos);gl.uniform4f(l.uView,2*r.px/r.w,2*r.px/r.h,r.px*r.dpr,0);
       if(ground&&run.player.cleric_blessingUntil>run.time)this.drawHolyFire(run);
+      if(ground&&run.area==="promotion"&&run.promotion?.scene!=="grove"){
+        const trial=run.promotion,spin=trial?.spin;
+        const stage=spin?"move"+(spin.result+1):"off";
+        const clip=this.clips.promotionRoulette?.[stage];
+        if(clip){
+          const progress=spin?.progress||0;
+          this.clip("promotionRoulette",stage,0,0,1.02,-r.cam.angle,
+            Math.min(clip.duration-.001,clip.duration*progress),.02);
+        }
+      }
+      if(!ground&&run.promotion?.phase==="portal"){
+        const portal=run.promotion.portal,clip=this.clips.promotionPortal?.flight;
+        if(clip)this.clip("promotionPortal","flight",portal.x,portal.y,.03,0,(run.time-run.promotion.portalOpened)%clip.duration,.034);
+      }
       for(const f of run.effects){
         if(f.type!=="spell")continue;
         const age=run.time-f.start-(f.delay||0);if(age<0)continue;
