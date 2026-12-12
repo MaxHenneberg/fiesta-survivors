@@ -102,10 +102,10 @@ function pickJoker(run,failFirst){
   const choice=failFirst?0:3;
   assert.equal(run.chooseTimeSector(choice),true);
   assert.equal(run.spinTimeWheel(),true);
-  const before=state.angle;
+  const before=state.spin.progress;
   advance(run,.5);
   assert.equal(state.phase,'spin');
-  assert.notEqual(state.angle,before);
+  assert(state.spin.progress>before);
   assert.equal(run.chooseTimeSector(3),false);
   advance(run,1.7);
   assert.equal(state.phase,'result');
@@ -188,4 +188,50 @@ test('abandoning, losing a defender and practicing the Joker give no promotion',
   practice.hurt(practice.boss,practice.boss.hp);
   assert.equal(practice.phase,'won');
   assert.equal(forge.specialization(profile,'mage'),1);
+});
+
+test('a fast clear advances after a short respite and finishes only after the last attacker',()=>{
+  const run=trial('mage'),state=run.promotion;
+  pickJoker(run,false);
+  startDefense(run);
+  const started=run.time,total=balance.maps.promotion.mob.wave_scaling.length;
+  const clear=()=>{for(const enemy of run.enemies)if(enemy.hp>0)run.hurt(enemy,enemy.hp);};
+  clear();run.tick(.02);
+  assert.match(run.promotionObjective(),/Welle geschafft/);
+  assert.equal(state.defenseWave,1);
+  assert(run.waveProgress().secondsLeft>1&&run.waveProgress().secondsLeft<2);
+  advance(run,1.15);
+  assert.equal(state.defenseWave,1);
+  advance(run,.30);
+  assert.equal(state.defenseWave,2);
+  while(state.defenseWave<total){clear();advance(run,1.50);}
+  const final=run.enemies.find(enemy=>enemy.hp>0);
+  for(const enemy of run.enemies)if(enemy!==final&&enemy.hp>0)run.hurt(enemy,enemy.hp);
+  run.tick(.02);assert.equal(run.phase,'playing');
+  run.hurt(final,final.hp);run.tick(.02);
+  assert.equal(run.phase,'won');
+  assert(run.time-started<8,'strong play skips the fixed wave durations');
+});
+
+test('stalled attackers receive one reinforcing pair from the next approaches',()=>{
+  const run=trial('cleric'),state=run.promotion;
+  pickJoker(run,false);
+  startDefense(run);
+  run.attackWithDefenders=()=>{};
+  run.attackClock=999;
+  run.player.inv=100;
+  for(const defender of state.defenders)defender.hp=defender.maxHP=9999;
+  for(const enemy of run.enemies)enemy.speed=0;
+  const n=run.enemies.filter(enemy=>enemy.hp>0).length;
+  const wait=balance.maps.promotion.mob.wave_scaling[0].duration;
+  advance(run,wait+.20);
+  assert.equal(state.defenseWave,1);
+  assert.equal(state.respiteUntil,null);
+  assert.equal(state.reinforced,true);
+  assert.equal(run.enemies.filter(enemy=>enemy.hp>0).length,n+2);
+  assert.notDeepEqual(run.defenseEntrances(1),run.defenseEntrances(2));
+  advance(run,wait+.20);
+  assert.equal(state.defenseWave,1);
+  assert.equal(run.enemies.filter(enemy=>enemy.hp>0).length,n+2);
+  assert.equal(run.phase,'playing');
 });

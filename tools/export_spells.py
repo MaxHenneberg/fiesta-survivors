@@ -121,7 +121,9 @@ def native_effect(name, directory="reseffect", scoped=False, sequence_name=None)
     @lru_cache(None)
     def shown(n,frame):
         ctl = visible[n]
-        val = channel(ctl.interpolator,times[frame],True,True) if ctl else not n.flags&1
+        interp = tracks.get((n.name,b"NiVisController",N.NiBoolInterpolator),
+                            ctl.interpolator if ctl else None)
+        val = channel(interp,times[frame],True,True) if interp else not n.flags&1
         return val and (n not in parents or shown(parents[n],frame))
 
     def blend(n):
@@ -294,6 +296,14 @@ def spell_effects(shared=False,area=None):
                for kind,names in FILES.items() if kind in kinds}
     if not area:
         effects["lightningPulse"] = {"impact":native_effect("LightningBoltLEA1_CS", scoped=True)}
+    if area=="promotion" or (not area and not shared):
+        lever = "Job2_GamOb_stick-up"
+        effects["promotionRoulette"] = {
+            stage: native_effect(lever, f"reschar/{lever}", True, f"{lever}_Dummy02_{stage}")
+            for stage in ("off", *(f"move{i}" for i in range(1, 7)))
+        }
+        effects["promotionPortal"] = {"flight":native_effect("MapLinkGate3","reschar/MapLinkGate",True,
+                                                        "MapLinkGate3_Root_Idle")}
     if area=="mine" or (not area and not shared):
         effects["mineTornado"] = {"flight":native_effect("SW_Tornado","reschar/SW_Tornado",True,
                                                     "SW_Tornado_Main_Skill01_W")}

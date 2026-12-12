@@ -23,6 +23,18 @@ test("converted Roumen meshes have valid indices, UVs, current materials and dis
   assert(assets.sources.includes("resmap/field/Rou/rou_market.nif"));
   assert(assets.sources.includes("reschar/JokerTrumpy/JokerTrumpy.nif"));
   assert(assets.maps.promotion.portraits.JokerTrumpy.startsWith("data:image/png;base64,"));
+  const nativeHall=assets.maps.promotion.scene.filter(mesh=>mesh.nativeHall);
+  assert(nativeHall.some(mesh=>mesh.nativeHall==="floor"&&mesh.t.endsWith("/trump-bg-t.dds")));
+  const dice=assets.maps.promotion.nav.rouletteDice;
+  for(let i=1;i<=6;i++){
+    assert(nativeHall.some(mesh=>mesh.nativeHall==="die"+i&&mesh.t.endsWith("/dice.dds")));
+    assert(assets.sources.includes(`reschar/Job2_GamOb_stick-up/Job2_GamOb_stick-up_Dummy02_move${i}.kf`));
+    const clip=assets.spellEffects.promotionRoulette["move"+i];
+    assert(clip.layers.some(layer=>layer.textures.some(texture=>texture.endsWith("/r-body.dds"))));
+    assert(dice[i-1].x||dice[i-1].y);
+    assert(dice[i-1].z > .5, "die center must sit above the native wheel base");
+  }
+  assert.equal(assets.spellEffects.promotionPortal.flight.source,"MapLinkGate3");
   for(const [name,folder] of [["youngRoumen","Job2_BraveR"],["youngElderine","Job2_YongE"]]){
     assert(assets.sources.includes("reschar/"+folder+"/"+folder+".nif"));
     assert(assets.enemyAttacks[name].count>1);

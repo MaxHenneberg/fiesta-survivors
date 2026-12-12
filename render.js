@@ -296,7 +296,7 @@
     mesh(m){
       const gl=this.gl,indices=binary(m.i,Uint16Array);
       const mesh={p:this.buffer(binary(m.p,Float32Array)),n:this.buffer(binary(m.n,Int8Array)),
-        uv:this.buffer(binary(m.uv,Float32Array)),i:this.buffer(indices,gl.ELEMENT_ARRAY_BUFFER),count:indices.length,t:m.t,bounds:m.bounds,mineShell:m.mineShell,mineRoof:m.mineRoof,water:m.water,opacity:m.opacity?this.buffer(binary(m.opacity,Uint8Array)):null,terrain:m.t?.includes("/terrain-"),effectAnchors:m.effectAnchors,effectAxes:m.effectAxes,weaponId:m.weaponId,weaponSockets:m.weaponSockets,armorSlot:m.armorSlot,armorSet:m.armorSet};
+        uv:this.buffer(binary(m.uv,Float32Array)),i:this.buffer(indices,gl.ELEMENT_ARRAY_BUFFER),count:indices.length,t:m.t,bounds:m.bounds,mineShell:m.mineShell,mineRoof:m.mineRoof,water:m.water,nativeHall:m.nativeHall,opacity:m.opacity?this.buffer(binary(m.opacity,Uint8Array)):null,terrain:m.t?.includes("/terrain-"),effectAnchors:m.effectAnchors,effectAxes:m.effectAxes,weaponId:m.weaponId,weaponSockets:m.weaponSockets,armorSlot:m.armorSlot,armorSet:m.armorSet};
       if(m.frames?.length){
         // KF positions are stored as signed 1/4096 units. One compact VBO contains
         // all poses of this mesh; switching a frame changes only the attribute offset.
@@ -505,11 +505,12 @@
         const depth=.5+(relativeY*this.cos-(this.groundHeight(p.x,p.y)+.85-c.z)*this.sin)/320;
         gl.uniform3f(l.uMineFocus,sx*this.dpr,(this.h-sy)*this.dpr,depth);
       }
-      const mineShells=[];
+      const mineShells=[],rouletteDice=[];
       for(const m of this.scene){
         const [x0,y0,x1,y1]=m.bounds;
         if(x1<c.x-radius||y1<c.y-radius||x0>c.x+radius||y0>c.y+radius)continue;
         if(mine&&m.mineShell){if(!m.mineRoof)mineShells.push(m);continue;}
+        if(m.nativeHall?.startsWith("die")){rouletteDice.push(m);continue;}
         if(m.water){
           gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
           const {frames,duration}=m.water;
@@ -534,6 +535,7 @@
         for(const mesh of this.dropMeshes.experience||[])this.drawMesh(mesh,g.x,g.y,.38+.09*Math.sin(g.age*5),height,g.age*1.2);
       }
       this.spellEffects.draw(run,true);
+      for(const die of rouletteDice)this.drawMesh(die,0,0,0);
       if(!title)for(const gate of run.boss?.gates||[]){
         for(const mesh of this.bossProps.gate||[])this.drawMesh(mesh,gate.x,gate.y,.02,gate.half/this.bossGateHalf,gate.horizontal?0:Math.PI/2);
       }
@@ -776,34 +778,25 @@
       c.fillStyle=color;c.fillText(symbol,x,y);
     }
     drawTimeWheel(trial){
-      const ctx=this.ctx,{wheel,angle,selected,phase,emblems}=trial;
-      const point=(radius,yaw,z=.07)=>this.screen(wheel.x+radius*Math.cos(yaw),wheel.y+radius*Math.sin(yaw),z);
-      const pointer=(a,b)=>{ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke();};
-      ctx.save();
-      const quiet=phase==="guards"||phase==="joker"||phase==="portal";
-      ctx.globalAlpha=quiet?.38:1;
-      for(const [index,emblem] of emblems.entries()){
-        const center=Math.PI/2+index*Math.PI/3,picked=selected===index,result=phase==="result"&&trial.spin.result===index;
-        const path=new Path2D();
-        for(const [radius,reverse] of [[4.45,false],[2.5,true]])
-          for(let n=0;n<=12;n++){
-            const offset=((reverse?12-n:n)/12-.5)*Math.PI/3*.96;
-            const xy=point(radius,center+offset);
-            if(!reverse&&n===0)path.moveTo(...xy);else path.lineTo(...xy);
-          }
-        path.closePath();
-        ctx.fillStyle=result?"#e99e466a":picked?"#819ac775":index%2?"#702f5d60":"#313a8265";
-        ctx.strokeStyle=result?"#fff1c8":picked?"#ace8ff":"#c3996f";
-        ctx.lineWidth=picked||result?3:1.55;
-        ctx.fill(path);ctx.stroke(path);
-        if(!quiet)this.bossMarker(emblem,emblem.mark,result?"#fff1c8":picked?"#d7f4ff":"#f2d9be",.16);
+      if(!["roulette","spin","result"].includes(trial.phase))return;
+      const ctx=this.ctx;
+      for(const [index,emblem] of trial.emblems.entries()){
+        const result=trial.phase==="result"&&trial.spin.result===index;
+        const picked=trial.selected===index,height=(emblem.z??.43)+.82;
+        if(!picked&&!result){
+          this.bossMarker(emblem,emblem.mark,"#fff1c8",height);
+          continue;
+        }
+        const [x,y]=this.screen(emblem.x,emblem.y,(emblem.z??.43)-.40);
+        const ring=new Path2D(),radius=this.px*.57;
+        ring.ellipse(x,y,radius,radius*this.sin,0,0,Math.PI*2);
+        ctx.save();
+        ctx.lineWidth=2;
+        ctx.strokeStyle=result?"#ffdb7c":"#9de9ff";
+        ctx.stroke(ring);
+        ctx.restore();
+        this.bossMarker(emblem,emblem.mark,result?"#ffdb7c":"#9de9ff",height);
       }
-      if(!quiet){
-        ctx.strokeStyle="#ffe19a";ctx.lineWidth=4;ctx.shadowColor="#f4b65a";ctx.shadowBlur=14;
-        pointer(point(.44,angle,1.05),point(3.13,angle));
-        ctx.beginPath();ctx.arc(...point(3.11,angle),5,0,Math.PI*2);ctx.fillStyle="#fff6c1";ctx.fill();
-      }
-      ctx.restore();
     }
     drawJokerMagic(run){
       const boss=run.boss,cast=boss?.cast;
@@ -838,14 +831,7 @@
       const trial=run.promotion,ctx=this.ctx;
       if(trial.scene==="hall"){
         this.drawTimeWheel(trial);
-        if(trial.phase==="portal"){
-          const [x,y]=this.screen(trial.portal.x,trial.portal.y,1.45);
-          ctx.save();ctx.strokeStyle="#d6b7ff";ctx.lineWidth=4;
-          ctx.shadowColor="#d187fe";ctx.shadowBlur=21;ctx.fillStyle="#ab68f232";
-          ctx.beginPath();ctx.ellipse(x,y,18+3*Math.sin(run.time*5),35,-.3,0,Math.PI*2);ctx.stroke();ctx.fill();
-          ctx.restore();
-          this.bossMarker(trial.portal,"Zeitportal","#f1d6ff",2.9);
-        }
+        if(trial.phase==="portal")this.bossMarker(trial.portal,"Zeitportal","#f1d6ff",3.9);
         return;
       }
       const fire={x:66,y:2.4};
@@ -859,6 +845,8 @@
         ctx.strokeStyle="#ffe0a2";ctx.lineWidth=2;ctx.stroke(path);
         this.bossMarker(trial.camp,"Treffpunkt","#fff1c8",.6);
       }
+      if(trial.respiteUntil!=null)
+        for(const entry of run.defenseEntrances(trial.defenseWave+1))this.bossMarker(entry,"!","#ffcb82",1.15);
       for(const defender of trial.defenders)
         if(defender.hp>0)this.bossMarker(defender,defender.name,"#e5f4ce",2.7);
     }

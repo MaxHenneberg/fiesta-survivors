@@ -129,6 +129,7 @@
   const separation=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
   const wheelMarks=["I","II","III","IV","V","VI"],wheelStep=Math.PI/3;
   const wheelAngle=index=>Math.PI/2+index*wheelStep;
+  const timeWheelSpinDuration=2.1;
   const jokerSpawn=[7.2,-.65];
   function inBossShape(shape, {x,y}){
     const dx=x-shape.x,dy=y-shape.y,range=Math.hypot(dx,dy);
@@ -320,8 +321,8 @@
       const wheel={x:0,y:0};
       this.promotion={
         phase:"briefing",scene:"hall",point,wheel,defenders:[],defenseWave:0,attempts:0,selected:null,
-        angle:wheelAngle(0),portal:point(0,9.3),emblems:wheelMarks.map((mark,index)=>({
-          x:Math.cos(wheelAngle(index))*3.65,y:Math.sin(wheelAngle(index))*3.65,mark
+        portal:point(0,9.3),emblems:wheelMarks.map((mark,index)=>({
+          ...(this.nav.rouletteDice?.[index]||{x:Math.cos(wheelAngle(index))*2,y:Math.sin(wheelAngle(index))*2}),mark
         }))
       };
     }
@@ -336,9 +337,7 @@
       if(this.phase!=="playing"||trial?.phase!=="roulette"||trial.selected===null)return false;
       // A missed first spin charges the next activation. The wheel still spins to the new choice.
       const result=trial.attempts++===0?Math.floor(this.random()*wheelMarks.length):trial.selected;
-      const full=Math.PI*2;
-      const distance=((wheelAngle(result)-trial.angle)%full+full)%full+full*2;
-      trial.spin={result,start:this.time,angle:trial.angle,distance};
+      trial.spin={result,start:this.time,progress:0};
       trial.phase="spin";
       this.events.push("promotion-spin");
       return true;
@@ -351,9 +350,9 @@
           if(separation(trial.wheel,this.player)<5.2)trial.phase="roulette";
           break;
         case "spin": {
-          const roll=trial.spin,t=clamp((this.time-roll.start)/2.1,0,1);
-          trial.angle=roll.angle+roll.distance*(1-(1-t)**3);
-          if(t===1){trial.phase="result";trial.resultAt=this.time;}
+          const roll=trial.spin;
+          roll.progress=clamp((this.time-roll.start)/timeWheelSpinDuration,0,1);
+          if(roll.progress===1){trial.phase="result";trial.resultAt=this.time;}
           break;
         }
         case "result":
@@ -379,22 +378,27 @@
         case "rally":
           if(touched(trial.camp)){
             trial.phase="defense";
-            trial.defenseStarted=this.time;
             this.spawnDefenseWave();
           }
           break;
         case "defense": {
-          const elapsed=this.time-trial.defenseStarted;
-          const total=mob.wave_scaling.reduce((time,wave)=>time+wave.duration,0);
-          if(elapsed>=total){
+          this.attackWithDefenders();
+          if(this.enemies.some(enemy=>enemy.hp>0)){
+            const duration=mob.wave_scaling[trial.defenseWave-1].duration;
+            if(!trial.reinforced&&this.time>=trial.waveStarted+duration){
+              trial.reinforced=true;
+              this.spawnDefenseReinforcements();
+              this.events.push("promotion-reinforced");
+            }
+          }else if(trial.defenseWave===mob.wave_scaling.length){
             trial.phase="complete";
-            this.enemies=[];
             this.phase="won";this.events.push("end");
             this.onPromotionReward?.(this);
-          }else if(waveAt(this.area,elapsed).index>trial.defenseWave){
+          }else if(trial.respiteUntil===null){
+            trial.respiteUntil=this.time+1.4;
+          }else if(this.time>=trial.respiteUntil){
             this.spawnDefenseWave();
           }
-          if(this.phase==="playing")this.attackWithDefenders();
           break;
         }
       }
@@ -421,15 +425,31 @@
       this.boss=null;
       this.player.hp=this.player.maxHP;
     }
+    defenseEntrances(wave){
+      const {camp,point}=this.promotion;
+      const directions=[[-.8,1.1],[.58,-.8],[.9,-1.05],[-1.05,.75]];
+      const pair=directions[(wave-1)%directions.length];
+      return pair.map((offset,side)=>point(camp.x+(side===0?-1:1)*8.4,camp.y+offset*4));
+    }
     spawnDefenseWave(){
       const trial=this.promotion,index=++trial.defenseWave;
-      for(const [side,defender] of trial.defenders.entries()){
+      trial.waveStarted=this.time;trial.respiteUntil=null;trial.reinforced=false;
+      this.wave=index;this.events.push("wave");
+      for(const [side,entrance] of this.defenseEntrances(index).entries()){
+        const defender=trial.defenders[side];
         defender.hp=Math.min(defender.maxHP,defender.hp+(index>1?24:0));
         for(let n=0;n<index+1;n++){
-          const {x,y}=trial.point(trial.camp.x+(side===0?-1:1)*(8.4+n*.55),trial.camp.y+(n%3-1)*2.1);
-          const enemy=this.spawn(n%2===0?"timeElf":"timeLizard",0,0,[x,y]);
+          const {x,y}=trial.point(entrance.x+(side===0?-1:1)*(n%2)*1.25,entrance.y+(n%3-1)*1.55);
+          const enemy=this.spawn((n+side+index)%2===0?"timeElf":"timeLizard",0,0,[x,y]);
           enemy.defender=defender;
         }
+      }
+    }
+    spawnDefenseReinforcements(){
+      const trial=this.promotion;
+      for(const [side,point] of this.defenseEntrances(trial.defenseWave+1).entries()){
+        const enemy=this.spawn(side?"timeElf":"timeLizard",0,0,[point.x,point.y]);
+        enemy.defender=trial.defenders[side];
       }
     }
     attackWithDefenders(){
@@ -472,7 +492,7 @@
         case "joker":return "Besiege den Glücksspielkönig Joker.";
         case "portal":return "Nutze das Zeitportal hinter dem Joker.";
         case "rally":return "Triff Roumen und Elderine an der Waldlichtung.";
-        case "defense":return "Beschütze Roumen und Elderine. Ziehe Gegner mit Angriffen oder durch Nähe auf dich.";
+        case "defense":return trial.respiteUntil!==null?"Welle geschafft. Die nächsten Angreifer kommen.":"Beschütze Roumen und Elderine. Jeder besiegte Angreifer bringt euch der nächsten Welle näher.";
       }
       return null;
     }
@@ -736,7 +756,13 @@
       return Math.min(x-left,right-x,y-bottom,top-y)-depth;
     }
     combatTime(){
-      if(this.promotion)return this.promotion.defenseStarted===undefined?0:this.time-this.promotion.defenseStarted;
+      if(this.promotion){
+        const {defenseWave,waveStarted}=this.promotion;
+        if(!defenseWave)return 0;
+        const waves=mapOf(this.area).mob.wave_scaling;
+        const offset=waves.slice(0,defenseWave-1).reduce((time,wave)=>time+wave.duration,0);
+        return offset+Math.min(this.time-waveStarted,waves[defenseWave-1].duration-.001);
+      }
       if(!this.dungeon&&!this.bossOnly)return this.time;
       const waves=mapOf(this.area).mob.wave_scaling;
       if(!this.dungeon)return waves.reduce((time,wave)=>time+wave.duration,0)+this.time;
@@ -744,7 +770,10 @@
     }
     waveProgress(){
       const progress=waveAt(this.area,this.combatTime());
-      if(this.promotion&&this.promotion.phase!=="defense")progress.secondsLeft=null;
+      if(this.promotion){
+        progress.index=this.promotion.defenseWave;
+        progress.secondsLeft=this.promotion.respiteUntil==null?null:Math.max(0,this.promotion.respiteUntil-this.time);
+      }
       if(this.dungeon){
         const room=this.dungeon.stage??this.dungeon.room;
         progress.index=room+1;
@@ -1240,16 +1269,14 @@
       rows[lane]=this.time+life;
       this.effects.push({type:"damage",x:e.x,y:e.y,height:creatures[e.type].size+(e.type==="bat"?.68:0),
         amount:damage,critical,lane,life,max:life});
+      if(e.defender)e.threatUntil=this.time+3;
       this.hurt(e,damage);
       return true;
     }
     hurt(e,damage){
       if(e.hp<=0||e.maraPuzzle)return;
       e.hp=hpValue(e.hp-damage,e.maxHP);e.hit=.14;
-      if(e.hp>0){
-        if(e.defender)e.threatUntil=this.time+3;
-        return;
-      }
+      if(e.hp>0)return;
       this.enemyShots=this.enemyShots.filter(shot=>shot.owner!==e);
       this.fx("burst",e.x,e.y,creatures[e.type].color,.40,1.2);
       this.kills++;
@@ -1263,7 +1290,8 @@
       if(e.mineGuard)this.completeMineRescue();
       if(final){
         if(this.promotion){
-          this.promotion.phase="portal";this.boss=null;
+          this.promotion.phase="portal";this.promotion.portalOpened=this.time;this.boss=null;
+          this.events.push("promotion-portal");
           return;
         }
         if(this.area==="mine"){
@@ -1495,7 +1523,7 @@
       this.meleeActions=this.meleeActions.filter(item=>item.at>this.time);
       if(this.phase!=="playing")return;
       const nextWave=waveAt(this.area,this.combatTime()).index;
-      if(!this.dungeon&&(!this.promotion||this.promotion.phase==="defense")&&nextWave!==this.wave){this.wave=nextWave;this.events.push("wave");}
+      if(!this.dungeon&&!this.promotion&&nextWave!==this.wave){this.wave=nextWave;this.events.push("wave");}
       p.inv=Math.max(0,p.inv-dt);p.dash=Math.max(0,p.dash-dt);p.dashTime=Math.max(0,p.dashTime-dt);
       const len=Math.hypot(input.x,input.y);p.move=len>.02||p.dashTime>0;
       if(len>.02 && p.dashTime===0){p.dx=input.x/len;p.dy=input.y/len;p.angle=Math.atan2(p.dx,-p.dy);}

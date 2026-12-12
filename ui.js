@@ -110,6 +110,7 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
   function syncAudio(){const text=muted?"Ton einschalten":"Ton ausschalten";$("audio").title=text;$("audio").setAttribute("aria-label",text);$("audio").setAttribute("aria-pressed",String(!muted));$("audio").style.opacity=muted?".65":"1";
     if(!music.getAttribute("src")||muted||run.phase==="ready"||run.phase==="paused"||run.phase==="won"||run.phase==="lost")music.pause();else music.play().catch(()=>{});}
   $("audio").onclick=()=>{muted=!muted;try{localStorage.setItem("fiesta-survivors.muted",muted?"1":"0");}catch{}syncAudio();};
+  function clearToast(){toastTime=0;$("toast").style.opacity=0;}
   function toast(text,seconds=2){$("toast").textContent=text;$("toast").style.opacity=1;toastTime=seconds;}
   function clearInput(){pressed.clear();}
   function startMusic(track){
@@ -129,7 +130,8 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
     startMusic(track);renderer.forceCamera=true;
     if(area==="promotion")showAreaName("Kartenhalle");
     document.querySelector('.stats-label span').textContent=forge.classTitle(profile,selectedClass).toUpperCase();
-    if(area!=="promotion")toast(area==="roumen"?"Der Hafenmarkt":areaNames[area],2);
+    if(area==="promotion")clearToast();
+    else toast(area==="roumen"?"Der Hafenmarkt":areaNames[area],2);
     sync();
   }
   function releaseArea(){
@@ -153,7 +155,7 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
     if(entering)return;
     if(id==="mine"&&forge.mineAccess(profile,selectedClass))return;
     if(id==="promotion"&&promotionAccess())return;
-    const needsQuestAssets=id==='promotion'&&(mapLoader?mapLoader.promotionAvailable===false:!FIESTA_ASSETS.maps?.promotion);
+    const needsQuestAssets=id==='promotion'&&(mapLoader?mapLoader.promotionAvailable===false:(!FIESTA_ASSETS.maps?.promotion?.nav.rouletteDice||!FIESTA_ASSETS.spellEffects?.promotionPortal));
     if(['moon','goblin','scaffold'].includes(id)&&!forge.shadowClearedFor(profile,selectedClass))return;
     if(mapLoader||needsQuestAssets){
       entering=true;
@@ -167,7 +169,7 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
       panel.oncancel=e=>e.preventDefault();
       retry.textContent="Erneut versuchen";
       if(needsQuestAssets){
-        state.textContent="Lies deinen Fiesta-Ordner erneut ein, um Kartenhalle, Zeitrad und die Originalmodelle der Aufstiegsquest zu laden.";
+        state.textContent="Lies deinen Fiesta-Ordner erneut ein, um den originalen Rouletteraum, das Fiesta-Portal und die Originalmodelle der Aufstiegsquest zu laden.";
         retry.textContent="Fiesta-Ordner neu einlesen";
         retry.hidden=back.hidden=false;retry.focus();
         retry.onclick=()=>{close();$("reimport").click();};
@@ -288,13 +290,16 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
     if(run.promotion?.phase!=="roulette")return;
     const rect=canvas.getBoundingClientRect();
     const [x,y]=[event.clientX-rect.x,event.clientY-rect.y];
-    const lever=renderer.screen(run.promotion.wheel.x,run.promotion.wheel.y,1.25);
-    if(Math.hypot(x-lever[0],y-lever[1])<24&&run.spinTimeWheel())return;
+
     const index=run.promotion.emblems.findIndex(mark=>{
-      const [sx,sy]=renderer.screen(mark.x,mark.y,.08);
+      const [sx,sy]=renderer.screen(mark.x,mark.y,mark.z??.43);
       return Math.hypot(x-sx,y-sy)<32;
     });
-    if(index>=0)run.chooseTimeSector(index);
+    if(index>=0){run.chooseTimeSector(index);return;}
+    const {x:wheelX,y:wheelY}=run.promotion.wheel;
+    const [anchorX,base]=renderer.screen(wheelX,wheelY,.55);
+    const [,top]=renderer.screen(wheelX,wheelY,4.95);
+    if(Math.abs(x-anchorX)<22&&y>=top-12&&y<=base+14)run.spinTimeWheel();
   });
   $("overlay").addEventListener("keydown",e=>{if(e.key!=="Tab")return;const b=[...$("options").querySelectorAll("button")];
     if(e.shiftKey&&document.activeElement===b[0]){e.preventDefault();b.at(-1).focus();}else if(!e.shiftKey&&document.activeElement===b.at(-1)){e.preventDefault();b[0].focus();}});
@@ -429,7 +434,7 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
     const wave=run.waveProgress();
     $("time").textContent=wave.secondsLeft===null||area==="mine"&&(run.boss?.hp>0||run.dungeon?.crossing||run.dungeon?.doorMotion||run.dungeon?.awaitingArena||run.dungeon?.rescue)?
       "—":clock(Math.ceil(wave.secondsLeft));
-    $("wave").textContent=wave.secondsLeft===null?"—":wave.index+"/"+wave.total;
+    $("wave").textContent=area==="promotion"?wave.index+"/"+wave.total:wave.secondsLeft===null?"—":wave.index+"/"+wave.total;
     document.querySelector(".quest-timer").hidden=area==="promotion"&&run.promotion?.phase!=="defense";
     const objective=run.mineObjective(),guide=$("mineObjective");
     guide.hidden=!objective;
@@ -492,7 +497,9 @@ window.FiestaStart=(FIESTA_ASSETS,media,mapLoader) => {
     if(run.phase==="playing"){
       const n=Math.ceil(dt/(1/50));for(let i=0;i<n;i++)run.tick(dt/n,controls());
       for(const event of run.events.splice(0)){
+        if(event==="promotion-portal")clearToast();
         if(event==="promotion-spin")sound("timeWheel");
+        if(event==="promotion-reinforced")toast("Verstärkung aus dem Wald!",2);
         if(event==="promotion-grove"){showAreaName("Alte Elfenwälder");renderer.forceCamera=true;startMusic(media.promotionForestMusic||media.promotionHallMusic);toast("Alte Elfenwälder",3);}
         if(event==="door")toast("Das Gitter öffnet sich! Entkomme dem Giftnebel.");
         if(event==="mine-door"){sound("mineDoor");toast("Das Tor hebt sich.");}

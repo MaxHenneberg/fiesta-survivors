@@ -19,7 +19,10 @@
   }
   function diskLibrary(record,groups){
     return {
-      promotionAvailable:Array.isArray(record.groups?.promotion),
+      promotionAvailable:[
+        "reschar/MapLinkGate/MapLinkGate3_Root_Idle.kf",
+        "reschar/Job2_GamOb_stick-up/Job2_GamOb_stick-up_Dummy02_move6.kf"
+      ].every(path=>record.groups?.promotion?.includes(path)),
       async group(name,signal,progress){
         const cached=await cache.readPack(db,record.id,name);
         if(cached)return cached;

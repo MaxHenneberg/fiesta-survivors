@@ -94,7 +94,7 @@ const point=(page,key)=>page.evaluate(name=>{
         const db=await FiestaMapCache.connect(),pointer=FiestaMapCache.pointer;
         const library=await FiestaMapCache.get(db,pointer);
         const snapshot=structuredClone(library);
-        delete library.groups.promotion;
+        library.groups.promotion=library.groups.promotion.filter(file=>!file.includes("MapLinkGate3"));
         await FiestaMapCache.put(db,pointer,library);db.close();
         return snapshot;
       });
@@ -117,16 +117,41 @@ const point=(page,key)=>page.evaluate(name=>{
       await start(page,id);
       await page.waitForFunction(()=>window.questRun?.promotion?.phase==="briefing",null,{timeout:420000});
       assert.match(await page.locator(".mini span").innerText(),/KARTENHALLE/);
+      const assets=await page.evaluate(()=>{
+        const renderer=window.questRenderer,effects=renderer.spellEffects,draw=effects.originalQuestClip||effects.clip;
+        effects.originalQuestClip=draw;
+        const layers=()=>Object.fromEntries(Object.entries(effects.clips.promotionRoulette||{}).map(([id,seq])=>[id,seq.layers.length]));
+        window.roomEffectDraws=[];
+        effects.clip=function(kind,stage,x,y,z,angle,age,...extra){
+          if(!kind.startsWith("promotion"))return draw.call(this,kind,stage,x,y,z,angle,age,...extra);
+          const gl=renderer.gl,drawElements=gl.drawElements;
+          let indices=0;
+          gl.drawElements=function(mode,count,type,offset){indices+=count;return drawElements.call(this,mode,count,type,offset);};
+          try{return draw.call(this,kind,stage,x,y,z,angle,age,...extra);}
+          finally{
+            gl.drawElements=drawElements;
+            if(indices)window.roomEffectDraws.push({kind,stage,age,indices});
+          }
+        };
+        return {hall:[...new Set(renderer.scene.map(mesh=>mesh.nativeHall).filter(Boolean))].sort(),
+          layers:layers(),portal:effects.clips.promotionPortal?.flight.layers.length};
+      });
+      assert.deepEqual(assets.hall,["cards","die1","die2","die3","die4","die5","die6","floor","lever","rim","sky"]);
+      assert.equal(Object.keys(assets.layers).length,7);
+      assert(assets.layers.off>=3);
+      for(let i=1;i<=6;i++)assert(assets.layers["move"+i]>=9);
+      assert(assets.portal>=10);
       await page.keyboard.down("KeyW");await waitPhase(page,"roulette");await page.keyboard.up("KeyW");
       await page.evaluate(()=>window.questRun.random=()=>.52);
       const wheel=page.locator("#promotionControls"),spin=page.locator("#promotionSpin");
       await wheel.waitFor();assert(await spin.isDisabled());
+      assert.equal(await page.locator("#toast").evaluate(el=>el.style.opacity),"0");
       assert.doesNotMatch(await page.locator("#promotionGuide").innerText(),/steht auf|Feld [1-6]/);
       if(results)await page.screenshot({path:path.join(results,"wheel-"+viewport.width+".png")});
       const wrong=index===0;
       if(wrong){
         const [x,y]=await page.evaluate(()=>{
-          const e=window.questRun.promotion.emblems[0];return window.questRenderer.screen(e.x,e.y,.08);
+          const e=window.questRun.promotion.emblems[0];return window.questRenderer.screen(e.x,e.y,e.z);
         });
         await page.mouse.click(x,y);
         const lever=await page.evaluate(()=>{
@@ -139,8 +164,9 @@ const point=(page,key)=>page.evaluate(name=>{
         await page.locator("#promotionSectors button").nth(3).click();await spin.click();
       }
       await waitPhase(page,"spin");
-      const angle=await page.evaluate(()=>window.questRun.promotion.angle);
-      await page.waitForFunction(before=>Math.abs(window.questRun.promotion.angle-before)>.15,angle);
+      await page.waitForFunction(()=>window.roomEffectDraws.filter(draw=>draw.kind==="promotionRoulette"&&
+        draw.stage==="move4"&&draw.age>1&&draw.age<9).length>3);
+      if(results)await page.screenshot({path:path.join(results,"spin-"+viewport.width+".png")});
       await waitPhase(page,"result");
       await page.getByText("Das Rad steht auf IV.").waitFor();
       if(wrong){
@@ -163,7 +189,13 @@ const point=(page,key)=>page.evaluate(name=>{
       }
       await page.evaluate(()=>{const run=window.questRun;run.hurt(run.boss,run.boss.hp);});
       await waitPhase(page,"portal");
-      await point(page,"portal");await waitPhase(page,"rally");
+      await page.evaluate(()=>{
+        const run=window.questRun,{x,y}=run.promotion.portal;
+        Object.assign(run.player,run.nav.point(run.nav.nearest(x,y-3)));
+      });
+      await page.waitForFunction(()=>window.roomEffectDraws.filter(draw=>draw.kind==="promotionPortal").length>4);
+      if(results)await page.screenshot({path:path.join(results,"portal-"+viewport.width+".png")});
+      await page.keyboard.down("KeyW");await waitPhase(page,"rally");await page.keyboard.up("KeyW");
       await page.waitForFunction(()=>document.querySelector(".mini span").textContent==="ALTE ELFENWÄLDER");
       assert.deepEqual(await page.evaluate(()=>window.questRun.promotion.defenders.map(ally=>ally.type)),["youngRoumen","youngElderine"]);
       await page.waitForFunction(()=>window.questRenderer.questPoses.has("youngRoumen")&&window.questRenderer.questPoses.has("youngElderine"));

@@ -9,10 +9,17 @@ test("the selection manifest excludes all field terrain and the mine tornado", (
   assert.deepEqual(Object.keys(manifest), ["shared", "roumen", "promotion", "bay", "specialization", "moon", "goblin", "scaffold", "mine"]);
   assert(manifest.promotion.some(file=>file.endsWith("/Job2_BraveR.nif")));
   assert(manifest.promotion.some(file=>file.endsWith("/Job2_YongE.nif")));
+  assert(manifest.promotion.includes("resmap/field/Job2_Dn01/map-up.nif"));
+  assert(manifest.promotion.includes("reschar/MapLinkGate/MapLinkGate3_Root_Idle.kf"));
+  for(let i=1;i<=6;i++){
+    const die="Job2_GamOb_dice-0"+i;
+    assert(manifest.promotion.includes(`reschar/${die}/${die}.nif`));
+    assert(manifest.promotion.includes(`reschar/Job2_GamOb_stick-up/Job2_GamOb_stick-up_Dummy02_move${i}.kf`));
+  }
   assert(!manifest.roumen.some(file=>file.includes("JokerTrumpy")));
   for (const [area, files] of Object.entries(manifest)) {
     assert.equal(new Set(files.map(f => f.toLowerCase())).size, files.length);
-    assert.equal(files.some(f => /^resmap\/field\//i.test(f)), !["shared","promotion"].includes(area));
+    assert.equal(files.some(f => /^resmap\/field\//i.test(f)), area !== "shared");
     assert.equal(files.some(f => f.includes("SW_Tornado")), area === "mine");
   }
 });
